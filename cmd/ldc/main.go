@@ -221,7 +221,7 @@ func run(o options) error {
 	}
 
 	pipeline := app.New(app.Options{
-		Cover:        app.SlateCover(style),
+		Cover:        app.SlateCover(style, log),
 		StartupCover: cfg.Transition.Startup,
 		Ingest:       ingest.Config{App: cfg.IngestApp},
 		MaxDelay:     time.Duration(cfg.MaxDelaySeconds) * time.Second,

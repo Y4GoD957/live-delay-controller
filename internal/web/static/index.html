@@ -155,7 +155,13 @@
         <form id="transition-form">
           <label><span data-i18n="transition.text"></span><textarea id="t-text" rows="3" maxlength="300"></textarea></label>
           <label><span data-i18n="transition.color"></span><input id="t-color" type="color"></label>
+          <label><span data-i18n="transition.textColor"></span><input id="t-ink" type="color"></label>
+          <label><span data-i18n="transition.textSize"></span><input id="t-size" type="number" min="50" max="200" step="5" required></label>
+          <label><span data-i18n="transition.align"></span>
+            <select id="t-align"><option value="left" data-i18n="align.left"></option><option value="center" data-i18n="align.center"></option><option value="right" data-i18n="align.right"></option></select></label>
+          <label><span data-i18n="transition.image"></span><input id="t-background" placeholder="C:\caminho\fundo.png"></label>
           <label><span data-i18n="transition.logo"></span><input id="t-logo" placeholder="C:\caminho\logo.png"></label>
+          <label><span data-i18n="transition.audio"></span><input id="t-audio" placeholder="C:\caminho\som.aac"></label>
           <label class="check"><input id="t-countdown" type="checkbox"> <span data-i18n="transition.countdown"></span></label>
           <label class="check"><input id="t-startup" type="checkbox"> <span data-i18n="transition.startup"></span></label>
           <div class="row">

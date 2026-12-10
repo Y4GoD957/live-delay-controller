@@ -149,7 +149,17 @@ const MESSAGES = {
   "transition.countdown": ["Mostrar contagem regressiva", "Show countdown"],
   "transition.startup": ["Mostrar também ao iniciar a live já com delay", "Also show when starting a stream with delay already set"],
   "transition.preview": ["Pré-visualizar", "Preview"],
-  "transition.hint": ["O áudio da tela é silencioso. Imagem de fundo e animação ainda não são suportadas.", "The screen is silent. Background images and animation are not supported yet."],
+  "transition.textColor": ["Cor do texto", "Text color"],
+  "transition.textSize": ["Tamanho do texto (%)", "Text size (%)"],
+  "transition.align": ["Alinhamento", "Alignment"],
+  "transition.image": ["Imagem de fundo PNG, JPEG ou WebP (caminho, opcional)", "PNG, JPEG or WebP background (path, optional)"],
+  "transition.audio": ["Som em loop, AAC .aac (caminho; vazio = mudo)", "Looping sound, AAC .aac (path; empty = muted)"],
+  "align.left": ["Esquerda", "Left"],
+  "align.center": ["Centro", "Center"],
+  "align.right": ["Direita", "Right"],
+  "transition.hint": [
+    "Use imagens com áreas lisas: fotos detalhadas são recusadas. O som precisa ter a mesma taxa de amostragem e os mesmos canais da live (48 kHz estéreo no OBS padrão) e toca no volume do arquivo. Animação e vídeo ainda não são suportados.",
+    "Use pictures with flat areas: detailed photographs are refused. The sound needs the sample rate and channels of the stream (48 kHz stereo by default in OBS) and plays at the file's volume. Animation and video are not supported yet."],
 
   "hotkey.add": ["Adicionar atalho", "Add shortcut"],
   "hotkey.keys": ["Teclas", "Keys"],

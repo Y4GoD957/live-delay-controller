@@ -203,7 +203,7 @@ func (c *Controller) SetTransition(t config.Transition) error {
 		return fmt.Errorf("save settings: %w", err)
 	}
 	c.cfg = next
-	c.pipeline.Engine.SetCover(app.SlateCover(style), t.Startup)
+	c.pipeline.Engine.SetCover(app.SlateCover(style, c.pipeline.Logger), t.Startup)
 	return nil
 }
 
