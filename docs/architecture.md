@@ -37,8 +37,8 @@ Changing the delay to `D` uses one rule for every direction (enable, disable,
 increase, decrease): pick the first keyframe whose release time `arrival + D`
 is not in the past, and cut to it when that time is reached.
 
-- The cut lands on a keyframe and the applied delay equals the requested delay,
-  not a rounded approximation.
+- The cut lands on a keyframe and the applied delay matches the requested one.
+  It may exceed it by a few frames (see Output timestamps), never fall short.
 - The wait is at most one keyframe interval when the buffer already holds `D`
   seconds. Until the cut, output continues unchanged.
 - When the buffer holds less than `D`, the wait is the time needed to
@@ -54,8 +54,13 @@ Playout maps ingest time to output time with one offset shared by audio and
 video, which preserves lip sync. At a cut the offset is recomputed so that
 
 - decoding timestamps keep increasing,
-- the new keyframe is not presented before frames already sent,
-- the output timeline advances with the wall clock.
+- the new keyframe comes a full frame after what was already sent, in decoding
+  and in presentation order,
+- the output timeline stays in step with the wall clock.
+
+When the second rule would push timestamps ahead of the wall clock, the cut
+waits (typically two or three frames) and that wait is added to the delay of the
+new segment. Without it, every change would add a little drift.
 
 ## States
 
