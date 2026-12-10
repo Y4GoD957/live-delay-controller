@@ -88,6 +88,11 @@ H.264 intra frames and silent AAC frames matching the incoming stream's size and
 format, so no transcoder runs and sessions stay open. The cost is a higher bit
 rate than a lossy encoder would need for the same still image.
 
+Because there is no lossy encoder, a background image is accepted only if its
+keyframes fit in 6 Mbps at 1080p. Macroblocks within a few levels of their
+intra prediction are snapped to it, which keeps JPEG noise cheap. A custom sound
+is not decoded: its AAC frames are sent as they are.
+
 ## Processes
 
 The engine and its tray icon are one process; the window is another, started on

@@ -27,8 +27,14 @@ re-encoded and no output session is restarted.
 - OBS WebSocket status and optional per-scene rules
 - Stream keys and passwords kept in Windows Credential Manager
 
-Not available yet: gradual speed-up or slow-down, background image or animation
-on the transition screen, HEVC and AV1, automatic updates.
+Not available yet: gradual speed-up or slow-down, animation or video and
+detailed photographs on the transition screen, HEVC and AV1, automatic updates.
+
+The transition screen takes a text with color, size and alignment, a logo, a
+countdown, a background color or a graphic image (PNG, JPEG, WebP), and an
+optional AAC sound loop matching the stream. It never contains anything from your
+gameplay, microphone or desktop. If a file cannot be used, the plain screen is
+sent instead.
 
 ## Install
 

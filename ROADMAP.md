@@ -48,7 +48,8 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 
 - Different layouts per platform (see
   [multistream plugins](docs/multistream-plugins.md))
-- Background image, animation and user audio on the transition screen
+- Lossy encoding for photographs, animation and video on the transition screen;
+  sound formats other than AAC and a volume control
 - Gradual accumulation and catch-up (needs transcoding), HEVC/AV1, native OBS
   dock, Stream Deck plugin, Linux and macOS
 

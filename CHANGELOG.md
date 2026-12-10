@@ -7,6 +7,10 @@ All notable changes are recorded here, following
 
 ### Added
 
+- Transition screen text color, size and alignment, graphic background images and
+  an AAC sound loop.
+- Memory, heap and garbage collection figures; opt-in Go profiles.
+
 - Stream sniping protection that never sends gameplay younger than the requested
   delay.
 - Generated transition screen with text, color, logo and countdown, also used when
