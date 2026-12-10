@@ -77,6 +77,7 @@ func main() {
 	flags.BoolVar(&o.noHotkeys, "no-hotkeys", false, "do not register global hotkeys")
 	flags.StringVar(&o.page, "page", "", "page the window opens on (with ui)")
 	showVersion := flags.Bool("version", false, "print the version")
+	remove := flags.Bool("remove-data", false, "delete settings, logs and stored keys, then exit (used by the uninstaller)")
 	_ = flags.Parse(args) // ExitOnError
 
 	if *showVersion {
@@ -86,7 +87,9 @@ func main() {
 
 	err := resolveConfig(&o)
 	if err == nil {
-		if ui {
+		if *remove {
+			err = removeData(o.config)
+		} else if ui {
 			err = runWindow(o.config, o.page)
 		} else {
 			err = run(o)
@@ -180,6 +183,12 @@ func run(o options) error {
 		return openWindow(o.config, "") // starting it again just shows it
 	}
 	defer release()
+	// the installer and uninstaller wait for this to disappear
+	unmark, err := desktop.Marker("LiveDelayControllerRunning")
+	if err != nil {
+		return err
+	}
+	defer unmark()
 
 	dir := filepath.Dir(o.config)
 	cfg, err := config.Load(o.config)

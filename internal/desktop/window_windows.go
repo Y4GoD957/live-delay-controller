@@ -12,6 +12,7 @@ import (
 const (
 	windowClassName = "webview" // set by the WebView2 binding
 	swRestore       = 9
+	iconResource    = 1 // set by the packaging script; absent in plain builds
 )
 
 // ErrNoWebView means the WebView2 runtime is not available.
@@ -24,7 +25,8 @@ func RunWindow(title, url, dataDir string) error {
 		DataPath:  dataDir,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title: title, Width: 1180, Height: 780, Center: true,
+			IconId: iconResource,
+			Title:  title, Width: 1180, Height: 780, Center: true,
 		},
 	})
 	if w == nil {

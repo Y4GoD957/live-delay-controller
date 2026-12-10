@@ -1,0 +1,69 @@
+; Per-user installer: no administrator rights. Build with scripts/package.ps1.
+#ifndef Version
+  #error Define Version, SourceDir and OutputDir (see scripts/package.ps1)
+#endif
+
+[Setup]
+AppId={{6F0B8B0A-3C1E-4C57-9B8F-2D7C1B9A4E31}
+AppName=Live Delay Controller
+AppVersion={#Version}
+AppPublisher=Live Delay Controller
+DefaultDirName={autopf}\Live Delay Controller
+DefaultGroupName=Live Delay Controller
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+; refuses to install or uninstall while the application is open, so a live
+; broadcast is never cut by an update
+AppMutex=LiveDelayControllerRunning
+CloseApplications=no
+UninstallDisplayIcon={app}\LiveDelayController.exe
+OutputDir={#OutputDir}
+OutputBaseFilename=LiveDelayController-{#Version}-setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+ptbr.Startup=Iniciar com o Windows (minimizado na bandeja)
+en.Startup=Start with Windows (minimized to the tray)
+ptbr.RemoveData=Apagar também as configurações, os logs e as chaves de transmissão salvas?
+en.RemoveData=Also delete the settings, logs and stored stream keys?
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+Name: "startup"; Description: "{cm:Startup}"; Flags: unchecked
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+
+[Icons]
+Name: "{group}\Live Delay Controller"; Filename: "{app}\LiveDelayController.exe"
+Name: "{autodesktop}\Live Delay Controller"; Filename: "{app}\LiveDelayController.exe"; Tasks: desktopicon
+
+[Registry]
+; the same entry the Settings page manages
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LiveDelayController"; ValueData: """{app}\LiveDelayController.exe"" -minimized"; Tasks: startup
+
+[Run]
+Filename: "{app}\LiveDelayController.exe"; Description: "{cm:LaunchProgram,Live Delay Controller}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Code: Integer;
+begin
+  if Step <> usUninstall then
+    exit;
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'LiveDelayController');
+  { keeping the data is the default, and the only choice when silent }
+  if not UninstallSilent and
+     (MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+    Exec(ExpandConstant('{app}\LiveDelayController.exe'), '-remove-data -no-tray', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;

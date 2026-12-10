@@ -64,6 +64,18 @@ func Beep() {
 	messageBeep.Call(0)
 }
 
+// Marker holds a named mutex for as long as the process runs, so the installer
+// can tell that the application is open.
+func Marker(name string) (release func(), err error) {
+	handle, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(name))
+	if err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+		return nil, fmt.Errorf("create marker: %w", err)
+	}
+	return func() { _ = windows.CloseHandle(handle) }, nil
+}
+
+func unquote(command string) string { return strings.ReplaceAll(command, `"`, "") }
+
 // Autostart starts the application when the user signs in.
 type Autostart struct {
 	Name string   // registry value name
@@ -85,6 +97,9 @@ func (a Autostart) command() (string, error) {
 // Enabled reports whether this executable is registered to start.
 func (a Autostart) Enabled() (bool, error) {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil // a profile with no startup entry yet
+	}
 	if err != nil {
 		return false, fmt.Errorf("read startup entries: %w", err)
 	}
@@ -98,12 +113,13 @@ func (a Autostart) Enabled() (bool, error) {
 		return false, fmt.Errorf("read startup entry: %w", err)
 	}
 	command, err := a.command()
-	return value == command, err
+	// the installer writes the same command, possibly with other quoting
+	return strings.EqualFold(unquote(value), unquote(command)), err
 }
 
 // Set adds or removes the startup entry of the current user.
 func (a Autostart) Set(enabled bool) error {
-	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("open startup entries: %w", err)
 	}

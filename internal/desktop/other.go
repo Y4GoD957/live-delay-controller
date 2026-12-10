@@ -16,6 +16,9 @@ var ErrNoWebView = errUnsupported
 // Instance always succeeds where single instance protection is unavailable.
 func Instance(string) (func(), bool, error) { return func() {}, true, nil }
 
+// Marker does nothing here.
+func Marker(string) (func(), error) { return func() {}, nil }
+
 // Confirm cannot ask here and answers no.
 func Confirm(string, string) bool { return false }
 
