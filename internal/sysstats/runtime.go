@@ -55,7 +55,8 @@ func ReadRuntime() Runtime {
 				if math.IsInf(bound, 1) {
 					bound = h.Buckets[i]
 				}
-				r.GCPauseMaxMicros = uint64(bound * 1e6)
+				// rounded up: it is a bound, and short pauses must not read as none
+				r.GCPauseMaxMicros = uint64(math.Ceil(bound * 1e6))
 				break
 			}
 		}
