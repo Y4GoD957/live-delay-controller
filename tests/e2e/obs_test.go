@@ -44,6 +44,35 @@ var obsEncoders = map[string]obsEncoder{
 	"qsv":   {"obs_qsv11_v2", map[string]any{"bframes": 2}},
 }
 
+// obsVideo is what OBS publishes. The defaults are 1080p60 at 6000 kbps with a
+// 2 s keyframe interval; the LDC_OBS_* variables change them.
+type obsVideo struct {
+	width, height, kbps, keyint, bframes int
+}
+
+func videoFromEnv(t *testing.T) obsVideo {
+	t.Helper()
+	v := obsVideo{width: 1920, height: 1080, kbps: 6000, keyint: 2, bframes: 2}
+	number := func(name string, into *int) {
+		if s := os.Getenv(name); s != "" {
+			n, err := strconv.Atoi(s)
+			if err != nil || n < 0 {
+				t.Fatalf("%s=%q is not a number", name, s)
+			}
+			*into = n
+		}
+	}
+	number("LDC_OBS_KBPS", &v.kbps)
+	number("LDC_OBS_KEYINT", &v.keyint)
+	number("LDC_OBS_BFRAMES", &v.bframes)
+	if s := os.Getenv("LDC_OBS_SIZE"); s != "" {
+		if _, err := fmt.Sscanf(s, "%dx%d", &v.width, &v.height); err != nil {
+			t.Fatalf("LDC_OBS_SIZE=%q: %v", s, err)
+		}
+	}
+	return v
+}
+
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -64,7 +93,7 @@ func writeJSONFile(t *testing.T, path string, v any) {
 }
 
 // configureOBS writes a complete portable configuration.
-func configureOBS(t *testing.T, root, server, video string, enc obsEncoder) {
+func configureOBS(t *testing.T, root, server, video string, enc obsEncoder, v obsVideo) {
 	t.Helper()
 	config := filepath.Join(root, "config", "obs-studio")
 	if err := os.RemoveAll(config); err != nil {
@@ -79,13 +108,16 @@ func configureOBS(t *testing.T, root, server, video string, enc obsEncoder) {
 
 	profile := filepath.Join(config, "basic", "profiles", "LDC")
 	writeFile(t, filepath.Join(profile, "basic.ini"), fmt.Sprintf("[General]\nName=LDC\n"+
-		"[Video]\nBaseCX=1920\nBaseCY=1080\nOutputCX=1920\nOutputCY=1080\nFPSType=0\nFPSCommon=60\n"+
+		"[Video]\nBaseCX=%[1]d\nBaseCY=%[2]d\nOutputCX=%[1]d\nOutputCY=%[2]d\nFPSType=0\nFPSCommon=60\n"+
 		"[Output]\nMode=Advanced\nDelayEnable=false\nReconnect=true\n"+
-		"[AdvOut]\nEncoder=%s\nAudioEncoder=ffmpeg_aac\nTrack1Bitrate=160\nTrackIndex=1\n"+
-		"[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n", enc.id))
-	settings := map[string]any{"bitrate": 6000, "rate_control": "CBR", "keyint_sec": 2}
-	for k, v := range enc.settings {
-		settings[k] = v
+		"[AdvOut]\nEncoder=%[3]s\nAudioEncoder=ffmpeg_aac\nTrack1Bitrate=160\nTrackIndex=1\n"+
+		"[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n", v.width, v.height, enc.id))
+	settings := map[string]any{"bitrate": v.kbps, "rate_control": "CBR", "keyint_sec": v.keyint}
+	for key, value := range enc.settings {
+		if key == "bf" || key == "bframes" {
+			value = v.bframes
+		}
+		settings[key] = value
 	}
 	writeJSONFile(t, filepath.Join(profile, "streamEncoder.json"), settings)
 	writeJSONFile(t, filepath.Join(profile, "service.json"), map[string]any{
@@ -168,11 +200,11 @@ func startOBS(t *testing.T, root string) (stop func()) {
 	return stop
 }
 
-func testVideo(t *testing.T) string {
+func testVideo(t *testing.T, v obsVideo) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "gameplay.mp4")
 	out, err := exec.Command("ffmpeg", "-hide_banner", "-v", "error",
-		"-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=60",
+		"-f", "lavfi", "-i", fmt.Sprintf("testsrc2=size=%dx%d:rate=60", v.width, v.height),
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-t", "180", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
 		"-c:a", "aac", "-ac", "2", path).CombinedOutput()
@@ -237,9 +269,10 @@ func switchScene(t *testing.T, address, password, scene string) {
 
 func TestRealOBSWebSocket(t *testing.T) {
 	root := obsDir(t)
-	video := testVideo(t)
+	v := videoFromEnv(t)
+	video := testVideo(t, v)
 	h := newHarness(t)
-	configureOBS(t, root, strings.TrimSuffix(h.rtmpURL, "/obs"), video, obsEncoders["x264"])
+	configureOBS(t, root, strings.TrimSuffix(h.rtmpURL, "/obs"), video, obsEncoders["x264"], v)
 
 	address := freeAddr(t)
 	_, port, err := net.SplitHostPort(address)
@@ -307,7 +340,9 @@ func TestRealOBSWebSocket(t *testing.T) {
 
 func TestRealOBS(t *testing.T) {
 	root := obsDir(t)
-	video := testVideo(t)
+	v := videoFromEnv(t)
+	video := testVideo(t, v)
+	t.Logf("publishing %dx%d at %d kbps, keyframes every %d s, B-frames %d", v.width, v.height, v.kbps, v.keyint, v.bframes)
 
 	names := strings.Split(os.Getenv("LDC_OBS_ENCODERS"), ",")
 	if names[0] == "" {
@@ -328,7 +363,7 @@ func TestRealOBS(t *testing.T) {
 			if _, _, err := net.SplitHostPort(strings.TrimPrefix(strings.TrimSuffix(u, "/live"), "rtmp://")); err != nil {
 				t.Fatalf("ingest address %q: %v", u, err)
 			}
-			configureOBS(t, root, u, video, enc)
+			configureOBS(t, root, u, video, enc, v)
 			startOBS(t, root)
 
 			deadline := time.Now().Add(30 * time.Second)

@@ -7,17 +7,21 @@ A local RTMP test never validates a platform.
 
 ## OBS Studio 32.0.4, Windows 11
 
-1920x1080 at 60 fps, CBR 6000 kbps, keyframe interval 2 s, AAC 160 kbps stereo,
-2026-12-10. Run with `scripts/obs-validation.ps1`.
+AAC 160 kbps stereo, keyframe interval 2 s, CBR, Radeon RX 7600, 2026-12-10. Run
+with `scripts/obs-validation.ps1`.
 
-| Encoder              | Status             | Notes                          |
-|----------------------|--------------------|--------------------------------|
-| x264                 | REAL OBS VALIDATED | B-frames 2                     |
-| AMD AMF H.264        | REAL OBS VALIDATED | Radeon RX 7600, B-frames 2     |
-| NVIDIA NVENC H.264   | NOT TESTED         | no NVIDIA GPU available        |
-| Intel Quick Sync     | NOT TESTED         | no Intel GPU available         |
-| HEVC, AV1            | not supported      |                                |
-| 720p60, 1440p60      | NOT TESTED with OBS |                               |
+| Video               | Encoder            | B-frames | Status             |
+|---------------------|--------------------|----------|--------------------|
+| 1080p60, 6000 kbps  | x264, AMD AMF      | 2        | REAL OBS VALIDATED |
+| 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
+| 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
+
+| Not covered                     | Status        |
+|---------------------------------|---------------|
+| NVIDIA NVENC H.264              | NOT TESTED (no NVIDIA GPU) |
+| Intel Quick Sync                | NOT TESTED (no Intel GPU)  |
+| Other keyframe intervals        | NOT TESTED with OBS        |
+| HEVC, AV1                       | not supported |
 
 Covered in each run: delay 0, 5, 12, 3 and 0 s, then protection with 40 s
 (transition screen, then delayed gameplay) and return to live, with one
