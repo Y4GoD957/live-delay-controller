@@ -155,7 +155,13 @@
         <form id="transition-form">
           <label><span data-i18n="transition.text"></span><textarea id="t-text" rows="3" maxlength="300"></textarea></label>
           <label><span data-i18n="transition.color"></span><input id="t-color" type="color"></label>
+          <label><span data-i18n="transition.textColor"></span><input id="t-ink" type="color"></label>
+          <label><span data-i18n="transition.textSize"></span><input id="t-size" type="number" min="50" max="200" step="5" required></label>
+          <label><span data-i18n="transition.align"></span>
+            <select id="t-align"><option value="left" data-i18n="align.left"></option><option value="center" data-i18n="align.center"></option><option value="right" data-i18n="align.right"></option></select></label>
+          <label><span data-i18n="transition.image"></span><input id="t-background" placeholder="C:\caminho\fundo.png"></label>
           <label><span data-i18n="transition.logo"></span><input id="t-logo" placeholder="C:\caminho\logo.png"></label>
+          <label><span data-i18n="transition.audio"></span><input id="t-audio" placeholder="C:\caminho\som.aac"></label>
           <label class="check"><input id="t-countdown" type="checkbox"> <span data-i18n="transition.countdown"></span></label>
           <label class="check"><input id="t-startup" type="checkbox"> <span data-i18n="transition.startup"></span></label>
           <div class="row">
@@ -182,6 +188,15 @@
           </div>
           <p class="hint" data-i18n="hotkey.hint"></p>
         </form>
+      </div>
+      <div class="panel wide">
+        <h2 data-i18n="hotkey.test"></h2>
+        <p class="hint" data-i18n="hotkey.testHint"></p>
+        <div class="row">
+          <button type="button" id="hotkey-test"></button>
+          <span class="hint" id="hotkey-test-left"></span>
+        </div>
+        <ul class="list" id="hotkey-presses"></ul>
       </div>
     </section>
 
@@ -219,6 +234,8 @@
           <label class="check" id="s-autostart-row"><input id="s-autostart" type="checkbox"> <span data-i18n="settings.autostart"></span></label>
           <label class="check"><input id="s-minimized" type="checkbox"> <span data-i18n="settings.minimized"></span></label>
           <label class="check"><input id="s-notifications" type="checkbox"> <span data-i18n="settings.notifications"></span></label>
+          <label class="check"><input id="s-notify-delay" type="checkbox"> <span data-i18n="settings.notifyDelay"></span></label>
+          <label class="check"><input id="s-notify-connections" type="checkbox"> <span data-i18n="settings.notifyConnections"></span></label>
           <label class="check"><input id="s-sounds" type="checkbox"> <span data-i18n="settings.sounds"></span></label>
           <label><span data-i18n="settings.defaultDelay"></span><input id="s-default" type="number" min="1" required></label>
           <label><span data-i18n="settings.protectionDelay"></span><input id="s-protection" type="number" min="1" required></label>
@@ -254,8 +271,8 @@
       <label><span data-i18n="platform.preset"></span>
         <select id="preset">
           <option value="" data-i18n="platform.custom"></option>
-          <option value="rtmp://a.rtmp.youtube.com/live2" data-name="YouTube">YouTube Live</option>
-          <option value="rtmp://live.twitch.tv/app" data-name="Twitch">Twitch</option>
+          <option value="rtmps://a.rtmps.youtube.com/live2" data-name="YouTube">YouTube Live</option>
+          <option value="rtmps://ingest.global-contribute.live-video.net/app" data-name="Twitch">Twitch</option>
           <option value="rtmps://live-api-s.facebook.com:443/rtmp" data-name="Facebook">Facebook Live</option>
           <option value="" data-name="Kick">Kick</option>
         </select>

@@ -16,12 +16,19 @@
     "text": "Proteção contra Stream Sniping ativada. A transmissão retornará em instantes.",
     "countdown": true,
     "logoPath": "",
+    "textColor": "#ffffff",
+    "textSize": 100,
+    "textAlign": "center",
+    "imagePath": "",
+    "audioPath": "",
     "startup": true
   },
   "interface": {
     "language": "pt-BR",
     "startMinimized": false,
     "notifications": true,
+    "notifyDelay": true,
+    "notifyConnections": true,
     "hotkeySounds": false
   },
   "obs": {

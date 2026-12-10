@@ -4,12 +4,12 @@
 
 ```powershell
 winget install JRSoftware.InnoSetup
-.\scripts\package.ps1 -Version 0.2.0-beta.1
+.\scripts\package.ps1 -Version 0.1.0-alpha.1
 ```
 
 `dist\` then holds the portable ZIP, the installer and `SHA256SUMS.txt`.
 
-Pushing a tag `vX.Y.Z[-suffix]` runs `.github/workflows/release.yml`, which
+Write `docs/releases/<tag>.md` first. Pushing a tag `vX.Y.Z[-suffix]` runs `.github/workflows/release.yml`, which
 repeats the tests, builds the same files and creates a **draft pre-release**.
 Review and publish it by hand. Do not drop the pre-release mark until the
 platforms in [compatibility](compatibility.md) have been validated.

@@ -32,5 +32,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = "Experimental pre-release. Not verified with YouTube, Twitch, Kick or Facebook. The files are not code signed: check them against SHA256SUMS.txt. See CHANGELOG.md."
-          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --draft --prerelease --verify-tag --title $env:GITHUB_REF_NAME --notes $notes
+          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
+          if (-not (Test-Path $notes)) { throw "write $notes before tagging" }
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --draft --prerelease --verify-tag --title $env:GITHUB_REF_NAME --notes-file $notes

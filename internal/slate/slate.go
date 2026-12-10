@@ -31,6 +31,11 @@ type Style struct {
 	Text       string
 	Countdown  bool
 	Logo       image.Image // optional
+	Image      image.Image // optional background, cropped to fill the picture
+	TextColor  color.RGBA  // zero means white
+	TextScale  float64     // 1 is the normal size; zero means 1
+	Align      string      // "left", "right" or centered
+	Audio      *Audio      // optional loop; silence without it
 }
 
 // DefaultStyle is the slate used when nothing is configured.
@@ -52,7 +57,10 @@ type Slate struct {
 	frame   time.Duration
 	audio   time.Duration // zero without audio
 	silence []byte
+	loop    [][]byte // custom sound, nil for silence
+	next    int      // next frame of the loop
 	gop     int
+	warning string
 
 	shown     int // countdown seconds currently drawn
 	current   *picture
@@ -134,13 +142,55 @@ func New(style Style, source *media.Config, frame time.Duration) (*Slate, error)
 		}
 		s.silence = silence
 		s.audio = time.Duration(samplesPerFrame) * time.Second / time.Duration(rate)
+		if loop := style.Audio; loop != nil {
+			if loop.SampleRate == rate && loop.Channels == int(a.AACConfig.ChannelConfig) {
+				s.loop = loop.Frames
+			} else {
+				s.warning = fmt.Sprintf("the sound file is %d Hz with %d channels and the stream is %d Hz with %d: using silence",
+					loop.SampleRate, loop.Channels, rate, a.AACConfig.ChannelConfig)
+			}
+		}
 	}
 
 	// fail now, not on air
 	if err := s.draw(0); err != nil {
 		return nil, err
 	}
+	// an image that is affordable at 1080p may not be at a larger size
+	if style.Image != nil && s.keyframeBps() > MaxBackgroundBps*max(1, float64(width*height)/(1920*1080)) {
+		s.style.Image = nil
+		s.warning = ErrTooDetailed.Error() + ": using the background color"
+		if err := s.draw(0); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
+}
+
+// keyframeBps is the bit rate spent on keyframes of the current picture.
+func (s *Slate) keyframeBps() float64 {
+	return float64(len(s.current.idrNAL(0))*8) / keyframeEvery.Seconds()
+}
+
+// Warning explains any part of the style that could not be used.
+func (s *Slate) Warning() string { return s.warning }
+
+// CheckImage reports whether the style's background image is affordable at
+// 1080p.
+func CheckImage(style Style) error {
+	if style.Image == nil {
+		return nil
+	}
+	img, err := Render(1920, 1080, style, 2*time.Minute)
+	if err != nil {
+		return err
+	}
+	p := toPicture(img)
+	p.flatten()
+	if bps := float64(len(p.idrNAL(0))*8) / keyframeEvery.Seconds(); bps > MaxBackgroundBps {
+		return fmt.Errorf("%w (about %.1f Mbps, limit %.0f)", ErrTooDetailed, bps/1e6, MaxBackgroundBps/1e6)
+	}
+	return nil
 }
 
 // frameInterval prefers the rate declared by the source, which is exact, as long
@@ -216,6 +266,9 @@ func (s *Slate) draw(seconds int) error {
 	}
 	s.shown = seconds
 	s.current = toPicture(img)
+	if s.style.Image != nil {
+		s.current.flatten()
+	}
 	s.keyframe = nil
 	return nil
 }
@@ -229,7 +282,7 @@ func lengthPrefixed(unit []byte) []byte {
 }
 
 // Restart makes the next video packet a keyframe.
-func (s *Slate) Restart() { s.generated = 0 }
+func (s *Slate) Restart() { s.generated, s.next = 0, 0 }
 
 // Video returns the next video packet. remaining updates the countdown. The
 // caller sets timestamps, session and arrival.
@@ -270,7 +323,13 @@ func (s *Slate) Video(remaining time.Duration) *media.Packet {
 	return p
 }
 
-// Audio returns a silent audio packet.
+// Audio returns the next audio packet: the configured loop, or silence. It never
+// uses anything from the incoming stream.
 func (s *Slate) Audio() *media.Packet {
-	return &media.Packet{Kind: media.KindAudio, Config: s.config, Data: s.silence}
+	data := s.silence
+	if len(s.loop) > 0 {
+		data = s.loop[s.next%len(s.loop)]
+		s.next++
+	}
+	return &media.Packet{Kind: media.KindAudio, Config: s.config, Data: data}
 }

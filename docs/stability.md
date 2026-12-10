@@ -50,6 +50,11 @@ Add `-out soak-<step>` to each. The memory estimate printed by `-check` is
 dominated by the buffer (about 1 MB per second of delay at 8 Mbps) and by FFmpeg
 publishing the test stream.
 
+Without a computer that can spare the memory, push a branch named `soak/...`:
+the *Soak* workflow runs steps A to C on a GitHub Windows runner and keeps the
+reports as an artifact. A shared virtual machine is not a gaming PC, so its CPU
+figures do not transfer; memory growth and continuity do.
+
 ## Why the first 30 minute run stopped
 
 It was ended by the memory pressure guard of the development tool that had

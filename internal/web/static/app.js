@@ -323,6 +323,11 @@ const transitionBody = () => ({
   text: $("t-text").value,
   backgroundColor: $("t-color").value,
   logoPath: $("t-logo").value.trim(),
+  textColor: $("t-ink").value,
+  textSize: Number($("t-size").value),
+  textAlign: $("t-align").value,
+  imagePath: $("t-background").value.trim(),
+  audioPath: $("t-audio").value.trim(),
   countdown: $("t-countdown").checked,
   startup: $("t-startup").checked,
 });
@@ -340,6 +345,11 @@ async function loadTransition() {
   $("t-text").value = screen.text;
   $("t-color").value = screen.backgroundColor;
   $("t-logo").value = screen.logoPath;
+  $("t-ink").value = screen.textColor;
+  $("t-size").value = screen.textSize;
+  $("t-align").value = screen.textAlign;
+  $("t-background").value = screen.imagePath;
+  $("t-audio").value = screen.audioPath;
   $("t-countdown").checked = screen.countdown;
   $("t-startup").checked = screen.startup;
   await preview();
@@ -394,7 +404,22 @@ async function showHotkeyProblems() {
   $("hotkey-problems").replaceChildren(...problems.map((text) => element("li", { textContent: text })));
 }
 
+let hotkeyTesting = false;
+function showHotkeyTest(test) {
+  hotkeyTesting = test.active;
+  $("hotkey-test").textContent = t(test.active ? "hotkey.testStop" : "hotkey.testStart");
+  $("hotkey-test-left").textContent = test.active ? Math.ceil(test.remainingSeconds) + " s" : "";
+  $("hotkey-presses").replaceChildren(...test.presses.slice().reverse().map((press) => element("li", {
+    textContent: [new Date(press.at).toLocaleTimeString(), press.keys, press.window, press.screen].filter(Boolean).join(" · "),
+  })));
+}
+$("hotkey-test").onclick = async () => showHotkeyTest(await request("PUT", "hotkeys/test", { enabled: !hotkeyTesting }));
+setInterval(async () => {
+  if (hotkeyTesting) showHotkeyTest(await request("GET", "hotkeys/test"));
+}, 1000);
+
 async function loadHotkeys() {
+  showHotkeyTest(await request("GET", "hotkeys/test"));
   await loadPreferences();
   $("hotkey-rows").replaceChildren(...settings.hotkeys.map(hotkeyRow));
   await showHotkeyProblems();
@@ -420,6 +445,8 @@ async function loadSettings() {
   $("s-language").value = settings.interface.language;
   $("s-minimized").checked = settings.interface.startMinimized;
   $("s-notifications").checked = settings.interface.notifications;
+  $("s-notify-delay").checked = settings.interface.notifyDelay;
+  $("s-notify-connections").checked = settings.interface.notifyConnections;
   $("s-sounds").checked = settings.interface.hotkeySounds;
   $("s-default").value = settings.defaultDelaySeconds;
   $("s-protection").value = settings.protectionDelaySeconds;
@@ -441,6 +468,8 @@ $("settings-form").addEventListener("submit", async (event) => {
       language: $("s-language").value,
       startMinimized: $("s-minimized").checked,
       notifications: $("s-notifications").checked,
+      notifyDelay: $("s-notify-delay").checked,
+      notifyConnections: $("s-notify-connections").checked,
       hotkeySounds: $("s-sounds").checked,
     },
     defaultDelaySeconds: number("s-default"),

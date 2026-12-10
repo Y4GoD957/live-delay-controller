@@ -62,3 +62,29 @@ func TestValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestOlderTransitionSettingsKeepWorking(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	old := `{"transition":{"backgroundColor":"#000000","text":"BRB","countdown":false,"logoPath":"","startup":true}}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr := c.Transition; tr.Text != "BRB" || tr.TextSize != 100 || tr.TextAlign != "center" || tr.TextColor != "#ffffff" {
+		t.Errorf("%+v", tr)
+	}
+	for _, bad := range []func(*Transition){
+		func(t *Transition) { t.TextSize = 10 },
+		func(t *Transition) { t.TextAlign = "justify" },
+		func(t *Transition) { t.TextColor = "red" },
+	} {
+		next := c
+		bad(&next.Transition)
+		if next.Validate() == nil {
+			t.Errorf("accepted %+v", next.Transition)
+		}
+	}
+}

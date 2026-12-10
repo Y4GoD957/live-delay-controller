@@ -257,6 +257,64 @@ func (p *picture) prediction(mx, my int) (luma, chroma uint32, ok bool) {
 	return luma, chroma, true
 }
 
+// Largest difference from the original that flatten accepts, per sample.
+const (
+	lumaTolerance   = 5
+	chromaTolerance = 4
+)
+
+// flatten replaces macroblocks that are nearly equal to what intra prediction
+// would produce by exactly that, so noisy flat areas of a photograph or a JPEG
+// stay cheap. The error never exceeds the tolerance: it is always measured
+// against the original samples.
+func (p *picture) flatten() {
+	for my := range p.mbh {
+		for mx := range p.mbw {
+			for _, mode := range []bool{true, false} { // horizontal, then vertical
+				if (mode && mx == 0) || (!mode && my == 0) {
+					continue
+				}
+				if p.near(p.y, p.mbw*16, mx*16, my*16, 16, mode, lumaTolerance) &&
+					p.near(p.cb, p.mbw*8, mx*8, my*8, 8, mode, chromaTolerance) &&
+					p.near(p.cr, p.mbw*8, mx*8, my*8, 8, mode, chromaTolerance) {
+					predict(p.y, p.mbw*16, mx*16, my*16, 16, mode)
+					predict(p.cb, p.mbw*8, mx*8, my*8, 8, mode)
+					predict(p.cr, p.mbw*8, mx*8, my*8, 8, mode)
+					break
+				}
+			}
+		}
+	}
+}
+
+// predicted is the sample that intra prediction gives for a position.
+func predicted(plane []byte, stride, x, y, r, c int, fromLeft bool) byte {
+	if fromLeft {
+		return plane[(y+r)*stride+x-1]
+	}
+	return plane[(y-1)*stride+x+c]
+}
+
+func (p *picture) near(plane []byte, stride, x, y, size int, fromLeft bool, tolerance int) bool {
+	for r := range size {
+		for c := range size {
+			d := int(plane[(y+r)*stride+x+c]) - int(predicted(plane, stride, x, y, r, c, fromLeft))
+			if d < -tolerance || d > tolerance {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func predict(plane []byte, stride, x, y, size int, fromLeft bool) {
+	for r := range size {
+		for c := range size {
+			plane[(y+r)*stride+x+c] = predicted(plane, stride, x, y, r, c, fromLeft)
+		}
+	}
+}
+
 func (p *picture) pcm(w *bitWriter, mbType uint32, mx, my int) {
 	w.ue(mbType)
 	w.align()

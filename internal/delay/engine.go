@@ -111,11 +111,21 @@ func (e *Engine) MaxDelay() time.Duration {
 // SetDelay requests a new delay. Zero returns to live. Output continues
 // unchanged until the change can be applied on a keyframe.
 func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
+	e.mu.Lock()
+	err := e.setDelay(d, now)
+	e.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	e.wake()
+	return nil
+}
+
+// setDelay is SetDelay with the lock held.
+func (e *Engine) setDelay(d time.Duration, now time.Time) error {
 	if d < 0 || d > e.maxDelay {
 		return fmt.Errorf("%w: %v (maximum %v)", ErrOutOfRange, d, e.maxDelay)
 	}
-
-	e.mu.Lock()
 	e.requested = d
 	degraded := e.degraded
 	e.degraded = false
@@ -128,9 +138,6 @@ func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	if d == 0 {
 		e.strict = false // going live is an explicit choice
 	}
-	e.mu.Unlock()
-
-	e.wake()
 	return nil
 }
 
@@ -185,6 +192,9 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 		if e.playing {
 			if first := e.buf.First(); e.cursor < first {
 				e.resync(first, now)
+				if e.strict && e.delay < e.requested {
+					continue // abandon the position before anything is sent
+				}
 			}
 			next = e.buf.Get(e.cursor)
 		}

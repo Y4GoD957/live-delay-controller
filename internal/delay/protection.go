@@ -75,15 +75,14 @@ func (e *Engine) Protect(d time.Duration, now time.Time) error {
 	if d == 0 {
 		return ErrNoDelay
 	}
+	// one critical section: playout must never see the new delay without the
+	// guarantee
 	e.mu.Lock()
 	wasStrict := e.strict
-	e.mu.Unlock()
-
-	if err := e.SetDelay(d, now); err != nil {
+	if err := e.setDelay(d, now); err != nil {
+		e.mu.Unlock()
 		return err
 	}
-
-	e.mu.Lock()
 	e.strict = true
 	if !wasStrict {
 		e.reached = e.playing && e.pending == nil && e.delay >= d

@@ -26,7 +26,9 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 | Settings, logs, network test, start with Windows      | Local    |
 | CPU and memory benchmarks (short runs)                | Local    |
 | Portable ZIP, installer, checksums                    | Local    |
-| Soak tool with failure injection (5 minute run)       | Local    |
+| Soak tool with failure injection and resource limits  | Local    |
+| Transition images, text styling and sound             | Local    |
+| Event notifications and hotkey test mode              | Local    |
 
 ## Partly validated
 
@@ -42,13 +44,14 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
   ([checklist](docs/platform-validation.md), #2)
 - Long-duration runs of 30 minutes to 24 hours
   ([status](docs/stability.md), #4)
-- Tagged pre-release (#5)
+- Publish the reviewed `v0.1.0-alpha.1` draft (#5)
 
 ## Later
 
 - Different layouts per platform (see
   [multistream plugins](docs/multistream-plugins.md))
-- Background image, animation and user audio on the transition screen
+- Lossy encoding for photographs, animation and video on the transition screen;
+  sound formats other than AAC and a volume control
 - Gradual accumulation and catch-up (needs transcoding), HEVC/AV1, native OBS
   dock, Stream Deck plugin, Linux and macOS
 

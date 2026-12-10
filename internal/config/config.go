@@ -39,8 +39,11 @@ var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "increase
 type Interface struct {
 	Language       string `json:"language"` // "pt-BR" or "en"
 	StartMinimized bool   `json:"startMinimized"`
-	Notifications  bool   `json:"notifications"`
-	HotkeySounds   bool   `json:"hotkeySounds"`
+	Notifications  bool   `json:"notifications"` // master switch
+	// problems are always reported while notifications are on
+	NotifyDelay       bool `json:"notifyDelay"`
+	NotifyConnections bool `json:"notifyConnections"`
+	HotkeySounds      bool `json:"hotkeySounds"`
 }
 
 // Transition is the screen shown instead of gameplay while a delay accumulates.
@@ -49,17 +52,42 @@ type Transition struct {
 	Text            string `json:"text"`
 	Countdown       bool   `json:"countdown"`
 	LogoPath        string `json:"logoPath"` // optional PNG file
+	TextColor       string `json:"textColor"`
+	TextSize        int    `json:"textSize"`  // percent of the normal size
+	TextAlign       string `json:"textAlign"` // "left", "center" or "right"
+	ImagePath       string `json:"imagePath"` // optional PNG, JPEG or WebP background
+	AudioPath       string `json:"audioPath"` // optional AAC loop; empty is silent
 	// Startup also shows the screen when a delay is set before the stream begins.
 	Startup bool `json:"startup"`
 }
 
-// Style loads the screen appearance, reading the logo if one is set.
+// Style loads the screen appearance, reading the files it names.
 func (t Transition) Style() (slate.Style, error) {
 	background, err := slate.ParseColor(t.BackgroundColor)
 	if err != nil {
 		return slate.Style{}, err
 	}
-	style := slate.Style{Background: background, Text: t.Text, Countdown: t.Countdown}
+	ink, err := slate.ParseColor(t.TextColor)
+	if err != nil {
+		return slate.Style{}, err
+	}
+	style := slate.Style{
+		Background: background, Text: t.Text, Countdown: t.Countdown,
+		TextColor: ink, TextScale: float64(t.TextSize) / 100, Align: t.TextAlign,
+	}
+	if t.ImagePath != "" {
+		if style.Image, err = slate.LoadImage(t.ImagePath); err != nil {
+			return slate.Style{}, err
+		}
+		if err := slate.CheckImage(style); err != nil {
+			return slate.Style{}, err
+		}
+	}
+	if t.AudioPath != "" {
+		if style.Audio, err = slate.LoadAudio(t.AudioPath); err != nil {
+			return slate.Style{}, err
+		}
+	}
 	if t.LogoPath != "" {
 		if style.Logo, err = slate.LoadLogo(t.LogoPath); err != nil {
 			return slate.Style{}, err
@@ -122,13 +150,16 @@ func Default() Config {
 		RetryMaxSeconds:        30,
 		AutoStartOutputs:       true,
 		LogLevel:               "info",
-		Interface:              Interface{Language: "pt-BR", Notifications: true},
+		Interface:              Interface{Language: "pt-BR", Notifications: true, NotifyDelay: true, NotifyConnections: true},
 		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
 		Transition: Transition{
 			BackgroundColor: fmt.Sprintf("#%02x%02x%02x", style.Background.R, style.Background.G, style.Background.B),
 			Text:            style.Text,
 			Countdown:       style.Countdown,
+			TextColor:       "#ffffff",
+			TextSize:        100,
+			TextAlign:       "center",
 			Startup:         true,
 		},
 		Hotkeys: []Hotkey{
@@ -211,6 +242,15 @@ func (t Transition) validate() error {
 	}
 	if len([]rune(t.Text)) > 300 {
 		return errors.New("text is longer than 300 characters")
+	}
+	if _, err := slate.ParseColor(t.TextColor); err != nil {
+		return fmt.Errorf("text color: %w", err)
+	}
+	if t.TextSize < 50 || t.TextSize > 200 {
+		return errors.New("text size must be between 50 and 200 percent")
+	}
+	if t.TextAlign != "left" && t.TextAlign != "center" && t.TextAlign != "right" {
+		return errors.New(`text alignment must be "left", "center" or "right"`)
 	}
 	return nil
 }

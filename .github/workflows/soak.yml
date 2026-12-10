@@ -1,0 +1,45 @@
+name: Soak
+
+# Long runs on demand, for when no local computer can spare the memory. Push a
+# branch named soak/... to run steps A, B and C of docs/stability.md. It takes
+# about 55 minutes of Windows runner time, so it does not run on ordinary pushes.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['soak/**']
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install FFmpeg
+        run: choco install ffmpeg --no-progress -y
+      - name: Build
+        run: |
+          go build -o bin/ldc-soak.exe ./cmd/ldc
+          go build -o bin/soak.exe ./tests/soak
+      - name: A - 5 minutes
+        run: ./bin/soak.exe -bin bin/ldc-soak.exe -duration 5m -delays 5,15 -out soak-A
+      - name: B - 15 minutes
+        run: ./bin/soak.exe -bin bin/ldc-soak.exe -duration 15m -delays 30,60 -out soak-B
+      - name: C - 30 minutes
+        run: ./bin/soak.exe -bin bin/ldc-soak.exe -duration 30m -out soak-C
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: soak-reports
+          path: |
+            soak-*/summary.*
+            soak-*/events.log
+            soak-*/samples.csv
+            soak-*/*.pprof
+            soak-*/*.pb.gz
+          retention-days: 30

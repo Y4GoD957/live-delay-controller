@@ -223,7 +223,7 @@ func run(o options) error {
 	}
 
 	pipeline := app.New(app.Options{
-		Cover:        app.SlateCover(style),
+		Cover:        app.SlateCover(style, log),
 		StartupCover: cfg.Transition.Startup,
 		Ingest:       ingest.Config{App: cfg.IngestApp},
 		MaxDelay:     time.Duration(cfg.MaxDelaySeconds) * time.Second,
@@ -294,6 +294,7 @@ func run(o options) error {
 	} else {
 		tray := newTray(controller, o.config, stop, log)
 		ring.OnEntry(tray.logged)
+		go tray.watch(ctx)
 		go func() {
 			defer close(trayDone)
 			if err := tray.icon.Run(ctx); err != nil {

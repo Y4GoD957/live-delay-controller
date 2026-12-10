@@ -12,7 +12,7 @@ import (
 )
 
 func withSlate(o *app.Options) {
-	o.Cover = app.SlateCover(slate.DefaultStyle())
+	o.Cover = app.SlateCover(slate.DefaultStyle(), nil)
 	o.StartupCover = true
 }
 
