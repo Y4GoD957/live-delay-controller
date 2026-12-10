@@ -21,12 +21,16 @@ type sink struct {
 	sessions  int
 	packets   uint64
 	backwards int // DTS not strictly increasing within a session
+	maxSkew   time.Duration
 }
 
 type sinkStats struct {
 	Sessions  int    `json:"sessions"`
 	Packets   uint64 `json:"packets"`
 	Backwards int    `json:"dtsViolations"`
+	// MaxSkewMS is the largest gap between the audio and video timestamps
+	// received one after the other, which is mostly interleaving.
+	MaxSkewMS int64 `json:"maxAudioVideoGapMS"`
 }
 
 func startSink(name, addr string) (*sink, error) {
@@ -71,7 +75,7 @@ func (s *sink) down() {
 func (s *sink) stats() sinkStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return sinkStats{s.sessions, s.packets, s.backwards}
+	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds()}
 }
 
 func (s *sink) handle(conn net.Conn) {
@@ -111,8 +115,11 @@ func (s *sink) handle(conn net.Conn) {
 		if dts <= *last {
 			s.backwards++
 		}
-		s.mu.Unlock()
 		*last = dts
+		if video >= 0 && audio >= 0 {
+			s.maxSkew = max(s.maxSkew, (video - audio).Abs())
+		}
+		s.mu.Unlock()
 	}
 }
 
