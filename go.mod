@@ -11,6 +11,7 @@ require (
 	github.com/abema/go-mp4 v1.7.4
 	github.com/bluenviron/gortmplib v1.0.7
 	github.com/bluenviron/mediacommon/v2 v2.10.1
+	github.com/coder/websocket v1.8.16
 	github.com/danieljoos/wincred v1.2.3
 	golang.org/x/image v0.49.0
 )
