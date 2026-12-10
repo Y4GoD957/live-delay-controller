@@ -1,0 +1,173 @@
+package api
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/app"
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
+	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
+)
+
+const (
+	token = "test-token"
+	key   = "super-secret-stream-key"
+)
+
+type fixture struct {
+	t       *testing.T
+	handler http.Handler
+	path    string
+	store   *secrets.Memory
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	cfg := config.Default()
+	path := filepath.Join(t.TempDir(), "config.json")
+	store := &secrets.Memory{}
+	pipeline := app.New(app.Options{
+		MaxDelay: time.Duration(cfg.MaxDelaySeconds) * time.Second,
+		MaxBytes: 1 << 20,
+		Retry:    output.DefaultPolicy(),
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	c, err := control.New(pipeline, cfg, path, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{t: t, handler: Handler(c, token, nil), path: path, store: store}
+}
+
+func (f *fixture) do(method, path, body, auth string) (int, string) {
+	f.t.Helper()
+	r := httptest.NewRequest(method, "http://127.0.0.1:8750"+path, strings.NewReader(body))
+	if auth != "" {
+		r.Header.Set("Authorization", "Bearer "+auth)
+	}
+	w := httptest.NewRecorder()
+	f.handler.ServeHTTP(w, r)
+	return w.Code, w.Body.String()
+}
+
+func (f *fixture) expect(want int, method, path, body string) string {
+	f.t.Helper()
+	code, response := f.do(method, path, body, token)
+	if code != want {
+		f.t.Fatalf("%s %s = %d %s, want %d", method, path, code, response, want)
+	}
+	return response
+}
+
+func TestAuthentication(t *testing.T) {
+	f := newFixture(t)
+
+	for _, auth := range []string{"", "wrong"} {
+		if code, _ := f.do("GET", "/api/status", "", auth); code != http.StatusUnauthorized {
+			t.Errorf("status with token %q = %d", auth, code)
+		}
+		if code, _ := f.do("POST", "/api/delay/disable", "", auth); code != http.StatusUnauthorized {
+			t.Errorf("disable with token %q = %d", auth, code)
+		}
+	}
+	if code, _ := f.do("GET", "/api/health", "", ""); code != http.StatusOK {
+		t.Errorf("health = %d", code)
+	}
+}
+
+func TestForeignHostIsRejected(t *testing.T) {
+	f := newFixture(t)
+	r := httptest.NewRequest("GET", "http://attacker.example/api/health", nil)
+	w := httptest.NewRecorder()
+	f.handler.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("code = %d", w.Code)
+	}
+}
+
+func TestDelayEndpoints(t *testing.T) {
+	f := newFixture(t)
+
+	requested := func(response, want string) {
+		t.Helper()
+		if !strings.Contains(response, `"requestedSeconds":`+want+",") {
+			t.Errorf("response %s, want requested %s", response, want)
+		}
+	}
+	requested(f.expect(200, "POST", "/api/delay/enable", ""), "30")
+	requested(f.expect(200, "POST", "/api/delay/set", `{"seconds":45}`), "45")
+	requested(f.expect(200, "POST", "/api/delay/disable", ""), "0")
+	requested(f.expect(200, "POST", "/api/delay/toggle", ""), "45")
+	requested(f.expect(200, "POST", "/api/delay/toggle", ""), "0")
+	requested(f.expect(200, "POST", "/api/delay/enable", `{"seconds":10}`), "10")
+
+	for _, body := range []string{"", `{"seconds":-1}`, `{"seconds":301}`, `{"seconds":1e300}`, `{"secs":1}`, `nonsense`} {
+		f.expect(400, "POST", "/api/delay/set", body)
+	}
+	f.expect(400, "POST", "/api/delay/enable", `{"seconds":0}`)
+	requested(f.expect(200, "GET", "/api/delay", ""), "10")
+}
+
+func TestPlatformsNeverExposeStreamKeys(t *testing.T) {
+	f := newFixture(t)
+
+	body := `{"name":"Test","url":"rtmp://example.invalid/live","streamKey":"` + key + `","enabled":true}`
+	created := f.expect(201, "POST", "/api/platforms", body)
+	_, id, _ := strings.Cut(created, `"id":"`)
+	id, _, _ = strings.Cut(id, `"`)
+
+	for _, path := range []string{"/api/platforms", "/api/status"} {
+		response := f.expect(200, "GET", path, "")
+		if strings.Contains(response, key) {
+			t.Errorf("%s leaks the stream key", path)
+		}
+		if !strings.Contains(response, `"hasStreamKey":true`) {
+			t.Errorf("%s does not report the stored key: %s", path, response)
+		}
+	}
+	if strings.Contains(created, key) {
+		t.Error("creation response leaks the stream key")
+	}
+
+	saved, err := os.ReadFile(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), key) {
+		t.Error("settings file contains the stream key")
+	}
+
+	// updating without a key keeps the stored one
+	f.expect(200, "PUT", "/api/platforms/"+id, `{"name":"Renamed","url":"rtmp://example.invalid/live","enabled":false}`)
+	if got, _ := f.store.Get(id); got != key {
+		t.Errorf("key changed to %q", got)
+	}
+
+	f.expect(400, "POST", "/api/platforms", `{"name":"x","url":"http://`+key+`"}`)
+	f.expect(404, "PUT", "/api/platforms/missing", body)
+	f.expect(204, "DELETE", "/api/platforms/"+id, "")
+	f.expect(404, "DELETE", "/api/platforms/"+id, "")
+	if _, err := f.store.Get(id); err == nil {
+		t.Error("stream key not deleted with the platform")
+	}
+}
+
+func TestStoppingOutputsRequiresConfirmation(t *testing.T) {
+	f := newFixture(t)
+	f.expect(200, "POST", "/api/outputs/start", "")
+	f.expect(400, "POST", "/api/outputs/stop", "")
+	f.expect(400, "POST", "/api/outputs/stop", `{"confirm":false}`)
+	if !strings.Contains(f.expect(200, "GET", "/api/status", ""), `"outputsRunning":true`) {
+		t.Error("outputs stopped without confirmation")
+	}
+	f.expect(200, "POST", "/api/outputs/stop", `{"confirm":true}`)
+}
