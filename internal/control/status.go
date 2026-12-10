@@ -1,0 +1,190 @@
+package control
+
+import (
+	"runtime"
+	"time"
+)
+
+// DelayStatus is the delay engine state as exposed to clients.
+type DelayStatus struct {
+	State            string  `json:"state"`
+	RequestedSeconds float64 `json:"requestedSeconds"`
+	AppliedSeconds   float64 `json:"appliedSeconds"`
+	Progress         float64 `json:"progress"`
+	RemainingSeconds float64 `json:"remainingSeconds"`
+	MaxSeconds       float64 `json:"maxSeconds"`
+	DefaultSeconds   float64 `json:"defaultSeconds"`
+	Warning          string  `json:"warning,omitempty"`
+}
+
+// BufferStatus describes buffer occupancy.
+type BufferStatus struct {
+	Seconds     float64 `json:"seconds"`
+	Bytes       int64   `json:"bytes"`
+	MaxBytes    int64   `json:"maxBytes"`
+	Packets     int     `json:"packets"`
+	ByteLimited bool    `json:"byteLimited"`
+}
+
+// IngestStatus describes the connection from OBS.
+type IngestStatus struct {
+	Publishing    bool    `json:"publishing"`
+	UptimeSeconds float64 `json:"uptimeSeconds"`
+	BitrateBps    float64 `json:"bitrateBps"`
+	Server        string  `json:"server"` // URL to configure in OBS
+	LastError     string  `json:"lastError,omitempty"`
+}
+
+// PlatformStatus is a platform and its output. It never includes the key.
+type PlatformStatus struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	URL           string  `json:"url"`
+	Enabled       bool    `json:"enabled"`
+	HasStreamKey  bool    `json:"hasStreamKey"`
+	State         string  `json:"state"`
+	UptimeSeconds float64 `json:"uptimeSeconds"`
+	Connections   int     `json:"connections"`
+	BytesSent     uint64  `json:"bytesSent"`
+	BitrateBps    float64 `json:"bitrateBps"`
+	Queued        int     `json:"queued"`
+	Dropped       uint64  `json:"dropped"`
+	LastError     string  `json:"lastError,omitempty"`
+}
+
+// Metrics reports the resources used by this process. No GPU is used.
+type Metrics struct {
+	CPUPercent     float64 `json:"cpuPercent"` // 100 is one logical processor
+	LogicalCPUs    int     `json:"logicalCpus"`
+	MemoryBytes    uint64  `json:"memoryBytes"`
+	IngestBps      float64 `json:"ingestBps"`
+	OutgoingBps    float64 `json:"outgoingBps"`
+	TimelineClamps uint64  `json:"timelineClamps"`
+	BufferResyncs  uint64  `json:"bufferResyncs"`
+}
+
+// Status is the complete dashboard snapshot.
+type Status struct {
+	Delay          DelayStatus      `json:"delay"`
+	Buffer         BufferStatus     `json:"buffer"`
+	Ingest         IngestStatus     `json:"ingest"`
+	OutputsRunning bool             `json:"outputsRunning"`
+	Platforms      []PlatformStatus `json:"platforms"`
+	Metrics        Metrics          `json:"metrics"`
+}
+
+// Delay returns the delay engine state.
+func (c *Controller) Delay() DelayStatus {
+	s := c.pipeline.Engine.Status(time.Now())
+
+	c.mu.Lock()
+	def := c.cfg.DefaultDelaySeconds
+	c.mu.Unlock()
+
+	return DelayStatus{
+		State:            string(s.State),
+		RequestedSeconds: s.Requested.Seconds(),
+		AppliedSeconds:   s.Applied.Seconds(),
+		Progress:         s.Progress,
+		RemainingSeconds: s.Remaining.Seconds(),
+		MaxSeconds:       c.pipeline.Engine.MaxDelay().Seconds(),
+		DefaultSeconds:   float64(def),
+		Warning:          s.Warning,
+	}
+}
+
+// Buffer returns buffer occupancy.
+func (c *Controller) Buffer() BufferStatus {
+	s := c.pipeline.Buffer.Stats()
+	return BufferStatus{
+		Seconds:     s.Duration.Seconds(),
+		Bytes:       s.Bytes,
+		MaxBytes:    s.MaxBytes,
+		Packets:     s.Packets,
+		ByteLimited: s.ByteLimited,
+	}
+}
+
+// PlatformStatuses returns every platform with its output state.
+func (c *Controller) PlatformStatuses() []PlatformStatus {
+	outputs := map[string]int{}
+	statuses := c.pipeline.Outputs.Statuses()
+	for i, s := range statuses {
+		outputs[s.ID] = i
+	}
+
+	platforms := c.Platforms()
+	result := make([]PlatformStatus, 0, len(platforms))
+	for _, p := range platforms {
+		ps := PlatformStatus{
+			ID: p.ID, Name: p.Name, URL: p.URL, Enabled: p.Enabled,
+			HasStreamKey: c.HasStreamKey(p.ID),
+			State:        "stopped",
+		}
+		if i, ok := outputs[p.ID]; ok {
+			s := statuses[i]
+			ps.State = string(s.State)
+			ps.Connections = s.Connections
+			ps.BytesSent = s.BytesSent
+			ps.BitrateBps = s.BitrateBps
+			ps.Queued = s.Queued
+			ps.Dropped = s.Dropped
+			ps.LastError = s.LastError
+			if !s.ConnectedSince.IsZero() {
+				ps.UptimeSeconds = time.Since(s.ConnectedSince).Seconds()
+			}
+		}
+		result = append(result, ps)
+	}
+	return result
+}
+
+// Metrics returns the latest resource and throughput figures.
+func (c *Controller) Metrics() Metrics {
+	engine := c.pipeline.Engine.Status(time.Now())
+	var out float64
+	for _, s := range c.pipeline.Outputs.Statuses() {
+		out += s.BitrateBps
+	}
+
+	c.statsMu.Lock()
+	defer c.statsMu.Unlock()
+	return Metrics{
+		CPUPercent:     c.stats.cpuPercent,
+		LogicalCPUs:    runtime.NumCPU(),
+		MemoryBytes:    c.stats.memory,
+		IngestBps:      c.stats.ingestBps,
+		OutgoingBps:    out,
+		TimelineClamps: engine.Clamps,
+		BufferResyncs:  engine.Resyncs,
+	}
+}
+
+// Status returns everything at once.
+func (c *Controller) Status() Status {
+	ingest := c.pipeline.Ingest.Status()
+	metrics := c.Metrics()
+
+	c.mu.Lock()
+	server := "rtmp://" + c.cfg.IngestAddress + "/" + c.cfg.IngestApp
+	c.mu.Unlock()
+
+	is := IngestStatus{
+		Publishing: ingest.Publishing,
+		BitrateBps: metrics.IngestBps,
+		Server:     server,
+		LastError:  ingest.LastError,
+	}
+	if ingest.Publishing {
+		is.UptimeSeconds = time.Since(ingest.Since).Seconds()
+	}
+
+	return Status{
+		Delay:          c.Delay(),
+		Buffer:         c.Buffer(),
+		Ingest:         is,
+		OutputsRunning: c.pipeline.Outputs.Running(),
+		Platforms:      c.PlatformStatuses(),
+		Metrics:        metrics,
+	}
+}

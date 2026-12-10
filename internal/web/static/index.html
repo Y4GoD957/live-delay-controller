@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Delay Controller</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Live Delay Controller</h1>
+    <span class="pill" id="ingest-pill">OBS: waiting</span>
+    <span class="pill" id="outputs-pill">Outputs: stopped</span>
+  </header>
+
+  <p class="banner" id="banner" role="alert" hidden></p>
+
+  <main>
+    <section class="panel delay">
+      <div class="mode" id="mode" data-state="idle">IDLE</div>
+      <dl class="figures">
+        <div><dt>Applied delay</dt><dd id="applied">0.0 s</dd></div>
+        <div><dt>Requested</dt><dd id="requested">0 s</dd></div>
+        <div><dt>Stream uptime</dt><dd id="uptime">–</dd></div>
+      </dl>
+      <div class="progress" id="progress" hidden>
+        <div class="bar"><div id="progress-bar"></div></div>
+        <span id="progress-text"></span>
+      </div>
+
+      <div class="row presets" id="presets"></div>
+      <form class="row" id="custom-form">
+        <label for="custom">Custom (seconds)</label>
+        <input id="custom" type="number" min="1" step="1" required>
+        <button type="submit">Apply custom delay</button>
+      </form>
+      <div class="row">
+        <button class="primary" data-post="delay/enable">Enable delay</button>
+        <button data-post="delay/toggle">Toggle</button>
+        <button class="live" data-post="delay/disable">Return to live</button>
+      </div>
+      <p class="hint">Adding delay replays what viewers already saw. Removing it skips the
+        buffered part for good. Changes apply on the next keyframe. While the mode is
+        <strong>BUFFERING</strong>, viewers still see the stream <strong>without</strong> the new delay.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Buffer and resources</h2>
+      <dl class="figures">
+        <div><dt>Buffered</dt><dd id="buffered">0 s</dd></div>
+        <div><dt>Buffer memory</dt><dd id="buffer-bytes">0 MB</dd></div>
+        <div><dt>Process memory</dt><dd id="memory">–</dd></div>
+        <div><dt>CPU</dt><dd id="cpu">–</dd></div>
+        <div><dt>Incoming</dt><dd id="in">–</dd></div>
+        <div><dt>Outgoing</dt><dd id="out">–</dd></div>
+      </dl>
+      <div class="bar"><div id="buffer-bar"></div></div>
+      <p class="hint">OBS settings: Stream → Service “Custom”, Server <code id="server"></code>,
+        any stream key. Output → keyframe interval 2 s, H.264 and AAC. Leave OBS “Stream Delay” off.
+        No GPU is used by this application.</p>
+    </section>
+
+    <section class="panel wide">
+      <h2>Platforms</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Server</th><th>Status</th><th>Bitrate</th><th>Uptime</th><th>Dropped</th><th></th></tr></thead>
+        <tbody id="platforms"></tbody>
+      </table>
+      <div class="row">
+        <button id="add-platform">Add platform</button>
+        <span class="spacer"></span>
+        <button id="start-outputs">Start output</button>
+        <button class="danger" id="stop-outputs">Stop output</button>
+        <button class="danger solid" id="emergency">Emergency stop</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="platform-dialog">
+    <form id="platform-form" method="dialog">
+      <h2 id="dialog-title">Add platform</h2>
+      <label>Preset
+        <select id="preset">
+          <option value="">Custom RTMP/RTMPS</option>
+          <option value="rtmp://a.rtmp.youtube.com/live2" data-name="YouTube">YouTube Live</option>
+          <option value="rtmp://live.twitch.tv/app" data-name="Twitch">Twitch</option>
+          <option value="rtmps://live-api-s.facebook.com:443/rtmp" data-name="Facebook">Facebook Live</option>
+          <option value="" data-name="Kick">Kick (paste the server URL from your dashboard)</option>
+        </select>
+      </label>
+      <label>Name <input id="p-name" required maxlength="60"></label>
+      <label>Server URL <input id="p-url" required placeholder="rtmps://host/app" autocomplete="off"></label>
+      <label>Stream key <input id="p-key" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="check"><input id="p-reveal" type="checkbox"> Show key while typing</label>
+      <label class="check"><input id="p-enabled" type="checkbox" checked> Enabled</label>
+      <p class="hint">Preset addresses are common defaults; confirm them in the platform's own
+        dashboard. Keys are stored in Windows Credential Manager and are never sent back to this page.</p>
+      <p class="error" id="p-error" hidden></p>
+      <div class="row">
+        <span class="spacer"></span>
+        <button type="button" id="p-cancel">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog">
+    <p id="confirm-text"></p>
+    <form method="dialog" class="row">
+      <span class="spacer"></span>
+      <button value="no" autofocus>Cancel</button>
+      <button value="yes" class="danger solid" id="confirm-yes">Confirm</button>
+    </form>
+  </dialog>
+</body>
+</html>

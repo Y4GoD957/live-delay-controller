@@ -1,0 +1,229 @@
+// Package api exposes the local HTTP control API. See docs/api.md.
+package api
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
+	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
+)
+
+const maxBody = 16 << 10
+
+type server struct {
+	control *control.Controller
+	token   string
+}
+
+// Handler serves the API and, if ui is not nil, the static interface.
+// Every /api route except health requires the bearer token.
+func Handler(c *control.Controller, token string, ui fs.FS) http.Handler {
+	s := &server{control: c, token: token}
+
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/status", s.get(func() any { return c.Status() }))
+	api.HandleFunc("GET /api/delay", s.get(func() any { return c.Delay() }))
+	api.HandleFunc("GET /api/buffer/status", s.get(func() any { return c.Buffer() }))
+	api.HandleFunc("GET /api/platforms", s.get(func() any { return c.PlatformStatuses() }))
+	api.HandleFunc("GET /api/metrics", s.get(func() any { return c.Metrics() }))
+	api.HandleFunc("POST /api/delay/enable", s.enable)
+	api.HandleFunc("POST /api/delay/set", s.set)
+	api.HandleFunc("POST /api/delay/disable", s.delayAction(c.Disable))
+	api.HandleFunc("POST /api/delay/toggle", s.delayAction(c.Toggle))
+	api.HandleFunc("POST /api/platforms", s.createPlatform)
+	api.HandleFunc("PUT /api/platforms/{id}", s.updatePlatform)
+	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
+	api.HandleFunc("POST /api/outputs/start", s.startOutputs)
+	api.HandleFunc("POST /api/outputs/stop", s.stopOutputs)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
+	mux.Handle("/api/", s.authenticated(api))
+	if ui != nil {
+		mux.Handle("/", http.FileServerFS(ui))
+	}
+	return secured(mux)
+}
+
+// secured rejects requests addressed to another host name, which blocks DNS
+// rebinding from web pages, and sets browser hardening headers.
+func secured(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if ip := net.ParseIP(strings.Trim(host, "[]")); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			writeError(w, http.StatusForbidden, "this API only answers to localhost")
+			return
+		}
+
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) authenticated(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 {
+			writeError(w, http.StatusUnauthorized, "missing or invalid token")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	// the client is gone if this fails; there is nothing left to do
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, control.ErrInvalid):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, output.ErrNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
+}
+
+// decode reads a JSON body. An empty body leaves v unchanged. Parse errors are
+// reported without quoting the input, which may contain a stream key.
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return false
+	}
+	return true
+}
+
+func (s *server) get(value func() any) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, value()) }
+}
+
+func (s *server) delayAction(action func() error) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		if err := action(); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, s.control.Delay())
+	}
+}
+
+type delayBody struct {
+	Seconds *float64 `json:"seconds"`
+}
+
+func (b delayBody) duration() time.Duration {
+	// bound before converting so huge values cannot overflow into range
+	seconds := min(max(*b.Seconds, -1), 1e6)
+	return time.Duration(seconds * float64(time.Second))
+}
+
+func (s *server) enable(w http.ResponseWriter, r *http.Request) {
+	var body delayBody
+	if !decode(w, r, &body) {
+		return
+	}
+	var d time.Duration // zero selects the configured default
+	if body.Seconds != nil {
+		if *body.Seconds <= 0 {
+			writeError(w, http.StatusBadRequest, "seconds must be positive")
+			return
+		}
+		d = body.duration()
+	}
+	s.delayAction(func() error { return s.control.Enable(d) })(w, r)
+}
+
+func (s *server) set(w http.ResponseWriter, r *http.Request) {
+	var body delayBody
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.Seconds == nil {
+		writeError(w, http.StatusBadRequest, "seconds is required")
+		return
+	}
+	s.delayAction(func() error { return s.control.SetDelay(body.duration()) })(w, r)
+}
+
+func (s *server) createPlatform(w http.ResponseWriter, r *http.Request) {
+	var in control.PlatformInput
+	if !decode(w, r, &in) {
+		return
+	}
+	p, err := s.control.AddPlatform(in)
+	s.platformResult(w, http.StatusCreated, p, err)
+}
+
+func (s *server) updatePlatform(w http.ResponseWriter, r *http.Request) {
+	var in control.PlatformInput
+	if !decode(w, r, &in) {
+		return
+	}
+	p, err := s.control.UpdatePlatform(r.PathValue("id"), in)
+	s.platformResult(w, http.StatusOK, p, err)
+}
+
+func (s *server) platformResult(w http.ResponseWriter, status int, p config.Platform, err error) {
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, status, p)
+}
+
+func (s *server) deletePlatform(w http.ResponseWriter, r *http.Request) {
+	if err := s.control.RemovePlatform(r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) startOutputs(w http.ResponseWriter, _ *http.Request) {
+	s.control.StartOutputs()
+	writeJSON(w, http.StatusOK, map[string]bool{"running": true})
+}
+
+// stopOutputs ends the broadcast on every platform, so it demands confirmation.
+func (s *server) stopOutputs(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Confirm bool `json:"confirm"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !body.Confirm {
+		writeError(w, http.StatusBadRequest, `stopping ends the broadcast: send {"confirm": true}`)
+		return
+	}
+	s.control.StopOutputs()
+	writeJSON(w, http.StatusOK, map[string]bool{"running": false})
+}
