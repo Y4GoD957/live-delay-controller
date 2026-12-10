@@ -32,3 +32,8 @@ First experimental pre-release. See
 - Memory and garbage collection figures; opt-in Go profiles.
 - End-to-end continuity tests, benchmark script and a soak test with failure
   injection and resource limits.
+
+### Fixed
+
+- A delay change could place the video between two frame positions, making
+  constant frame rate decoders drop frames until the next change.

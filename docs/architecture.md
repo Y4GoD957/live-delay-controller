@@ -88,6 +88,10 @@ H.264 intra frames and silent AAC frames matching the incoming stream's size and
 format, so no transcoder runs and sessions stay open. The cost is a higher bit
 rate than a lossy encoder would need for the same still image.
 
+Every jump lands a whole number of frames after the last frame sent, moving
+forward by less than one frame if needed, so that decoders and transcoders
+working at a constant frame rate keep every frame.
+
 Because there is no lossy encoder, a background image is accepted only if its
 keyframes fit in 6 Mbps at 1080p. Macroblocks within a few levels of their
 intra prediction are snapped to it, which keeps JPEG noise cheap. A custom sound
