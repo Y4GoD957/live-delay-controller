@@ -58,6 +58,28 @@ contains one.
 
 Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 
+## Metrics and profiling
+
+`/api/metrics` includes CPU (100 is one logical processor), working set
+(`memoryBytes`), `peakMemoryBytes`, `privateBytes`, goroutines, allocation rates
+and, under `runtime`, the Go heap (live, retained, released, total), allocation
+counters, GC cycles and the longest GC pause.
+
+Go profiles are off by default. Starting the application with `-profiling` serves
+`heap`, `allocs`, `goroutine`, `mutex`, `block`, `threadcreate`, `profile` and
+`trace` under `/debug/pprof/`, on the same local address and behind the same
+token:
+
+```powershell
+$token = Get-Content "$env:APPDATA\LiveDelayController\api-token"
+Invoke-WebRequest http://127.0.0.1:8750/debug/pprof/heap -OutFile heap.pb.gz `
+  -Headers @{ Authorization = "Bearer $token" }
+go tool pprof -top bin\ldc.exe heap.pb.gz
+```
+
+A profile can contain fragments of memory. Do not publish one taken while real
+destinations are configured.
+
 ## Delay state
 
 ```json
