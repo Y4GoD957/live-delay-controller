@@ -12,6 +12,9 @@ on:
         type: choice
         default: ABC
         options: [ABC, A, D, E]
+      application:
+        description: Tag or commit of the application to test
+        default: v0.1.0-alpha.1
   push:
     branches: ['soak/**']
 
@@ -28,17 +31,32 @@ jobs:
     timeout-minutes: ${{ inputs.plan == 'E' && 200 || 80 }}
     env:
       PLAN: ${{ inputs.plan || 'ABC' }}
+      APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.1' }}
     steps:
+      # the test harness is this checkout; the application comes from its own
+      # ref, so a release can be tested with a newer harness
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.APPLICATION }}
+          path: application
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Install FFmpeg
         run: choco install ffmpeg --no-progress -y
       - name: Build
+        shell: pwsh
         run: |
-          go build -o bin/ldc-soak.exe ./cmd/ldc
-          go build -o bin/soak.exe ./tests/soak
+          # the harness first: the application checkout would mark this one as
+          # modified
+          Move-Item application $env:RUNNER_TEMP/application
+          go build -o $env:RUNNER_TEMP/soak.exe ./tests/soak
+          Push-Location $env:RUNNER_TEMP/application
+          $version = $env:APPLICATION.TrimStart('v')
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$version" -o $env:RUNNER_TEMP/ldc-soak.exe ./cmd/ldc
+          Pop-Location
+          Copy-Item $env:RUNNER_TEMP/soak.exe, $env:RUNNER_TEMP/ldc-soak.exe -Destination (New-Item -ItemType Directory -Force bin)
       - name: Run
         shell: pwsh
         run: |
