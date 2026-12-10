@@ -285,7 +285,8 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 		if !p.IsVideoKeyframe() {
 			return Frame{}, false
 		}
-		e.timeline.rebase(p, now)
+		_, frame := e.buf.Source() // averaged, so exact enough to count frames
+		e.timeline.rebase(p, now, frame)
 		e.needKey = false
 		e.cutDTS = p.DTS
 		e.session = p.Session
