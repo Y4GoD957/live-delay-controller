@@ -279,8 +279,11 @@ func (r *run) finishDecoder() {
 		r.violate("decoder log: %v", err)
 		return
 	}
+	// a run stopped early may end before the decoder reported anything: that is
+	// an interruption, not a failure
+	complete := r.stopReason == ""
 	progress, err := os.ReadFile(d.progress)
-	if err != nil {
+	if err != nil && complete {
 		r.violate("decoder progress: %v", err)
 	}
 	frames, lines := lastFrame(string(progress)), decoderErrors(string(log), removedAt)
@@ -290,7 +293,7 @@ func (r *run) finishDecoder() {
 		}
 	}
 	r.count(func(e *evidence) { e.DecodedFrames, e.DecoderErrors = frames, len(lines) })
-	if frames == 0 {
+	if frames == 0 && complete {
 		r.violate("the decoder decoded no video")
 	}
 	if len(lines) > 0 {
