@@ -29,6 +29,9 @@ type Options struct {
 	Logger    *slog.Logger
 	OnIngest  func(*media.Packet) // optional observer, for tests and metrics
 	QueueSize int
+
+	Cover        delay.CoverFactory // transition screen; nil sends nothing instead
+	StartupCover bool
 }
 
 // Pipeline is a running delay controller.
@@ -58,9 +61,11 @@ func New(o Options) *Pipeline {
 		}
 		buf.Append(p)
 	}
+	engine := delay.New(buf, o.MaxDelay, time.Now())
+	engine.SetCover(o.Cover, o.StartupCover)
 	return &Pipeline{
 		Buffer:  buf,
-		Engine:  delay.New(buf, o.MaxDelay, time.Now()),
+		Engine:  engine,
 		Ingest:  ingest.New(o.Ingest, sink, o.Logger),
 		Outputs: output.NewManager(o.Retry, o.Logger),
 	}

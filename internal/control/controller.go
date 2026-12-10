@@ -3,11 +3,13 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image/png"
 	"slices"
 	"strings"
 	"sync"
@@ -15,8 +17,10 @@ import (
 
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
+	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
@@ -112,6 +116,98 @@ func (c *Controller) Enable(d time.Duration) error {
 // Disable returns to live.
 func (c *Controller) Disable() error {
 	return c.SetDelay(0)
+}
+
+// Protect arms stream sniping protection with a delay of d. When d is zero the
+// current delay is kept, or the configured protection delay used.
+func (c *Controller) Protect(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.protect(d)
+}
+
+func (c *Controller) protect(d time.Duration) error {
+	status := c.pipeline.Engine.Status(time.Now())
+	if d == 0 {
+		d = status.Requested
+	}
+	if d == 0 {
+		d = time.Duration(c.cfg.ProtectionDelaySeconds) * time.Second
+	}
+	if d < 0 || d > c.pipeline.Engine.MaxDelay() {
+		return fmt.Errorf("%w: delay out of range (maximum %v)", ErrInvalid, c.pipeline.Engine.MaxDelay())
+	}
+	// anything queued but unsent may be younger than the new delay
+	if status.Applied < d && !status.Covering {
+		c.pipeline.Outputs.Flush()
+	}
+	if err := c.pipeline.Engine.Protect(d, time.Now()); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	c.last = d
+	return nil
+}
+
+// Unprotect leaves protection and keeps the delay.
+func (c *Controller) Unprotect() error {
+	c.pipeline.Engine.Unprotect(time.Now())
+	return nil
+}
+
+// ToggleProtection arms or leaves protection.
+func (c *Controller) ToggleProtection() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pipeline.Engine.Status(time.Now()).Protection != delay.ProtectionDisabled {
+		return c.Unprotect()
+	}
+	return c.protect(0)
+}
+
+// Transition returns the transition screen settings.
+func (c *Controller) Transition() config.Transition {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg.Transition
+}
+
+// SetTransition saves and applies the transition screen settings.
+func (c *Controller) SetTransition(t config.Transition) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	next := c.cfg
+	next.Transition = t
+	if err := next.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	style, err := t.Style()
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if err := config.Save(c.path, next); err != nil {
+		return fmt.Errorf("save settings: %w", err)
+	}
+	c.cfg = next
+	c.pipeline.Engine.SetCover(app.SlateCover(style), t.Startup)
+	return nil
+}
+
+// TransitionPreview renders the screen described by t as a PNG.
+func (c *Controller) TransitionPreview(t config.Transition) ([]byte, error) {
+	style, err := t.Style()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	img, err := slate.Render(1280, 720, style, 2*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		return nil, fmt.Errorf("encode preview: %w", err)
+	}
+	return out.Bytes(), nil
 }
 
 // Toggle switches between live and the last delay used.

@@ -30,6 +30,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/ingest"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
+	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/web"
 )
 
@@ -82,10 +83,19 @@ func run() error {
 		return fmt.Errorf("API token: %w", err)
 	}
 
+	style, err := cfg.Transition.Style()
+	if err != nil {
+		// a missing logo must not keep the protection screen from working
+		log.Warn("transition screen: using the default appearance", "error", err)
+		style = slate.DefaultStyle()
+	}
+
 	pipeline := app.New(app.Options{
-		Ingest:   ingest.Config{App: cfg.IngestApp},
-		MaxDelay: time.Duration(cfg.MaxDelaySeconds) * time.Second,
-		MaxBytes: int64(cfg.MaxBufferMB) << 20,
+		Cover:        app.SlateCover(style),
+		StartupCover: cfg.Transition.Startup,
+		Ingest:       ingest.Config{App: cfg.IngestApp},
+		MaxDelay:     time.Duration(cfg.MaxDelaySeconds) * time.Second,
+		MaxBytes:     int64(cfg.MaxBufferMB) << 20,
 		Retry: output.Policy{
 			InitialBackoff: time.Duration(cfg.RetryInitialSeconds) * time.Second,
 			MaxBackoff:     time.Duration(cfg.RetryMaxSeconds) * time.Second,
@@ -189,6 +199,8 @@ func bindHotkeys(keys []config.Hotkey, c *control.Controller, log *slog.Logger) 
 			action = func() error { return c.Enable(time.Duration(h.Seconds) * time.Second) }
 		case "disable":
 			action = c.Disable
+		case "protect":
+			action = c.ToggleProtection
 		default:
 			action = c.Toggle
 		}

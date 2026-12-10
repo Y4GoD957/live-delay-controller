@@ -6,11 +6,12 @@ other automation.
 .EXAMPLE
 ldc-control.ps1 enable 60
 ldc-control.ps1 disable
+ldc-control.ps1 protect 120
 ldc-control.ps1 status
 #>
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('enable', 'disable', 'toggle', 'status')]
+    [ValidateSet('enable', 'disable', 'toggle', 'protect', 'unprotect', 'toggle-protection', 'status')]
     [string]$Action,
     [ValidateRange(0, 3600)]
     [int]$Seconds = 0
@@ -31,6 +32,14 @@ if ($Action -eq 'status') {
     return
 }
 
-$request = @{ Method = 'Post'; Uri = "$base/api/delay/$Action"; Headers = $headers }
-if ($Action -eq 'enable' -and $Seconds -gt 0) { $request.Body = @{ seconds = $Seconds } | ConvertTo-Json }
+$route = @{
+    'enable'            = 'delay/enable'
+    'disable'           = 'delay/disable'
+    'toggle'            = 'delay/toggle'
+    'protect'           = 'protection/enable'
+    'unprotect'         = 'protection/disable'
+    'toggle-protection' = 'protection/toggle'
+}[$Action]
+$request = @{ Method = 'Post'; Uri = "$base/api/$route"; Headers = $headers }
+if ($Action -in 'enable', 'protect' -and $Seconds -gt 0) { $request.Body = @{ seconds = $Seconds } | ConvertTo-Json }
 Invoke-RestMethod @request

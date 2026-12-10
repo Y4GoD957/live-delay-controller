@@ -39,6 +39,12 @@ func Handler(c *control.Controller, token string, ui fs.FS) http.Handler {
 	api.HandleFunc("POST /api/delay/set", s.set)
 	api.HandleFunc("POST /api/delay/disable", s.delayAction(c.Disable))
 	api.HandleFunc("POST /api/delay/toggle", s.delayAction(c.Toggle))
+	api.HandleFunc("POST /api/protection/enable", s.protect)
+	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
+	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
+	api.HandleFunc("PUT /api/transition", s.setTransition)
+	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
 	api.HandleFunc("POST /api/platforms", s.createPlatform)
 	api.HandleFunc("PUT /api/platforms/{id}", s.updatePlatform)
 	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
@@ -68,7 +74,7 @@ func secured(next http.Handler) http.Handler {
 		}
 
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
@@ -171,6 +177,49 @@ func (s *server) set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.delayAction(func() error { return s.control.SetDelay(body.duration()) })(w, r)
+}
+
+func (s *server) protect(w http.ResponseWriter, r *http.Request) {
+	var body delayBody
+	if !decode(w, r, &body) {
+		return
+	}
+	var d time.Duration // zero keeps the current delay or the configured one
+	if body.Seconds != nil {
+		if *body.Seconds <= 0 {
+			writeError(w, http.StatusBadRequest, "seconds must be positive")
+			return
+		}
+		d = body.duration()
+	}
+	s.delayAction(func() error { return s.control.Protect(d) })(w, r)
+}
+
+func (s *server) setTransition(w http.ResponseWriter, r *http.Request) {
+	t := s.control.Transition()
+	if !decode(w, r, &t) {
+		return
+	}
+	if err := s.control.SetTransition(t); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
+func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
+	t := s.control.Transition()
+	if !decode(w, r, &t) {
+		return
+	}
+	image, err := s.control.TransitionPreview(t)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	// the client is gone if this fails; there is nothing left to do
+	_, _ = w.Write(image)
 }
 
 func (s *server) createPlatform(w http.ResponseWriter, r *http.Request) {
