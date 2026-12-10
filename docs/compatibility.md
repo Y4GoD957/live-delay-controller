@@ -10,6 +10,10 @@ A local RTMP test never validates a platform.
 AAC 160 kbps stereo, keyframe interval 2 s, CBR, Radeon RX 7600, 2026-12-10. Run
 with `scripts/obs-validation.ps1`.
 
+All rows below were repeated or first run with the application code of
+v0.1.0-alpha.1 (`b8ccfbb`), after the fix that keeps delay changes on the frame
+grid.
+
 | Video               | Encoder            | B-frames | Status             |
 |---------------------|--------------------|----------|--------------------|
 | 1080p60, 6000 kbps  | x264, AMD AMF      | 2        | REAL OBS VALIDATED |
