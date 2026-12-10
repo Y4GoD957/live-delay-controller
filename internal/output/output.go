@@ -18,6 +18,7 @@ import (
 const (
 	connectTimeout  = 10 * time.Second
 	writeTimeout    = 10 * time.Second
+	stopTimeout     = 2 * time.Second
 	messageStreamID = 0x1000000
 	dataChunkStream = 4
 
@@ -208,6 +209,10 @@ func (o *Output) publish(ctx context.Context) (bool, error) {
 		return false, fmt.Errorf("connect: %w", err)
 	}
 	defer client.Close()
+
+	// a write blocked on a stalled server must not delay Stop
+	stopClose := context.AfterFunc(ctx, func() { time.AfterFunc(stopTimeout, client.Close) })
+	defer stopClose()
 
 	// the server sends acknowledgements and pings that must be consumed
 	readErr := make(chan error, 1)
