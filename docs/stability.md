@@ -79,10 +79,34 @@ Add `-out soak-<step>` to each. The memory estimate printed by `-check` is
 dominated by the buffer (about 1 MB per second of delay at 8 Mbps) and by FFmpeg
 publishing the test stream.
 
-Without a computer that can spare the memory, push a branch named `soak/...`:
-the *Soak* workflow runs steps A to C on a GitHub Windows runner and keeps the
-reports as an artifact. A shared virtual machine is not a gaming PC, so its CPU
-figures do not transfer; memory growth and continuity do.
+## Cost of each step
+
+Buffer and memory figures are what the tool estimates before starting for
+720p60 at 6 Mbps; `-check` prints them for any other settings. Reports stay under
+20 MB even for 24 hours, because media is never written to disk.
+
+| Step | Longest delay | Buffered media | Free RAM to start | Commit headroom to start | GitHub Windows minutes |
+|------|---------------|----------------|-------------------|--------------------------|------------------------|
+| A    | 15 s          | 11 MB          | 1.3 GB            | 2.6 GB                   | A, B and C together: |
+| B    | 60 s          | 44 MB          | 1.4 GB            | 2.7 GB                   | about 55 |
+| C    | 120 s         | 88 MB          | 1.4 GB            | 2.7 GB                   | |
+| D    | 300 s         | 220 MB         | 1.6 GB            | 2.9 GB                   | about 65 |
+| E    | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | about 185 |
+| F    | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | over the 6 hour job limit: local only |
+| G, H | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | local only |
+
+The run stops itself below 700 MB of available RAM or 2000 MB of commit
+headroom. Steps F to H use `-delays 60,300,600`.
+
+GitHub charges private repositories per Windows minute, from an amount included
+in the account plan; check the remaining amount in the account's billing page
+before starting a run.
+
+Without a computer that can spare the memory, push a branch named `soak/...` to
+run steps A to C on a GitHub Windows runner, or start the *Soak* workflow by hand
+(it must exist on the default branch for the button to appear). A shared virtual
+machine is not a gaming PC, so its CPU figures do not transfer; memory growth and
+continuity do.
 
 ## Why the first 30 minute run stopped
 
