@@ -33,7 +33,9 @@ on the transition screen, HEVC and AV1, automatic updates.
 ## Install
 
 Requires Windows 10 or 11 with the WebView2 runtime (included in Windows 11).
-Until a release is published, build from source with Go 1.26 or newer:
+No release is published yet. Build the installer and portable ZIP with
+[`scripts/package.ps1`](docs/releasing.md), or run from source with Go 1.26 or
+newer:
 
 ```powershell
 winget install GoLang.Go
@@ -129,5 +131,6 @@ go test -v -timeout 10m ./tests/e2e     # streaming tests, needs FFmpeg
 - [Architecture](docs/architecture.md)
 - [Architecture decision records](docs/adr/)
 - [Benchmarks](docs/benchmarks.md)
+- [Releasing, updating and signing](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)

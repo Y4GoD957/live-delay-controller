@@ -21,6 +21,26 @@ Go 1.27.4, FFmpeg 9.1.
 Resolution has no direct effect: cost follows bitrate and destination count,
 because nothing is decoded.
 
+More cases, same method:
+
+| Source             | Destinations | CPU, one core | Working set | Dropped / reconnects |
+|--------------------|--------------|---------------|-------------|----------------------|
+| 720p60, 6 Mbps     | 2            | 4.1 %         | 92 MB       | 0 / 0                |
+| 1080p60, 6 Mbps    | 4            | 6.2 %         | 95 MB       | 0 / 0                |
+| 1440p60, 8 Mbps    | 1            | 2.5 %         | 117 MB      | 0 / 0                |
+| 1440p60, 12 Mbps   | 4            | 6.1 %         | 173 MB      | 0 / 0                |
+
+## Transition screen
+
+The only media the application creates. `go test ./internal/slate -run ^$ -bench
+Screen`, per frame including the once-a-second countdown change:
+
+| Size  | Time per frame | Of one core at 60 fps | Bit rate at 60 fps |
+|-------|----------------|-----------------------|--------------------|
+| 720p  | 0.13 ms        | 0.8 %                 | 0.48 Mbps          |
+| 1080p | 0.30 ms        | 1.8 %                 | 0.83 Mbps          |
+| 1440p | 0.54 ms        | 3.3 %                 | 1.31 Mbps          |
+
 ## Results, 600 s delay (2026-12-10)
 
 1080p60 at 8 Mbps to 3 destinations, `maxDelaySeconds` 600: applied delay 600.1 s,
