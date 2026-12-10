@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	scaler "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/opentype"
@@ -71,6 +72,9 @@ func LoadLogo(path string) (image.Image, error) {
 func Render(width, height int, style Style, countdown time.Duration) (*image.RGBA, error) {
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(img, img.Bounds(), image.NewUniform(style.Background), image.Point{}, draw.Src)
+	if style.Image != nil {
+		fill(img, style.Image)
+	}
 
 	parsed, err := opentype.Parse(gobold.TTF)
 	if err != nil {
@@ -80,27 +84,34 @@ func Render(width, height int, style Style, countdown time.Duration) (*image.RGB
 		return opentype.NewFace(parsed, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
 	}
 
-	main, err := face(float64(height) / 18)
+	scale := style.TextScale
+	if scale <= 0 {
+		scale = 1
+	}
+	main, err := face(float64(height) / 18 * scale)
 	if err != nil {
 		return nil, fmt.Errorf("load font: %w", err)
 	}
 	defer main.Close()
 
 	lines := wrap(main, style.Text, width*8/10)
-	lineHeight := height / 13
+	lineHeight := int(float64(height) / 13 * scale)
 	top := height/2 - len(lines)*lineHeight/2
 
 	if style.Logo != nil {
 		logo := scaleDown(style.Logo, width/maxLogoFraction, height/maxLogoFraction)
 		b := logo.Bounds()
-		at := image.Pt((width-b.Dx())/2, max(top-b.Dy()-lineHeight/2, 0))
+		at := image.Pt(position(style.Align, width, b.Dx()), max(top-b.Dy()-lineHeight/2, 0))
 		draw.Draw(img, b.Sub(b.Min).Add(at), logo, b.Min, draw.Over)
 	}
 
-	white := image.NewUniform(color.White)
+	ink := style.TextColor
+	if ink.A == 0 {
+		ink = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	}
 	text := func(f font.Face, s string, baseline int) {
-		d := font.Drawer{Dst: img, Src: white, Face: f}
-		d.Dot = fixed.P((width-d.MeasureString(s).Ceil())/2, baseline)
+		d := font.Drawer{Dst: img, Src: image.NewUniform(ink), Face: f}
+		d.Dot = fixed.P(position(style.Align, width, d.MeasureString(s).Ceil()), baseline)
 		d.DrawString(s)
 	}
 	for i, line := range lines {
@@ -108,7 +119,7 @@ func Render(width, height int, style Style, countdown time.Duration) (*image.RGB
 	}
 
 	if countdown > 0 {
-		big, err := face(float64(height) / 10)
+		big, err := face(float64(height) / 10 * scale)
 		if err != nil {
 			return nil, fmt.Errorf("load font: %w", err)
 		}
@@ -118,6 +129,33 @@ func Render(width, height int, style Style, countdown time.Duration) (*image.RGB
 	}
 
 	return img, nil
+}
+
+// position is the left edge of content of the given width.
+func position(align string, width, content int) int {
+	switch align {
+	case "left":
+		return width / 10
+	case "right":
+		return width - width/10 - content
+	}
+	return (width - content) / 2
+}
+
+// fill covers dst with src, keeping the aspect ratio and cropping the excess.
+func fill(dst *image.RGBA, src image.Image) {
+	b, d := src.Bounds(), dst.Bounds()
+	crop := b
+	if b.Dx()*d.Dy() > d.Dx()*b.Dy() { // wider than the picture
+		w := b.Dy() * d.Dx() / d.Dy()
+		crop.Min.X += (b.Dx() - w) / 2
+		crop.Max.X = crop.Min.X + w
+	} else {
+		h := b.Dx() * d.Dy() / d.Dx()
+		crop.Min.Y += (b.Dy() - h) / 2
+		crop.Max.Y = crop.Min.Y + h
+	}
+	scaler.ApproxBiLinear.Scale(dst, d, src, crop, scaler.Over, nil)
 }
 
 // wrap splits text into lines no wider than limit pixels.
