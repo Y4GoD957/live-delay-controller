@@ -43,6 +43,24 @@ The delay protection sample is taken every 5 s. That no younger frame is ever
 sent is proven packet by packet by the unit and end-to-end tests, not by this
 tool.
 
+## What the soak shows and what it does not
+
+The soak checks the protection status every 5 s and after the publisher returns.
+It does **not** measure the age of each protected frame and does not overflow the
+buffer. Those guarantees come from tests that run on every change:
+
+| Guarantee | Test |
+|---|---|
+| No gameplay younger than the delay, packet by packet, under random use | `TestProtectionInvariantUnderRandomUse` |
+| Buffer overflow | `TestBufferOverflowWhileProtectedSendsNothingYounger`, `TestProtectionNeverFallsBackWhenMemoryIsTooSmall` |
+| Overflow followed by publisher loss and return | `TestProtectedAgeThroughOverflowAndPublisherRecovery` |
+| Not enough media buffered yet | `TestProtectionWithoutHistoryShowsTheScreen`, `TestDelayedStartupShowsTheScreenUntilReady` |
+| No transition screen available: nothing is sent | `TestProtectionSendsNothingWithoutATransitionScreen` |
+| Transition sound that does not match the stream becomes silence | `TestCustomSoundLoopsAndNeverMismatches` |
+| Through real RTMP, decoded | `TestProtectionNeverSendsYoungGameplay` (end-to-end) |
+
+All but the last are in `internal/` and use a simulated clock and publisher.
+
 ## Safety
 
 - It refuses to start without enough available RAM, commit headroom and disk, or
