@@ -36,5 +36,8 @@ All notable changes are recorded here, following
 
 ### Fixed
 
+- Protection could send one frame younger than the delay when the buffer memory
+  limit was reached by a bit rate increase.
+
 - Servers answering `onFCPublish` without arguments, such as FFmpeg's, are now
   accepted.

@@ -325,14 +325,21 @@ func TestReconnectingPublisherIsCoveredWhileDelayed(t *testing.T) {
 // guarantee on every packet.
 func TestProtectionInvariantUnderRandomUse(t *testing.T) {
 	delays := []time.Duration{0, 1, 5, 12, 30}
-	for seed := range int64(40) {
+	for seed := range int64(80) {
 		r := rand.New(rand.NewSource(seed))
 		s := covered(t, r.Intn(2) == 0)
+		small := seed%2 == 1 // a buffer that a high bit rate overflows
+		if small {
+			s = newSim(t, buffer.Limits{MaxAge: 11 * time.Minute, MaxBytes: 60_000})
+			s.config, s.size = &media.Config{}, 10
+			s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) { return &fakeCover{}, nil }, true)
+		}
 		strict, floor := false, time.Duration(0)
+		s.run(time.Second) // enough to know the frame rate
 
 		for range 60 {
 			d := delays[r.Intn(len(delays))] * time.Second
-			switch r.Intn(5) {
+			switch r.Intn(6) {
 			case 0:
 				if d > 0 {
 					s.protect(d)
@@ -352,6 +359,10 @@ func TestProtectionInvariantUnderRandomUse(t *testing.T) {
 						s.dts = 0
 					}
 				}
+			case 4:
+				if small {
+					s.size = []int{10, 40, 200, 600}[r.Intn(4)]
+				}
 			}
 			n := len(s.sent)
 			s.run(time.Duration(r.Intn(8000)) * time.Millisecond)
@@ -366,5 +377,84 @@ func TestProtectionInvariantUnderRandomUse(t *testing.T) {
 			}
 		}
 		s.checkContinuity()
+		if t.Failed() {
+			t.Fatalf("seed %d", seed)
+		}
 	}
+}
+
+// The bit rate can grow after the delay was reached, until the buffer no longer
+// holds it. Under protection nothing younger may be sent, not even one frame.
+func TestBufferOverflowWhileProtectedSendsNothingYounger(t *testing.T) {
+	s := newSim(t, buffer.Limits{MaxAge: 11 * time.Minute, MaxBytes: 40_000})
+	s.config = &media.Config{}
+	s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) { return &fakeCover{}, nil }, true)
+	s.size = 10
+	s.run(20 * time.Second)
+	s.protect(10 * time.Second)
+	s.run(10 * time.Second)
+	if st := s.status(); st.Protection != ProtectionProtected {
+		t.Fatalf("setup: %+v", st)
+	}
+
+	n := len(s.sent)
+	s.size = 400 // the buffer now holds only a few seconds
+	s.run(60 * time.Second)
+
+	s.assertAge(n, 10*time.Second)
+	st := s.status()
+	if st.Protection != ProtectionError || st.Warning == "" || st.Exposed {
+		t.Errorf("status = %+v", st)
+	}
+	if gap := s.longestSilence(n); gap > 3*frame {
+		t.Errorf("output went silent for %v", gap)
+	}
+	s.checkContinuity()
+}
+
+// Asking again after an overflow brings the delayed gameplay back once it fits.
+func TestProtectionRecoversWhenRequestedAgain(t *testing.T) {
+	s := newSim(t, buffer.Limits{MaxAge: 11 * time.Minute, MaxBytes: 40_000})
+	s.config = &media.Config{}
+	s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) { return &fakeCover{}, nil }, true)
+	s.size = 10
+	s.run(20 * time.Second)
+	s.protect(10 * time.Second)
+	s.run(10 * time.Second)
+	s.size = 400
+	s.run(30 * time.Second)
+
+	s.size = 10 // the bit rate went back down
+	s.run(30 * time.Second)
+	n := len(s.sent)
+	s.protect(10 * time.Second)
+	s.run(30 * time.Second)
+
+	s.assertAge(n, 10*time.Second)
+	if st := s.status(); st.Protection != ProtectionProtected || st.Warning != "" {
+		t.Errorf("status = %+v", st)
+	}
+	s.checkContinuity()
+}
+
+// A stream that returns with another configuration while the protected delay is
+// held must not expose it.
+func TestPublisherRestartWhileProtected(t *testing.T) {
+	s := covered(t, true)
+	s.run(20 * time.Second)
+	s.protect(10 * time.Second)
+	s.run(10 * time.Second)
+
+	n := len(s.sent)
+	s.ingest = false
+	s.run(2 * time.Second)
+	s.ingest, s.session, s.dts, s.config = true, 2, 0, &media.Config{}
+	s.run(30 * time.Second)
+
+	s.assertAge(n, 10*time.Second)
+	if st := s.status(); st.Protection != ProtectionProtected || st.Exposed {
+		t.Errorf("status = %+v", st)
+	}
+	s.checkContinuity()
+	s.checkSync()
 }
