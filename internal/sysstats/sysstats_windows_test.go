@@ -7,7 +7,8 @@ func TestUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mem < 1<<20 || mem > 1<<34 || cpu < 0 {
-		t.Errorf("implausible values: cpu=%v memory=%d", cpu, mem)
+	if mem.WorkingSet < 1<<20 || mem.WorkingSet > 1<<34 || mem.PeakWorkingSet < mem.WorkingSet ||
+		mem.Private < 1<<20 || cpu < 0 {
+		t.Errorf("implausible values: cpu=%v memory=%+v", cpu, mem)
 	}
 }
