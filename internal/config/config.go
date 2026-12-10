@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 )
@@ -25,8 +26,21 @@ type Platform struct {
 // Hotkey binds a global key combination to an action.
 type Hotkey struct {
 	Keys    string `json:"keys"`   // for example "F6" or "Ctrl+Alt+D"
-	Action  string `json:"action"` // "enable", "disable" or "toggle"
+	Action  string `json:"action"` // one of HotkeyActions
 	Seconds int    `json:"seconds,omitempty"`
+	// Disabled keeps the binding in the file without registering it.
+	Disabled bool `json:"disabled,omitempty"`
+}
+
+// HotkeyActions are the actions a shortcut can run.
+var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "increase", "decrease"}
+
+// Interface holds desktop application preferences.
+type Interface struct {
+	Language       string `json:"language"` // "pt-BR" or "en"
+	StartMinimized bool   `json:"startMinimized"`
+	Notifications  bool   `json:"notifications"`
+	HotkeySounds   bool   `json:"hotkeySounds"`
 }
 
 // Transition is the screen shown instead of gameplay while a delay accumulates.
@@ -54,6 +68,23 @@ func (t Transition) Style() (slate.Style, error) {
 	return style, nil
 }
 
+// SceneRule changes the delay when OBS switches to a scene.
+type SceneRule struct {
+	Scene   string `json:"scene"`
+	Action  string `json:"action"`            // "live", "delay" or "protect"
+	Seconds int    `json:"seconds,omitempty"` // 0 uses the configured default
+}
+
+// OBS configures the obs-websocket connection. The password is kept in the
+// credential store, never here.
+type OBS struct {
+	Enabled bool   `json:"enabled"`
+	Address string `json:"address"` // loopback only
+	// SceneAutomation must be turned on for the rules to act.
+	SceneAutomation bool        `json:"sceneAutomation"`
+	SceneRules      []SceneRule `json:"sceneRules"`
+}
+
 // Config is the persisted settings file.
 type Config struct {
 	IngestAddress          string     `json:"ingestAddress"`
@@ -69,6 +100,9 @@ type Config struct {
 	AutoStartOutputs       bool       `json:"autoStartOutputs"`
 	LogLevel               string     `json:"logLevel"`
 	Transition             Transition `json:"transition"`
+	Interface              Interface  `json:"interface"`
+	OBS                    OBS        `json:"obs"`
+	Presets                []int      `json:"presets"` // delays in seconds offered as buttons
 	Hotkeys                []Hotkey   `json:"hotkeys"`
 	Platforms              []Platform `json:"platforms"`
 }
@@ -88,6 +122,9 @@ func Default() Config {
 		RetryMaxSeconds:        30,
 		AutoStartOutputs:       true,
 		LogLevel:               "info",
+		Interface:              Interface{Language: "pt-BR", Notifications: true},
+		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
+		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
 		Transition: Transition{
 			BackgroundColor: fmt.Sprintf("#%02x%02x%02x", style.Background.R, style.Background.G, style.Background.B),
 			Text:            style.Text,
@@ -111,7 +148,9 @@ func Default() Config {
 // to the network.
 func (c Config) Validate() error {
 	var errs []error
-	for name, addr := range map[string]string{"ingestAddress": c.IngestAddress, "apiAddress": c.APIAddress} {
+	for name, addr := range map[string]string{
+		"ingestAddress": c.IngestAddress, "apiAddress": c.APIAddress, "obs.address": c.OBS.Address,
+	} {
 		if err := requireLoopback(addr); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
@@ -139,11 +178,29 @@ func (c Config) Validate() error {
 	}
 	for _, h := range c.Hotkeys {
 		switch {
-		case h.Action != "enable" && h.Action != "disable" && h.Action != "toggle" && h.Action != "protect":
+		case !slices.Contains(HotkeyActions, h.Action):
 			errs = append(errs, fmt.Errorf("hotkey %s: unknown action %q", h.Keys, h.Action))
 		case h.Seconds < 0 || h.Seconds > c.MaxDelaySeconds:
 			errs = append(errs, fmt.Errorf("hotkey %s: delay exceeds maxDelaySeconds", h.Keys))
 		}
+	}
+	scenes := map[string]bool{}
+	for _, r := range c.OBS.SceneRules {
+		switch {
+		case r.Scene == "" || scenes[r.Scene]:
+			errs = append(errs, errors.New("each scene rule needs a different scene name"))
+		case r.Action != "live" && r.Action != "delay" && r.Action != "protect":
+			errs = append(errs, fmt.Errorf("scene %q: unknown action %q", r.Scene, r.Action))
+		case r.Seconds < 0 || r.Seconds > c.MaxDelaySeconds:
+			errs = append(errs, fmt.Errorf("scene %q: delay exceeds maxDelaySeconds", r.Scene))
+		}
+		scenes[r.Scene] = true
+	}
+	if c.Interface.Language != "pt-BR" && c.Interface.Language != "en" {
+		errs = append(errs, errors.New(`interface.language must be "pt-BR" or "en"`))
+	}
+	if len(c.Presets) == 0 || len(c.Presets) > 12 || slices.Min(c.Presets) < 1 || !slices.IsSorted(c.Presets) {
+		errs = append(errs, errors.New("presets must be 1 to 12 positive delays in increasing order"))
 	}
 	return errors.Join(errs...)
 }

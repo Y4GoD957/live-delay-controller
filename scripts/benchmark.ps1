@@ -30,7 +30,7 @@ function Start-Controller([string]$Name, [int]$Rtmp, [int]$Api, [bool]$AutoStart
         autoStartOutputs = $AutoStart; maxDelaySeconds = [Math]::Max($DelaySeconds, 60)
         defaultDelaySeconds = 30
     } | ConvertTo-Json | Set-Content "$dir\config.json"
-    $process = Start-Process $Binary -ArgumentList '-config', "`"$dir\config.json`"", '-no-browser', '-no-hotkeys' `
+    $process = Start-Process $Binary -ArgumentList '-config', "`"$dir\config.json`"", '-no-tray', '-no-hotkeys' `
         -PassThru -WindowStyle Hidden -RedirectStandardOutput "$dir\out.txt" -RedirectStandardError "$dir\err.txt"
     foreach ($attempt in 1..50) {
         try { Invoke-RestMethod "http://127.0.0.1:$Api/api/health" | Out-Null; break } catch { Start-Sleep -Milliseconds 100 }

@@ -11,7 +11,7 @@ ldc-control.ps1 status
 #>
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('enable', 'disable', 'toggle', 'protect', 'unprotect', 'toggle-protection', 'status')]
+    [ValidateSet('enable', 'disable', 'toggle', 'increase', 'decrease', 'protect', 'unprotect', 'toggle-protection', 'status')]
     [string]$Action,
     [ValidateRange(0, 3600)]
     [int]$Seconds = 0
@@ -36,6 +36,8 @@ $route = @{
     'enable'            = 'delay/enable'
     'disable'           = 'delay/disable'
     'toggle'            = 'delay/toggle'
+    'increase'          = 'delay/increase'
+    'decrease'          = 'delay/decrease'
     'protect'           = 'protection/enable'
     'unprotect'         = 'protection/disable'
     'toggle-protection' = 'protection/toggle'

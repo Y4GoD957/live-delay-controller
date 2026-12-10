@@ -1,6 +1,9 @@
 package output
 
 import (
+	"context"
+	"io"
+	"net"
 	"strings"
 	"testing"
 )
@@ -47,5 +50,34 @@ func TestRedact(t *testing.T) {
 	got := d.redact("publish live_abc?bandwidthtest=true failed, unknown stream live_abc")
 	if strings.Contains(got, "live_abc") {
 		t.Errorf("key leaked: %s", got)
+	}
+}
+
+func TestProbeChecksReachabilityOnly(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	received := make(chan int, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		n, _ := io.Copy(io.Discard, conn)
+		received <- int(n)
+	}()
+
+	d := Destination{ID: "a", Name: "a", URL: "rtmp://" + ln.Addr().String() + "/live", StreamKey: "secret"}
+	if _, err := d.Probe(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := <-received; n != 0 {
+		t.Errorf("probe sent %d bytes", n)
+	}
+
+	ln.Close()
+	if _, err := d.Probe(context.Background(), nil); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Errorf("err = %v", err)
 	}
 }

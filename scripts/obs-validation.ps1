@@ -29,7 +29,7 @@ New-Item -ItemType File -Force (Join-Path $WorkDir 'portable_mode.txt') | Out-Nu
 $env:LDC_OBS_DIR = $WorkDir
 $env:LDC_OBS_ENCODERS = $Encoders -join ','
 try {
-    go test -v -count=1 -timeout 15m -run TestRealOBS ./tests/e2e
+    go test -v -count=1 -timeout 15m -run TestRealOBS ./tests/e2e   # matches both OBS tests
     if ($LASTEXITCODE -ne 0) { throw 'OBS validation failed' }
 } finally {
     Remove-Item Env:LDC_OBS_DIR, Env:LDC_OBS_ENCODERS

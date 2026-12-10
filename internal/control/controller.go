@@ -18,6 +18,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/obs"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
@@ -41,6 +42,13 @@ type Controller struct {
 	pipeline *app.Pipeline
 	secrets  secrets.Store
 	path     string
+
+	// applyHotkeys re-registers shortcuts and returns the ones that failed
+	applyHotkeys   func([]config.Hotkey) []string
+	hotkeyProblems []string
+
+	obs          *obs.Client
+	armedByScene bool // protection was armed by a scene rule, not by the user
 
 	mu   sync.Mutex
 	cfg  config.Config
@@ -69,6 +77,10 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		path:     path,
 		cfg:      cfg,
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
+	}
+	c.obs = obs.New(c.sceneChanged, p.Logger)
+	if err := c.connectOBS(); err != nil {
+		return nil, err
 	}
 	for _, platform := range cfg.Platforms {
 		key, err := store.Get(platform.ID)
@@ -123,6 +135,7 @@ func (c *Controller) Disable() error {
 func (c *Controller) Protect(d time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.armedByScene = false
 	return c.protect(d)
 }
 
@@ -161,6 +174,7 @@ func (c *Controller) ToggleProtection() error {
 	if c.pipeline.Engine.Status(time.Now()).Protection != delay.ProtectionDisabled {
 		return c.Unprotect()
 	}
+	c.armedByScene = false
 	return c.protect(0)
 }
 
@@ -208,6 +222,34 @@ func (c *Controller) TransitionPreview(t config.Transition) ([]byte, error) {
 		return nil, fmt.Errorf("encode preview: %w", err)
 	}
 	return out.Bytes(), nil
+}
+
+// Step moves to the next preset above (direction > 0) or below the requested
+// delay. Going below the first preset returns to live, except under protection,
+// where it stays at the first preset.
+func (c *Controller) Step(direction int) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	status := c.pipeline.Engine.Status(time.Now())
+	next := time.Duration(-1)
+	for _, p := range c.cfg.Presets {
+		d := time.Duration(p) * time.Second
+		if direction > 0 && d > status.Requested && d <= c.pipeline.Engine.MaxDelay() {
+			next = d
+			break
+		}
+		if direction < 0 && d < status.Requested {
+			next = d
+		}
+	}
+	switch {
+	case next >= 0:
+		return c.setDelay(next)
+	case direction < 0 && status.Protection == delay.ProtectionDisabled:
+		return c.setDelay(0)
+	}
+	return nil
 }
 
 // Toggle switches between live and the last delay used.
@@ -309,6 +351,17 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	c.cfg = next
 
 	return p, c.pipeline.Outputs.Set(dest)
+}
+
+// TestPlatform checks that the server of a platform can be reached and returns
+// how long connecting took.
+func (c *Controller) TestPlatform(ctx context.Context, id string) (time.Duration, error) {
+	for _, d := range c.pipeline.Outputs.Destinations() {
+		if d.ID == id {
+			return d.Probe(ctx, nil)
+		}
+	}
+	return 0, output.ErrNotFound
 }
 
 // RemovePlatform deletes a platform and its stored stream key.
