@@ -108,15 +108,8 @@ type windowClass struct {
 	IconSm     uintptr
 }
 
-type message struct {
-	hwnd    uintptr
-	message uint32
-	wParam  uintptr
-	lParam  uintptr
-	time    uint32
-	x, y    int32
-	private uint32
-}
+// message is room for a Win32 MSG, which is only passed back to the system.
+type message [6]uint64
 
 // Tray is the notification area icon.
 type Tray struct {

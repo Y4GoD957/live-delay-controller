@@ -20,11 +20,14 @@ func readCommand(t *testing.T, values ...any) (message.Message, error) {
 	}
 	var wire bytes.Buffer
 	counter := bytecounter.NewReadWriter(&wire)
-	w := rawmessage.NewWriter(&wire, counter.Writer, true)
+	w := &rawmessage.Writer{BW: &wire, BCW: counter.Writer, CheckAcknowledge: true}
+	w.Initialize()
 	if err := w.Write(&rawmessage.Message{ChunkStreamID: 3, Type: 0x14, Body: body}); err != nil {
 		t.Fatal(err)
 	}
-	return message.NewReader(&wire, counter.Reader, nil).Read()
+	r := &message.Reader{BR: &wire, BCR: counter.Reader}
+	r.Initialize()
+	return r.Read()
 }
 
 // FFmpeg's RTMP server answers FCPublish with the name alone (issue #3).
