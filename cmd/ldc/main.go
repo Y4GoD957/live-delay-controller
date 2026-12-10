@@ -59,6 +59,7 @@ type options struct {
 	noTray    bool
 	noHotkeys bool
 	page      string
+	profiling bool
 }
 
 func main() {
@@ -76,6 +77,7 @@ func main() {
 	flags.BoolVar(&o.noTray, "no-tray", false, "run without tray icon, window or dialogs")
 	flags.BoolVar(&o.noHotkeys, "no-hotkeys", false, "do not register global hotkeys")
 	flags.StringVar(&o.page, "page", "", "page the window opens on (with ui)")
+	flags.BoolVar(&o.profiling, "profiling", false, "serve Go profiles on the local API, behind the token (development)")
 	showVersion := flags.Bool("version", false, "print the version")
 	remove := flags.Bool("remove-data", false, "delete settings, logs and stored keys, then exit (used by the uninstaller)")
 	_ = flags.Parse(args) // ExitOnError
@@ -259,7 +261,12 @@ func run(o options) error {
 	go controller.RunOBS(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
-	extras := api.Extras{Version: version, Logs: ring.Entries}
+	extras := api.Extras{Version: version, Logs: ring.Entries, Profiling: o.profiling}
+	if o.profiling {
+		runtime.SetMutexProfileFraction(100)
+		runtime.SetBlockProfileRate(int(time.Millisecond))
+		log.Info("profiling enabled")
+	}
 	if runtime.GOOS == "windows" {
 		extras.Autostart = autostart
 	}
