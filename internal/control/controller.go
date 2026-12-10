@@ -353,6 +353,17 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	return p, c.pipeline.Outputs.Set(dest)
 }
 
+// TestPlatform checks that the server of a platform can be reached and returns
+// how long connecting took.
+func (c *Controller) TestPlatform(ctx context.Context, id string) (time.Duration, error) {
+	for _, d := range c.pipeline.Outputs.Destinations() {
+		if d.ID == id {
+			return d.Probe(ctx, nil)
+		}
+	}
+	return 0, output.ErrNotFound
+}
+
 // RemovePlatform deletes a platform and its stored stream key.
 func (c *Controller) RemovePlatform(id string) error {
 	c.mu.Lock()
