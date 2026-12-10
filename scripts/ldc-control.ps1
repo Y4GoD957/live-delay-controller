@@ -1,0 +1,36 @@
+<#
+.SYNOPSIS
+Controls a running Live Delay Controller. For Stream Deck, Streamer.bot and
+other automation.
+
+.EXAMPLE
+ldc-control.ps1 enable 60
+ldc-control.ps1 disable
+ldc-control.ps1 status
+#>
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('enable', 'disable', 'toggle', 'status')]
+    [string]$Action,
+    [ValidateRange(0, 3600)]
+    [int]$Seconds = 0
+)
+
+$ErrorActionPreference = 'Stop'
+
+$base = if ($env:LDC_API_URL) { $env:LDC_API_URL } else { 'http://127.0.0.1:8750' }
+# the token is only ever sent to this computer
+if (([uri]$base).Host -notin '127.0.0.1', 'localhost') { throw 'LDC_API_URL must point to localhost' }
+
+$token = $env:LDC_TOKEN
+if (-not $token) { $token = (Get-Content "$env:APPDATA\LiveDelayController\api-token").Trim() }
+$headers = @{ Authorization = "Bearer $token" }
+
+if ($Action -eq 'status') {
+    Invoke-RestMethod "$base/api/delay" -Headers $headers
+    return
+}
+
+$request = @{ Method = 'Post'; Uri = "$base/api/delay/$Action"; Headers = $headers }
+if ($Action -eq 'enable' -and $Seconds -gt 0) { $request.Body = @{ seconds = $Seconds } | ConvertTo-Json }
+Invoke-RestMethod @request
