@@ -136,3 +136,12 @@ func (c *Controller) sceneChanged(scene string) {
 	}
 	log.Info("scene rule applied")
 }
+
+// SecretIDs lists the credential store entries that belong to these settings.
+func SecretIDs(cfg config.Config) []string {
+	ids := []string{obsSecret}
+	for _, p := range cfg.Platforms {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
