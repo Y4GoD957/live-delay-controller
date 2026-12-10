@@ -1,0 +1,394 @@
+package delay
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/buffer"
+	"github.com/Y4GoD957/live-delay-controller/internal/media"
+)
+
+const (
+	tick  = 10 * time.Millisecond
+	frame = 100 * time.Millisecond // video frame interval of the simulated source
+	gop   = 2 * time.Second
+	cts   = 200 * time.Millisecond // PTS offset of keyframes (B-frame reordering)
+)
+
+var t0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// sim drives the engine with a virtual clock and a synthetic publisher that
+// emits video and audio every 100 ms with a keyframe every 2 s.
+type sim struct {
+	t       *testing.T
+	buf     *buffer.Buffer
+	engine  *Engine
+	now     time.Time
+	dts     time.Duration
+	session uint64
+	ingest  bool
+	polling bool
+	size    int // payload bytes per packet
+	sent    []sent
+}
+
+type sent struct {
+	Frame
+	at time.Time
+}
+
+func newSim(t *testing.T, limits buffer.Limits) *sim {
+	buf := buffer.New(limits)
+	return &sim{
+		t:       t,
+		buf:     buf,
+		engine:  New(buf, 10*time.Minute, t0),
+		now:     t0,
+		session: 1,
+		ingest:  true,
+		polling: true,
+		size:    1,
+	}
+}
+
+func defaultSim(t *testing.T) *sim {
+	return newSim(t, buffer.Limits{MaxAge: 11 * time.Minute, MaxBytes: 1 << 30})
+}
+
+func (s *sim) run(d time.Duration) {
+	for end := s.now.Add(d); s.now.Before(end); s.now = s.now.Add(tick) {
+		if s.ingest && s.now.Sub(t0)%frame == 0 {
+			key := s.dts%gop == 0
+			offset := frame
+			if key {
+				offset = cts
+			}
+			s.buf.Append(&media.Packet{
+				Kind: media.KindVideo, Session: s.session, DTS: s.dts, PTSOffset: offset,
+				Keyframe: key, Data: make([]byte, s.size), Arrival: s.now,
+			})
+			s.buf.Append(&media.Packet{
+				Kind: media.KindAudio, Session: s.session, DTS: s.dts, Data: make([]byte, s.size), Arrival: s.now,
+			})
+			s.dts += frame
+		}
+
+		if !s.polling {
+			continue
+		}
+		frames, _ := s.engine.Poll(s.now)
+		for _, f := range frames {
+			s.sent = append(s.sent, sent{f, s.now})
+		}
+	}
+}
+
+func (s *sim) set(d time.Duration) {
+	if err := s.engine.SetDelay(d, s.now); err != nil {
+		s.t.Fatalf("SetDelay(%v): %v", d, err)
+	}
+}
+
+func (s *sim) status() Status { return s.engine.Status(s.now) }
+
+// checkContinuity verifies the guarantees that hold across any sequence of
+// delay changes.
+func (s *sim) checkContinuity() {
+	t := s.t
+	t.Helper()
+
+	var last [3]time.Duration
+	var seen [3]bool
+	var maxPTS time.Duration
+	var prev sent
+
+	for i, f := range s.sent {
+		p := f.Packet
+		if seen[p.Kind] && f.DTS <= last[p.Kind] {
+			t.Fatalf("frame %d: DTS of stream %d not increasing: %v after %v", i, p.Kind, f.DTS, last[p.Kind])
+		}
+		last[p.Kind], seen[p.Kind] = f.DTS, true
+
+		if p.IsVideoKeyframe() && i > 0 && f.DTS+p.PTSOffset <= maxPTS {
+			t.Fatalf("frame %d: keyframe presented at %v, not after %v", i, f.DTS+p.PTSOffset, maxPTS)
+		}
+		if p.Kind == media.KindVideo {
+			maxPTS = max(maxPTS, f.DTS+p.PTSOffset)
+
+			// a jump in source position may only happen at a keyframe
+			if prev.Packet != nil && (p.Session != prev.Packet.Session || p.DTS != prev.Packet.DTS+frame) && !p.Keyframe {
+				t.Fatalf("frame %d: jumped from %v to %v without a keyframe", i, prev.Packet.DTS, p.DTS)
+			}
+			prev = f
+		}
+
+		if i > 0 {
+			gotOutput := f.DTS - s.sent[0].DTS
+			gotWall := f.at.Sub(s.sent[0].at)
+			if drift := gotOutput - gotWall; drift < -time.Second || drift > time.Second {
+				t.Fatalf("frame %d: output timeline drifted %v from the wall clock", i, drift)
+			}
+		}
+	}
+}
+
+// checkSync checks that audio and video of the same source instant keep
+// the same output timestamp.
+func (s *sim) checkSync() {
+	s.t.Helper()
+	video := map[time.Time]time.Duration{}
+	for _, f := range s.sent {
+		if f.Packet.Kind == media.KindVideo {
+			video[f.Packet.Arrival] = f.DTS
+			continue
+		}
+		if v, ok := video[f.Packet.Arrival]; ok && v != f.DTS {
+			s.t.Fatalf("A/V skew of %v at source %v", f.DTS-v, f.Packet.DTS)
+		}
+	}
+}
+
+func (s *sim) lastAge() time.Duration {
+	f := s.sent[len(s.sent)-1]
+	return f.at.Sub(f.Packet.Arrival)
+}
+
+func within(got, want, tolerance time.Duration) bool {
+	return got >= want-tolerance && got <= want+tolerance
+}
+
+func TestLiveModeIsPassThrough(t *testing.T) {
+	s := defaultSim(t)
+	s.run(5 * time.Second)
+
+	for _, f := range s.sent {
+		if age := f.at.Sub(f.Packet.Arrival); age != 0 {
+			t.Fatalf("live frame held for %v", age)
+		}
+	}
+	if len(s.sent) != 100 {
+		t.Errorf("sent %d frames, want 100", len(s.sent))
+	}
+	if st := s.status(); st.State != StateLive || st.Applied != 0 {
+		t.Errorf("status = %+v", st)
+	}
+	s.checkContinuity()
+}
+
+func TestEnableDelayRewindsToExactDelay(t *testing.T) {
+	s := defaultSim(t)
+	s.run(60 * time.Second)
+	before := s.sent[len(s.sent)-1].Packet.DTS
+
+	s.set(30 * time.Second)
+	if st := s.status(); st.State != StateTransition {
+		t.Errorf("state after request = %s, want transition", st.State)
+	}
+	s.run(gop + tick)
+
+	if st := s.status(); st.State != StateDelayed || !within(st.Applied, 30*time.Second, tick) {
+		t.Fatalf("status = %+v", st)
+	}
+	if got := s.sent[len(s.sent)-1].Packet.DTS; got >= before {
+		t.Errorf("did not rewind: source position %v, was %v", got, before)
+	}
+	s.run(20 * time.Second)
+	if !within(s.lastAge(), 30*time.Second, tick) {
+		t.Errorf("age = %v, want 30s", s.lastAge())
+	}
+	s.checkContinuity()
+	s.checkSync()
+}
+
+func TestDisableDelayReturnsToLive(t *testing.T) {
+	s := defaultSim(t)
+	s.run(30 * time.Second)
+	s.set(10 * time.Second)
+	s.run(10 * time.Second)
+
+	s.set(0)
+	s.run(gop + tick)
+
+	if st := s.status(); st.State != StateLive || st.Applied > tick {
+		t.Fatalf("status = %+v", st)
+	}
+	s.run(5 * time.Second)
+	if s.lastAge() != 0 {
+		t.Errorf("still %v behind live", s.lastAge())
+	}
+	s.checkContinuity()
+	s.checkSync()
+}
+
+func TestDelayBeyondBufferKeepsSendingUntilAccumulated(t *testing.T) {
+	s := defaultSim(t)
+	s.run(5 * time.Second)
+
+	s.set(15 * time.Second)
+	s.run(time.Second)
+	st := s.status()
+	if st.State != StateBuffering || st.Progress <= 0 || st.Progress >= 1 || st.Remaining <= 0 {
+		t.Fatalf("status = %+v", st)
+	}
+	if s.lastAge() != 0 {
+		t.Errorf("output should still be live while buffering, age = %v", s.lastAge())
+	}
+
+	s.run(12 * time.Second)
+	if st := s.status(); st.State != StateDelayed || !within(st.Applied, 15*time.Second, tick) {
+		t.Fatalf("status = %+v", st)
+	}
+	s.checkContinuity()
+}
+
+func TestRepeatedChangesStayContinuous(t *testing.T) {
+	s := defaultSim(t)
+	s.run(20 * time.Second)
+
+	steps := []struct {
+		delay time.Duration
+		wait  time.Duration
+	}{
+		{5 * time.Second, 3 * time.Second},
+		{15 * time.Second, 3 * time.Second},
+		{10 * time.Second, 300 * time.Millisecond}, // superseded before it applies
+		{0, 100 * time.Millisecond},
+		{12 * time.Second, 5 * time.Second},
+		{5 * time.Second, 5 * time.Second},
+		{0, 5 * time.Second},
+		{20 * time.Second, 7 * time.Second},
+		{0, 3 * time.Second},
+	}
+	for _, step := range steps {
+		s.set(step.delay)
+		s.run(step.wait)
+		s.checkContinuity()
+	}
+	s.checkSync()
+
+	if st := s.status(); st.State != StateLive || st.Resyncs != 0 || st.Clamps != 0 {
+		t.Errorf("status = %+v", st)
+	}
+}
+
+func TestCancelPendingChange(t *testing.T) {
+	s := defaultSim(t)
+	s.run(10 * time.Second)
+
+	s.set(5 * time.Second)
+	s.set(0)
+
+	if st := s.status(); st.State != StateLive {
+		t.Errorf("state = %s, want live", st.State)
+	}
+}
+
+func TestDelayRequestedBeforeAnyMediaHoldsOutput(t *testing.T) {
+	s := defaultSim(t)
+	s.set(10 * time.Second)
+	s.run(9 * time.Second)
+
+	if len(s.sent) != 0 {
+		t.Fatalf("sent %d frames before the delay elapsed", len(s.sent))
+	}
+	s.run(2 * time.Second)
+	if len(s.sent) == 0 || !within(s.lastAge(), 10*time.Second, tick) {
+		t.Fatalf("output did not start at the requested delay")
+	}
+}
+
+func TestDelayedPlaybackDrainsAfterIngestStops(t *testing.T) {
+	s := defaultSim(t)
+	s.run(20 * time.Second)
+	s.set(10 * time.Second)
+	s.run(5 * time.Second)
+
+	s.ingest = false
+	count := len(s.sent)
+	s.run(20 * time.Second)
+
+	// about 10 s of buffered video and audio remain
+	if got := len(s.sent) - count; got < 190 || got > 210 {
+		t.Errorf("drained %d frames, want about 200", got)
+	}
+}
+
+func TestIngestRestartRebasesTimestamps(t *testing.T) {
+	s := defaultSim(t)
+	s.run(10 * time.Second)
+
+	s.ingest = false
+	s.run(3 * time.Second)
+	s.ingest, s.session, s.dts = true, 2, 0
+	s.run(10 * time.Second)
+
+	if last := s.sent[len(s.sent)-1]; last.Packet.Session != 2 {
+		t.Fatal("new session not played")
+	}
+	s.checkContinuity()
+}
+
+func TestMemoryLimitIsReported(t *testing.T) {
+	// every packet is one byte: room for about 5 s of media
+	s := newSim(t, buffer.Limits{MaxAge: time.Hour, MaxBytes: 100})
+	s.run(20 * time.Second)
+	s.set(60 * time.Second)
+	s.run(10 * time.Second)
+
+	st := s.status()
+	if st.State != StateError || st.Warning == "" {
+		t.Fatalf("status = %+v", st)
+	}
+	if s.lastAge() != 0 {
+		t.Errorf("healthy output should continue, age = %v", s.lastAge())
+	}
+}
+
+func TestStalledReaderResyncsWithoutLosingTheDelay(t *testing.T) {
+	s := newSim(t, buffer.Limits{MaxAge: 15 * time.Second, MaxBytes: 1 << 30})
+	s.run(20 * time.Second)
+	s.set(10 * time.Second)
+	s.run(5 * time.Second)
+
+	s.polling = false // for example, a suspended process
+	s.run(30 * time.Second)
+	s.polling = true
+	s.run(10 * time.Second)
+
+	st := s.status()
+	if st.Resyncs == 0 || st.State != StateDelayed || !within(s.lastAge(), 10*time.Second, tick) {
+		t.Errorf("status = %+v, age = %v", st, s.lastAge())
+	}
+}
+
+func TestBitrateGrowthBeyondMemoryReducesDelayInsteadOfStalling(t *testing.T) {
+	s := newSim(t, buffer.Limits{MaxAge: time.Hour, MaxBytes: 1000})
+	s.run(20 * time.Second)
+	s.set(10 * time.Second)
+	s.run(5 * time.Second)
+
+	s.size = 10 // ten times the bitrate: only about 5 s now fit
+	start := len(s.sent)
+	s.run(30 * time.Second)
+
+	for i := start + 1; i < len(s.sent); i++ {
+		if gap := s.sent[i].at.Sub(s.sent[i-1].at); gap > gop+time.Second {
+			t.Fatalf("output stalled for %v", gap)
+		}
+	}
+	st := s.status()
+	if st.State != StateError || st.Warning == "" || st.Applied >= 10*time.Second {
+		t.Errorf("status = %+v", st)
+	}
+	s.checkContinuity()
+}
+
+func TestSetDelayRange(t *testing.T) {
+	e := New(buffer.New(buffer.Limits{MaxAge: time.Minute, MaxBytes: 1}), time.Minute, t0)
+	for _, d := range []time.Duration{-time.Second, time.Minute + 1} {
+		if err := e.SetDelay(d, t0); !errors.Is(err, ErrOutOfRange) {
+			t.Errorf("SetDelay(%v) = %v", d, err)
+		}
+	}
+}
