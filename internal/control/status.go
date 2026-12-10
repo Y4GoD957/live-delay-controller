@@ -74,6 +74,7 @@ type Metrics struct {
 	OutgoingBps    float64 `json:"outgoingBps"`
 	TimelineClamps uint64  `json:"timelineClamps"`
 	BufferResyncs  uint64  `json:"bufferResyncs"`
+	Goroutines     int     `json:"goroutines"` // for leak monitoring
 }
 
 // Status is the complete dashboard snapshot.
@@ -195,6 +196,7 @@ func (c *Controller) Metrics() Metrics {
 		OutgoingBps:    out,
 		TimelineClamps: engine.Clamps,
 		BufferResyncs:  engine.Resyncs,
+		Goroutines:     runtime.NumGoroutine(),
 	}
 }
 
