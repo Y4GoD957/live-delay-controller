@@ -20,7 +20,9 @@ type sink struct {
 	conns     map[net.Conn]bool
 	sessions  int
 	packets   uint64
-	backwards int // DTS not strictly increasing within a session
+	backwards int           // DTS not strictly increasing within a session
+	frame     time.Duration // published frame interval
+	offGrid   int
 	maxSkew   time.Duration
 }
 
@@ -32,10 +34,13 @@ type sinkStats struct {
 	// received one after the other, which is mostly interleaving. Pauses of the
 	// whole stream do not count.
 	MaxSkewMS int64 `json:"maxAudioVideoGapMS"`
+	// OffGrid counts video timestamp steps that are not a whole number of
+	// frames, which is what a delay change cut between two frames looks like.
+	OffGrid int `json:"videoStepsOffFrameGrid"`
 }
 
-func startSink(name, addr string) (*sink, error) {
-	s := &sink{name: name, addr: addr, conns: map[net.Conn]bool{}}
+func startSink(name, addr string, frame time.Duration) (*sink, error) {
+	s := &sink{name: name, addr: addr, frame: frame, conns: map[net.Conn]bool{}}
 	return s, s.up()
 }
 
@@ -60,6 +65,19 @@ func (s *sink) up() error {
 		}
 	}()
 	return nil
+}
+
+// gridSlack covers the millisecond rounding of RTMP timestamps; a cut half a
+// frame off is further away than this at up to 120 frames per second.
+const gridSlack = 3 * time.Millisecond
+
+// offGrid reports whether a video step is not a whole number of frames.
+func offGrid(step, frame time.Duration) bool {
+	if frame <= 0 {
+		return false
+	}
+	frames := (step + frame/2) / frame
+	return (step - frames*frame).Abs() > gridSlack
 }
 
 // pause is a jump of the timestamps that means both streams were silent.
@@ -109,7 +127,7 @@ func (s *sink) down() {
 func (s *sink) stats() sinkStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds()}
+	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid}
 }
 
 func (s *sink) handle(conn net.Conn) {
@@ -149,6 +167,8 @@ func (s *sink) handle(conn net.Conn) {
 		s.packets++
 		if dts <= *last {
 			s.backwards++
+		} else if last == &video && *last >= 0 && offGrid(dts-*last, s.frame) {
+			s.offGrid++
 		}
 		*last = dts
 		skew.add(last == &video, dts)

@@ -42,6 +42,7 @@ type options struct {
 	Restart      bool          `json:"restartAtEnd"`
 	Limits       limits        `json:"limits"`
 	AllowRunning bool          `json:"-"`
+	Decode       bool          `json:"decoderDestination"`
 }
 
 func parseOptions(args []string) (o options, check, cleanup bool, err error) {
@@ -61,6 +62,7 @@ func parseOptions(args []string) (o options, check, cleanup bool, err error) {
 	f.Float64Var(&o.Limits.MinAvailableMB, "min-free-mb", 700, "stop when available RAM falls below this")
 	f.Float64Var(&o.Limits.MinCommitMB, "min-commit-mb", 2000, "stop when commit headroom falls below this")
 	f.Float64Var(&o.Limits.MaxEngineMB, "max-engine-mb", 0, "stop when the application exceeds this (default: twice the expected)")
+	f.BoolVar(&o.Decode, "decode", true, "add a destination that decodes everything with FFmpeg")
 	f.BoolVar(&o.AllowRunning, "allow-running", false, "run even with OBS or the controller open")
 	f.BoolVar(&check, "check", false, "only report whether there are enough resources")
 	f.BoolVar(&cleanup, "cleanup", false, "only remove what a killed run in -out left behind")

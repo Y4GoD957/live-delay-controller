@@ -10,11 +10,36 @@ go run .\tests\soak -bin bin\ldc-soak.exe -duration 30m -out soak-30m
 ```
 
 The tool runs the real executable against local servers (one healthy, one that
-goes down, one behind a proxy that adds latency, stalls, throttles and resets),
-disconnects the publisher, switches protection on and off, and finally kills and
-restarts the application. It fails if a healthy destination reconnects or loses
-packets, any destination sees a decoding timestamp that does not increase, or
-protection reports less delay than requested. Real packet loss is not emulated.
+goes down, one behind a proxy that adds latency, stalls, throttles and resets,
+and one that is FFmpeg decoding everything), disconnects the publisher, switches
+protection on and off, and finally kills and restarts the application. Real
+packet loss is not emulated.
+
+## Acceptance criteria
+
+A run passes only if it reaches its full duration with at least one complete
+scenario cycle and none of the following happens:
+
+| Subject | Fails when |
+|---|---|
+| Healthy destinations | one reconnects, loses a packet or receives nothing for 20 s while the publisher runs |
+| Injected destination failures | media does not resume within 30 s |
+| Publisher | the application does not see it leave, or media does not resume within 30 s of its return |
+| Delay changes | the applied delay is more than 0.1 s below the requested one, or 2.5 s above it (cuts wait for a keyframe) |
+| Protection | it reports protected or degraded with less delay than requested |
+| Timestamps | a decoding timestamp does not increase, or a video step is more than 3 ms from a whole number of frames |
+| Audio/video | the gap between consecutive audio and video timestamps exceeds 1500 ms |
+| Decoder | FFmpeg reports any error, apart from the I/O error when the run itself removes that destination at the end |
+| Process | the application stops answering, accepts a delay above the maximum, or does not resume publishing after a restart |
+
+Memory has no automatic threshold beyond the safety limit: compare
+`overheadMB` (private memory minus buffered media) between the first and last
+quarter. Growth above 10 MB there, or in goroutines above 5, needs
+investigation.
+
+The delay protection sample is taken every 5 s. That no younger frame is ever
+sent is proven packet by packet by the unit and end-to-end tests, not by this
+tool.
 
 ## Safety
 
@@ -37,14 +62,18 @@ Run each step only after the previous one passed. All use the defaults 720p60 at
 6 Mbps with 3 destinations unless changed with `-size`, `-fps`, `-bitrate` and
 `-destinations`.
 
-| Step | Duration | Options                           |
-|------|----------|-----------------------------------|
-| A    | 5 min    | `-duration 5m -delays 5,15`       |
-| B    | 15 min   | `-duration 15m -delays 30,60`     |
-| C    | 30 min   | `-duration 30m`                   |
+| Step | Duration | Options |
+|------|----------|---------|
+| A    | 5 min    | `-duration 5m -delays 5,15 -step 20s` |
+| B    | 15 min   | `-duration 15m -delays 30,60 -step 30s` |
+| C    | 30 min   | `-duration 30m -step 45s` |
 | D    | 1 h      | `-duration 1h -delays 30,60,120,300` |
 | E    | 3 h      | `-duration 3h -delays 60,300,600` |
-| F–H  | 6/12/24 h | `-duration 6h` and so on         |
+| F–H  | 6/12/24 h | `-duration 6h` and so on |
+
+A scenario cycle lasts about nine times the step, so a short run needs a short
+step; with the default of one minute, 5 minutes never reach the publisher
+disconnection.
 
 Add `-out soak-<step>` to each. The memory estimate printed by `-check` is
 dominated by the buffer (about 1 MB per second of delay at 8 Mbps) and by FFmpeg
