@@ -80,9 +80,7 @@ func New(style Style, source *media.Config, frame time.Duration) (*Slate, error)
 	if width < 128 || height < 96 || width > maxWidth || height > maxHeight || width%2 != 0 || height%2 != 0 {
 		return nil, fmt.Errorf("slate: unsupported source resolution %dx%d", width, height)
 	}
-	if frame <= 0 || frame > 100*time.Millisecond {
-		frame = time.Second / 30
-	}
+	frame = frameInterval(sps.FPS(), frame)
 
 	s := &Slate{
 		style:  style,
@@ -143,6 +141,35 @@ func New(style Style, source *media.Config, frame time.Duration) (*Slate, error)
 		return nil, err
 	}
 	return s, nil
+}
+
+// frameInterval prefers the rate declared by the source, which is exact, as long
+// as it agrees with what was measured; some encoders declare field rates.
+func frameInterval(declared float64, measured time.Duration) time.Duration {
+	if declared >= 10 && declared <= 240 {
+		interval := time.Duration(float64(time.Second) / declared)
+		if measured <= 0 || (interval-measured).Abs() < measured/20 {
+			return interval
+		}
+	}
+	return standardInterval(measured)
+}
+
+// standardInterval snaps a measured frame interval to the common frame rate it
+// came from. A slate that ran slightly fast or slow would make decoders drop or
+// duplicate frames.
+func standardInterval(measured time.Duration) time.Duration {
+	if measured <= 0 || measured > 100*time.Millisecond {
+		return time.Second / 30
+	}
+	best, distance := measured, measured/40 // 2.5 %
+	for _, fps := range []float64{24000.0 / 1001, 24, 25, 30000.0 / 1001, 30, 48, 50, 60000.0 / 1001, 60, 120} {
+		interval := time.Duration(float64(time.Second) / fps)
+		if d := (interval - measured).Abs(); d < distance {
+			best, distance = interval, d
+		}
+	}
+	return best
 }
 
 // silentAAC returns an AAC-LC frame without any spectral data.

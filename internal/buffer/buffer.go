@@ -40,7 +40,9 @@ type Buffer struct {
 	bytes         int64
 	lastByteEvict time.Time
 	newestVideo   *media.Packet
-	frame         time.Duration // interval between the last two video packets
+	frame         time.Duration // average video frame interval
+	runStart      time.Duration // DTS where the current averaging run began
+	runFrames     int
 	updated       chan struct{}
 }
 
@@ -65,12 +67,7 @@ func (b *Buffer) Append(p *media.Packet) {
 		b.keys.push(seq)
 	}
 	if p.Kind == media.KindVideo {
-		if v := b.newestVideo; v != nil && v.Session == p.Session {
-			if d := p.DTS - v.DTS; d > 0 && d <= 100*time.Millisecond {
-				b.frame = d
-			}
-		}
-		b.newestVideo = p
+		b.measureFrame(p)
 	}
 	b.evict(p.Arrival)
 	b.mu.Unlock()
@@ -78,6 +75,24 @@ func (b *Buffer) Append(p *media.Packet) {
 	select {
 	case b.updated <- struct{}{}:
 	default:
+	}
+}
+
+// measureFrame averages the frame interval over many frames, because RTMP
+// timestamps are whole milliseconds. Gaps and new sessions restart the run.
+func (b *Buffer) measureFrame(p *media.Packet) {
+	v := b.newestVideo
+	b.newestVideo = p
+	if v == nil || v.Session != p.Session || p.DTS <= v.DTS || p.DTS-v.DTS > 100*time.Millisecond {
+		b.runStart, b.runFrames = p.DTS, 0
+		return
+	}
+	b.runFrames++
+	if b.frame == 0 || b.runFrames >= 30 {
+		b.frame = (p.DTS - b.runStart) / time.Duration(b.runFrames)
+	}
+	if b.runFrames >= 600 {
+		b.runStart, b.runFrames = p.DTS, 0
 	}
 }
 

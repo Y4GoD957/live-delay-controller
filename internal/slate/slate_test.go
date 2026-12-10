@@ -186,3 +186,27 @@ func TestEmulationPrevention(t *testing.T) {
 		t.Errorf("got % x, want % x", got, want)
 	}
 }
+
+func TestDeclaredFrameRateWinsWhenPlausible(t *testing.T) {
+	ntsc := 16683333 * time.Nanosecond // 60000/1001 frames per second
+	if got := frameInterval(60000.0/1001, time.Second/60); got != ntsc {
+		t.Errorf("got %v, want %v", got, ntsc)
+	}
+	if got := frameInterval(60, time.Second/30); got != time.Second/30 {
+		t.Errorf("a rate that disagrees with the stream was used: %v", got)
+	}
+}
+
+func TestFrameIntervalSnapsToStandardRates(t *testing.T) {
+	for measured, want := range map[time.Duration]time.Duration{
+		33300 * time.Microsecond: time.Second / 30,
+		16667 * time.Microsecond: time.Second / 60,
+		40 * time.Millisecond:    time.Second / 25,
+		0:                        time.Second / 30,
+		70 * time.Millisecond:    70 * time.Millisecond,
+	} {
+		if got := standardInterval(measured); got != want {
+			t.Errorf("%v -> %v, want %v", measured, got, want)
+		}
+	}
+}

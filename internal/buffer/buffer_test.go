@@ -123,3 +123,16 @@ func TestConcurrentAccess(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+func TestMeasuresFrameIntervalFromRoundedTimestamps(t *testing.T) {
+	b := New(Limits{MaxAge: time.Minute, MaxBytes: 1 << 20})
+	start := time.Now()
+	for i := range 200 {
+		// 30 fps as carried by RTMP: 0, 33, 66, 100 ms
+		dts := (time.Duration(i) * time.Second / 30).Truncate(time.Millisecond)
+		b.Append(&media.Packet{Kind: media.KindVideo, DTS: dts, Arrival: start.Add(dts)})
+	}
+	if _, frame := b.Source(); (frame - time.Second/30).Abs() > 100*time.Microsecond {
+		t.Errorf("frame interval = %v, want %v", frame, time.Second/30)
+	}
+}
