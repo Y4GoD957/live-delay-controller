@@ -84,6 +84,29 @@ func freeDiskMB(dir string) (float64, error) {
 	return mb(free), err
 }
 
+// descendants returns pid and every process started by it. FFmpeg installed by
+// some package managers is a small launcher that runs the real program as a
+// child.
+func descendants(pid int) []int {
+	all := []int{pid}
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return all
+	}
+	defer windows.CloseHandle(snapshot)
+	children := map[int][]int{}
+	entry := windows.ProcessEntry32{}
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		parent := int(entry.ParentProcessID)
+		children[parent] = append(children[parent], int(entry.ProcessID))
+	}
+	for i := 0; i < len(all) && len(all) < 64; i++ {
+		all = append(all, children[all[i]]...)
+	}
+	return all
+}
+
 // killChildrenOnExit puts this process in a job that ends every child with it,
 // even if it is terminated without a chance to clean up.
 func killChildrenOnExit() error {
