@@ -40,6 +40,8 @@ try {
     go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$Version" -o "$app\LiveDelayController.exe" ./cmd/ldc
 
     Copy-Item README.md, CHANGELOG.md, scripts\ldc-control.ps1, config\config.example.json $app
+    Copy-Item docs\install.md "$app\INSTALL.md"
+    Copy-Item docs\obs-setup.md, docs\troubleshooting.md, docs\integrations.md $app
 
     # licenses of everything compiled into the executable
     $notices = [Collections.Generic.List[string]]::new()

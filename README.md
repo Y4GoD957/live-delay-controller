@@ -39,6 +39,7 @@ sent instead.
 ## Install
 
 Requires Windows 10 or 11 with the WebView2 runtime (included in Windows 11).
+See [installation](docs/install.md), [OBS setup](docs/obs-setup.md) and [troubleshooting](docs/troubleshooting.md).
 No release is published yet. Build the installer and portable ZIP with
 [`scripts/package.ps1`](docs/releasing.md), or run from source with Go 1.26 or
 newer:
