@@ -41,6 +41,8 @@ type Pipeline struct {
 	Ingest  *ingest.Server
 	Outputs *output.Manager
 
+	Logger *slog.Logger
+
 	lastFrame atomic.Int64 // unix nanoseconds
 }
 
@@ -68,6 +70,7 @@ func New(o Options) *Pipeline {
 		Engine:  engine,
 		Ingest:  ingest.New(o.Ingest, sink, o.Logger),
 		Outputs: output.NewManager(o.Retry, o.Logger),
+		Logger:  o.Logger,
 	}
 }
 

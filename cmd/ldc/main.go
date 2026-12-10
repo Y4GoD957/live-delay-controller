@@ -125,6 +125,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go controller.Sample(ctx)
+	go controller.RunOBS(ctx)
 	go controller.Supervise(ctx)
 
 	server := newHTTPServer(controller, token, ui, log)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/obs"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 )
 
@@ -83,6 +84,7 @@ type Status struct {
 	OutputsRunning bool             `json:"outputsRunning"`
 	Platforms      []PlatformStatus `json:"platforms"`
 	Metrics        Metrics          `json:"metrics"`
+	OBS            obs.Status       `json:"obs"`
 }
 
 // Delay returns the delay engine state.
@@ -222,5 +224,6 @@ func (c *Controller) Status() Status {
 		OutputsRunning: c.pipeline.Outputs.Running(),
 		Platforms:      c.PlatformStatuses(),
 		Metrics:        metrics,
+		OBS:            c.obs.Status(),
 	}
 }

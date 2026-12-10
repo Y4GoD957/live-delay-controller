@@ -45,6 +45,13 @@ func Handler(c *control.Controller, token string, ui fs.FS) http.Handler {
 	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
 	api.HandleFunc("PUT /api/transition", s.setTransition)
 	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
+	api.HandleFunc("POST /api/delay/increase", s.delayAction(func() error { return c.Step(1) }))
+	api.HandleFunc("POST /api/delay/decrease", s.delayAction(func() error { return c.Step(-1) }))
+	api.HandleFunc("GET /api/settings", s.get(func() any { return c.Settings() }))
+	api.HandleFunc("PUT /api/settings", s.setSettings)
+	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
+	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
+	api.HandleFunc("PUT /api/obs", s.setOBS)
 	api.HandleFunc("POST /api/platforms", s.createPlatform)
 	api.HandleFunc("PUT /api/platforms/{id}", s.updatePlatform)
 	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
@@ -220,6 +227,30 @@ func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	// the client is gone if this fails; there is nothing left to do
 	_, _ = w.Write(image)
+}
+
+func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.Settings() // omitted fields keep their value
+	if !decode(w, r, &settings) {
+		return
+	}
+	if err := s.control.SetSettings(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.Settings())
+}
+
+func (s *server) setOBS(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.OBS() // omitted fields keep their value
+	if !decode(w, r, &settings) {
+		return
+	}
+	if err := s.control.SetOBS(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.OBS())
 }
 
 func (s *server) createPlatform(w http.ResponseWriter, r *http.Request) {
