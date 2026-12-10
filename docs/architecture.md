@@ -1,0 +1,83 @@
+# Architecture
+
+## Pipeline
+
+```
+OBS Studio
+   | RTMP (127.0.0.1)
+   v
+Ingest ........... accepts one publisher, turns RTMP messages into packets
+   v
+Circular buffer .. compressed packets, bounded by duration and bytes
+   v
+Playout .......... delay state machine, picks packets, rewrites timestamps
+   v
+Fan-out .......... one bounded queue per destination
+   v
+Outputs .......... one persistent RTMP/RTMPS publisher each
+```
+
+There is a single playout timeline. Every destination receives the same packets,
+so encoded media is shared and never duplicated in memory.
+
+## Packets
+
+A packet is a video access unit or an audio frame with its ingest DTS, PTS-DTS
+offset, keyframe flag, arrival time and a reference to the codec configuration
+in force when it arrived. Because the configuration travels with the packet, a
+publisher that reconnects with different settings does not corrupt content that
+is still buffered.
+
+## Delay model
+
+A packet is released when `now >= arrival + delay`. A delay of zero is
+pass-through.
+
+Changing the delay to `D` uses one rule for every direction (enable, disable,
+increase, decrease): pick the first keyframe whose release time `arrival + D`
+is not in the past, and cut to it when that time is reached.
+
+- The cut lands on a keyframe and the applied delay equals the requested delay,
+  not a rounded approximation.
+- The wait is at most one keyframe interval when the buffer already holds `D`
+  seconds. Until the cut, output continues unchanged.
+- When the buffer holds less than `D`, the wait is the time needed to
+  accumulate it. The output is **not yet delayed** during that wait, and the
+  interface must say so.
+
+Increasing the delay replays content viewers already saw. Decreasing it skips
+content permanently. Both are inherent to changing delay at normal speed.
+
+## Output timestamps
+
+Playout maps ingest time to output time with one offset shared by audio and
+video, which preserves lip sync. At a cut the offset is recomputed so that
+
+- decoding timestamps keep increasing,
+- the new keyframe is not presented before frames already sent,
+- the output timeline advances with the wall clock.
+
+## States
+
+| State        | Meaning                                              |
+|--------------|------------------------------------------------------|
+| `idle`       | No media to send                                     |
+| `live`       | Applied delay is zero                                |
+| `delayed`    | Applied delay equals the requested non-zero delay    |
+| `buffering`  | Waiting for enough content to reach the request      |
+| `transition` | Waiting for the next keyframe boundary               |
+
+## Failure isolation
+
+Each output has its own goroutine, bounded queue and retry policy. When a queue
+overflows, that output drops packets and resumes at the next keyframe. Ingest and
+playout never block on a network write.
+
+## Limits
+
+- Transition granularity depends on the keyframe interval. Configure OBS with a
+  2 second keyframe interval.
+- Buffer memory is roughly `bitrate / 8 * seconds` (8 Mbps for 600 s is about
+  600 MB), plus runtime overhead.
+- Only destinations served by this application are delayed. Anything OBS or an
+  OBS plugin sends directly to a platform bypasses the delay.
