@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Live Delay Controller test scene</title>
+<!--
+  OBS: add a Browser source, tick "Local file", choose this file, size 1920x1080,
+  custom FPS 60, and tick "Control audio via OBS". In a normal browser, click once
+  to allow the sound.
+
+  Clock and frame counter measure the delay; the bar shows freezes; a white
+  square and a beep happen together every second to judge audio/video sync.
+-->
+<style>html,body{margin:0;background:#101018;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas width="1920" height="1080"></canvas>
+<script>
+const draw = document.querySelector("canvas").getContext("2d");
+const audio = new AudioContext();
+addEventListener("click", () => audio.resume());
+let frames = 0, second = -1, flashUntil = 0;
+
+function beep() {
+  const tone = audio.createOscillator(), gain = audio.createGain();
+  tone.frequency.value = 1000;
+  gain.gain.value = 0.15;
+  tone.connect(gain).connect(audio.destination);
+  tone.start();
+  tone.stop(audio.currentTime + 0.08);
+}
+
+function frame(t) {
+  const now = new Date();
+  if (now.getSeconds() !== second) {
+    second = now.getSeconds();
+    flashUntil = t + 80;
+    beep();
+  }
+  frames++;
+  draw.fillStyle = "#101018";
+  draw.fillRect(0, 0, 1920, 1080);
+  draw.fillStyle = "#ffffff";
+  draw.textAlign = "center";
+  draw.font = "bold 220px monospace";
+  const two = n => String(n).padStart(2, "0");
+  draw.fillText(`${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}.${String(now.getMilliseconds()).padStart(3, "0")}`, 960, 480);
+  draw.font = "90px monospace";
+  draw.fillText(`frame ${frames}`, 960, 640);
+  if (t < flashUntil) draw.fillRect(860, 720, 200, 200);
+  draw.fillStyle = "#35c47a";
+  draw.fillRect((t / 4) % 1920, 980, 120, 60);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
