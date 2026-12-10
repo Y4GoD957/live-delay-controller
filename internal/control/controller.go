@@ -1,0 +1,254 @@
+// Package control implements the user actions shared by the API, the global
+// hotkeys and the interface.
+package control
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/app"
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
+	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
+)
+
+// ErrInvalid marks a request rejected because of its content.
+var ErrInvalid = errors.New("invalid request")
+
+// PlatformInput creates or updates a platform. An empty StreamKey on update
+// keeps the stored one.
+type PlatformInput struct {
+	Name      string `json:"name"`
+	URL       string `json:"url"`
+	StreamKey string `json:"streamKey"`
+	Enabled   bool   `json:"enabled"`
+}
+
+// Controller owns the settings and drives the pipeline.
+type Controller struct {
+	pipeline *app.Pipeline
+	secrets  secrets.Store
+	path     string
+
+	mu   sync.Mutex
+	cfg  config.Config
+	last time.Duration // last non-zero delay, restored by toggle
+
+	statsMu sync.Mutex
+	stats   rates
+}
+
+type rates struct {
+	at         time.Time
+	cpu        time.Duration
+	ingestIn   uint64
+	cpuPercent float64
+	memory     uint64
+	ingestBps  float64
+}
+
+// New loads the stored destinations into the pipeline. A platform whose stream
+// key is missing is loaded with an empty key.
+func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (*Controller, error) {
+	c := &Controller{
+		pipeline: p,
+		secrets:  store,
+		path:     path,
+		cfg:      cfg,
+		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
+	}
+	for _, platform := range cfg.Platforms {
+		key, err := store.Get(platform.ID)
+		if err != nil && !errors.Is(err, secrets.ErrNotFound) {
+			return nil, err
+		}
+		if err := p.Outputs.Set(destination(platform, key)); err != nil {
+			return nil, fmt.Errorf("platform %q: %w", platform.Name, err)
+		}
+	}
+	return c, nil
+}
+
+func destination(p config.Platform, key string) output.Destination {
+	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled}
+}
+
+// SetDelay requests a delay; zero returns to live.
+func (c *Controller) SetDelay(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.setDelay(d)
+}
+
+func (c *Controller) setDelay(d time.Duration) error {
+	if err := c.pipeline.Engine.SetDelay(d, time.Now()); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if d > 0 {
+		c.last = d
+	}
+	return nil
+}
+
+// Enable applies a delay of d, or the configured default when d is zero.
+func (c *Controller) Enable(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if d == 0 {
+		d = time.Duration(c.cfg.DefaultDelaySeconds) * time.Second
+	}
+	return c.setDelay(d)
+}
+
+// Disable returns to live.
+func (c *Controller) Disable() error {
+	return c.SetDelay(0)
+}
+
+// Toggle switches between live and the last delay used.
+func (c *Controller) Toggle() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pipeline.Engine.Status(time.Now()).Requested > 0 {
+		return c.setDelay(0)
+	}
+	return c.setDelay(c.last)
+}
+
+// StartOutputs begins publishing to the enabled platforms.
+func (c *Controller) StartOutputs() { c.pipeline.Outputs.Start() }
+
+// StopOutputs ends every publishing session.
+func (c *Controller) StopOutputs() { c.pipeline.Outputs.Stop() }
+
+// Platforms returns the configured platforms.
+func (c *Controller) Platforms() []config.Platform {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.cfg.Platforms)
+}
+
+// HasStreamKey reports whether a key is stored, without returning it.
+func (c *Controller) HasStreamKey(id string) bool {
+	key, err := c.secrets.Get(id)
+	return err == nil && key != ""
+}
+
+// AddPlatform creates a platform and returns it.
+func (c *Controller) AddPlatform(in PlatformInput) (config.Platform, error) {
+	var raw [8]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return config.Platform{}, err
+	}
+	return c.save(hex.EncodeToString(raw[:]), in, true)
+}
+
+// UpdatePlatform changes an existing platform.
+func (c *Controller) UpdatePlatform(id string, in PlatformInput) (config.Platform, error) {
+	return c.save(id, in, false)
+}
+
+func (c *Controller) save(id string, in PlatformInput, create bool) (config.Platform, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	i := slices.IndexFunc(c.cfg.Platforms, func(p config.Platform) bool { return p.ID == id })
+	if !create && i < 0 {
+		return config.Platform{}, output.ErrNotFound
+	}
+
+	p := config.Platform{ID: id, Name: strings.TrimSpace(in.Name), URL: strings.TrimSpace(in.URL), Enabled: in.Enabled}
+	key := strings.TrimSpace(in.StreamKey)
+	if key == "" && !create {
+		stored, err := c.secrets.Get(id)
+		if err != nil && !errors.Is(err, secrets.ErrNotFound) {
+			return config.Platform{}, err
+		}
+		key = stored
+	}
+
+	dest := destination(p, key)
+	if err := dest.Validate(); err != nil {
+		return config.Platform{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+
+	next := c.cfg
+	next.Platforms = slices.Clone(c.cfg.Platforms)
+	if create {
+		next.Platforms = append(next.Platforms, p)
+	} else {
+		next.Platforms[i] = p
+	}
+
+	if strings.TrimSpace(in.StreamKey) != "" {
+		if err := c.secrets.Set(id, key); err != nil {
+			return config.Platform{}, err
+		}
+	}
+	if err := config.Save(c.path, next); err != nil {
+		return config.Platform{}, fmt.Errorf("save settings: %w", err)
+	}
+	c.cfg = next
+
+	return p, c.pipeline.Outputs.Set(dest)
+}
+
+// RemovePlatform deletes a platform and its stored stream key.
+func (c *Controller) RemovePlatform(id string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	i := slices.IndexFunc(c.cfg.Platforms, func(p config.Platform) bool { return p.ID == id })
+	if i < 0 {
+		return output.ErrNotFound
+	}
+	next := c.cfg
+	next.Platforms = slices.Delete(slices.Clone(c.cfg.Platforms), i, i+1)
+	if err := config.Save(c.path, next); err != nil {
+		return fmt.Errorf("save settings: %w", err)
+	}
+	c.cfg = next
+
+	return errors.Join(c.pipeline.Outputs.Remove(id), c.secrets.Delete(id))
+}
+
+// Sample refreshes rate metrics every second until ctx is cancelled.
+func (c *Controller) Sample(ctx context.Context) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		c.sample(time.Now())
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (c *Controller) sample(now time.Time) {
+	cpu, memory, err := sysstats.Usage()
+	in := c.pipeline.Ingest.Status().BytesReceived
+
+	c.statsMu.Lock()
+	defer c.statsMu.Unlock()
+
+	if elapsed := now.Sub(c.stats.at); !c.stats.at.IsZero() && elapsed > 0 {
+		if err == nil {
+			c.stats.cpuPercent = float64(cpu-c.stats.cpu) / float64(elapsed) * 100
+		}
+		c.stats.ingestBps = 0
+		if in >= c.stats.ingestIn {
+			c.stats.ingestBps = float64(in-c.stats.ingestIn) * 8 / elapsed.Seconds()
+		}
+	}
+	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
+}
