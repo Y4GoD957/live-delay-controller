@@ -29,6 +29,8 @@ scenario cycle and none of the following happens:
 | Protection | it reports protected or degraded with less delay than requested |
 | Timestamps | a decoding timestamp does not increase, or a video step is more than 3 ms from a whole number of frames |
 | Audio/video | the gap between consecutive audio and video timestamps exceeds 1500 ms |
+| Pacing | the video timestamps of a healthy destination drift more than 2 s from the clock |
+| Recovery of protection | after the publisher returns, protection does not hold the requested delay again |
 | Decoder | FFmpeg reports any error, apart from the I/O error when the run itself removes that destination at the end |
 | Process | the application stops answering, accepts a delay above the maximum, or does not resume publishing after a restart |
 

@@ -29,6 +29,7 @@ const (
 	stallLimit     = 20 * time.Second
 	publisherGrace = 30 * time.Second // after (re)starting, before expecting media
 	maxSkewMS      = 1500
+	maxDriftMS     = 2000
 	// credentials created by a run, so they can be removed even if it is killed
 	credentialFile = "credentials.txt"
 )
@@ -138,6 +139,9 @@ func removeLeftovers(dir string) error {
 
 func (r *run) file(name string) string { return filepath.Join(r.o.Out, name) }
 
+// maxBufferMB is the byte limit configured for the application's buffer.
+func (r *run) maxBufferMB() int { return min(max(int(r.expected.BufferMB*1.5), 256), 8192) }
+
 func (r *run) setup() error {
 	var err error
 	_ = os.Remove(r.file("stop"))
@@ -158,7 +162,7 @@ func (r *run) setup() error {
 	}
 	cfg := map[string]any{
 		"ingestAddress": r.ingest, "apiAddress": r.api, "hotkeys": []any{},
-		"maxDelaySeconds": r.o.MaxDelay, "maxBufferMB": min(max(int(r.expected.BufferMB*1.5), 256), 8192),
+		"maxDelaySeconds": r.o.MaxDelay, "maxBufferMB": r.maxBufferMB(),
 		"defaultDelaySeconds": min(30, r.o.MaxDelay), "protectionDelaySeconds": min(30, r.o.MaxDelay),
 	}
 	data, err := json.Marshal(cfg)
@@ -543,7 +547,7 @@ func (r *run) scenario(ctx context.Context) {
 				}
 				return ok
 			},
-			func() bool { return r.dropPublisher(ctx, max(step, long)) },
+			func() bool { return r.dropPublisher(ctx, max(step, long), d) },
 			func() bool {
 				r.event("delay beyond the maximum is refused")
 				if err := r.call("POST", "delay/set", map[string]int{"seconds": 100000}, nil); err == nil {
@@ -648,7 +652,9 @@ func (r *run) sampleOnce() {
 		Requested: st.Delay.RequestedSeconds, Applied: st.Delay.AppliedSeconds,
 		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs,
 	}
+	var dropped uint64
 	for _, p := range st.Platforms {
+		dropped += p.Dropped
 		s.Reconnects += max(p.Connections-1, 0)
 		if strings.HasPrefix(r.platforms[p.ID], "healthy") {
 			s.QueuedMax = max(s.QueuedMax, p.Queued)
@@ -661,6 +667,7 @@ func (r *run) sampleOnce() {
 	r.checkProgress(since)
 
 	r.mu.Lock()
+	r.evidence.AllDropped = max(r.evidence.AllDropped, dropped)
 	r.taken = append(r.taken, s)
 	fmt.Fprintln(r.samples, s.csv())
 	r.mu.Unlock()
@@ -715,6 +722,9 @@ func (r *run) checkDestinations() {
 		if s.OffGrid > 0 {
 			r.violate("%s: %d video timestamp steps off the frame grid", d.name, s.OffGrid)
 		}
+		if d.healthy && s.DriftMS > maxDriftMS {
+			r.violate("%s: media %d ms away from real time", d.name, s.DriftMS)
+		}
 		if d.healthy && s.MaxSkewMS > maxSkewMS {
 			r.violate("%s: audio and video %d ms apart", d.name, s.MaxSkewMS)
 		}
@@ -764,6 +774,7 @@ func (r *run) summary(finished bool) summary {
 		Settings:   r.o, Machine: r.machine, Expected: r.expected,
 		SteadyAfter: r.steadyAfter(), Trends: map[string]trend{},
 		Sinks: sinks, Cycles: r.cycles, Evidence: r.evidence, Commit: revision(r.o.Bin),
+		Version: version(r.o.Bin), Harness: harnessRevision(), Host: host(), MaxBufferMB: r.maxBufferMB(),
 		Violations: append([]string{}, r.violations...),
 	}
 	if n := len(r.taken); n > 0 {

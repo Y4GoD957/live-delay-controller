@@ -23,6 +23,7 @@ type sink struct {
 	backwards int           // DTS not strictly increasing within a session
 	frame     time.Duration // published frame interval
 	offGrid   int
+	maxDrift  time.Duration
 	maxSkew   time.Duration
 }
 
@@ -37,6 +38,9 @@ type sinkStats struct {
 	// OffGrid counts video timestamp steps that are not a whole number of
 	// frames, which is what a delay change cut between two frames looks like.
 	OffGrid int `json:"videoStepsOffFrameGrid"`
+	// DriftMS is how far the video timestamps ran ahead of or behind the clock
+	// since the session started: media sent too fast or too slowly.
+	DriftMS int64 `json:"maxPacingDriftMS"`
 }
 
 func startSink(name, addr string, frame time.Duration) (*sink, error) {
@@ -78,6 +82,21 @@ func offGrid(step, frame time.Duration) bool {
 	}
 	frames := (step + frame/2) / frame
 	return (step - frames*frame).Abs() > gridSlack
+}
+
+// pacer compares the timestamps of one session with the clock.
+type pacer struct {
+	started bool
+	dts     time.Duration
+	at      time.Time
+}
+
+func (p *pacer) drift(dts time.Duration, now time.Time) time.Duration {
+	if !p.started {
+		p.started, p.dts, p.at = true, dts, now
+		return 0
+	}
+	return (dts - p.dts - now.Sub(p.at)).Abs()
 }
 
 // pause is a jump of the timestamps that means both streams were silent.
@@ -127,7 +146,7 @@ func (s *sink) down() {
 func (s *sink) stats() sinkStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid}
+	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid, s.maxDrift.Milliseconds()}
 }
 
 func (s *sink) handle(conn net.Conn) {
@@ -142,6 +161,7 @@ func (s *sink) handle(conn net.Conn) {
 
 	var video, audio time.Duration = -1, -1
 	var skew skewMeter
+	var pace pacer
 	for {
 		msg, err := sc.Read()
 		if err != nil {
@@ -171,6 +191,9 @@ func (s *sink) handle(conn net.Conn) {
 			s.offGrid++
 		}
 		*last = dts
+		if last == &video {
+			s.maxDrift = max(s.maxDrift, pace.drift(dts, time.Now()))
+		}
 		skew.add(last == &video, dts)
 		s.maxSkew = max(s.maxSkew, skew.worst)
 		s.mu.Unlock()

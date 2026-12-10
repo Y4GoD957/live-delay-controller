@@ -5,6 +5,7 @@ import (
 	"debug/buildinfo"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,8 @@ type evidence struct {
 	HealthyDropped       uint64 `json:"healthyPacketsDropped"`
 	DecodedFrames        int    `json:"decodedVideoFrames"`
 	DecoderErrors        int    `json:"decoderErrorLines"`
+	AllDropped           uint64 `json:"packetsDroppedAllDestinations"` // includes the ones made slow on purpose
+	ProtectionRecovered  int    `json:"protectionHeldAfterPublisherReturn"`
 }
 
 type span struct {
@@ -38,6 +41,40 @@ type span struct {
 type load struct {
 	Mean float64 `json:"mean"`
 	Peak float64 `json:"peak"`
+}
+
+// version returns what the tested executable says about itself.
+func version(path string) string {
+	out, err := exec.Command(path, "-version").Output()
+	if err != nil {
+		return "unknown"
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// harnessRevision is the commit this tool was built from; "go run" records none.
+func harnessRevision() string {
+	path, err := os.Executable()
+	if err != nil {
+		return "unknown"
+	}
+	return revision(path)
+}
+
+type environment struct {
+	OS         string `json:"os"`
+	Processors int    `json:"logicalProcessors"`
+	// Runner is set on GitHub Actions: its figures are those of a virtual
+	// machine.
+	Runner string `json:"githubRunnerImage,omitempty"`
+}
+
+func host() environment {
+	e := environment{OS: runtime.GOOS + "/" + runtime.GOARCH, Processors: runtime.NumCPU()}
+	if image := os.Getenv("ImageOS"); os.Getenv("GITHUB_ACTIONS") == "true" {
+		e.Runner = strings.TrimSpace(image + " " + os.Getenv("ImageVersion"))
+	}
+	return e
 }
 
 // revision returns the commit an executable was built from.
@@ -134,8 +171,8 @@ func (r *run) publishing() (bool, error) {
 }
 
 // dropPublisher ends the publisher for ten seconds, then starts it again,
-// requiring the application to see both.
-func (r *run) dropPublisher(ctx context.Context, settle time.Duration) bool {
+// requiring the application to see both and to hold the protected delay again.
+func (r *run) dropPublisher(ctx context.Context, settle time.Duration, protected int) bool {
 	wait := func(d time.Duration) bool {
 		select {
 		case <-ctx.Done():
@@ -176,7 +213,19 @@ func (r *run) dropPublisher(ctx context.Context, settle time.Duration) bool {
 		r.event("publisher connected again and %s receives media", first.name)
 		r.count(func(e *evidence) { e.PublisherReconnects++ })
 	}
-	return wait(settle)
+	if !wait(settle) {
+		return false
+	}
+	var st status
+	if err := r.call("GET", "status", nil, &st); err != nil {
+		r.violate("status after the publisher returned: %v", err)
+	} else if st.Delay.Protection != "protected" || st.Delay.AppliedSeconds < float64(protected)-tolerance {
+		r.violate("protection %s with %.2f s of %d s after the publisher returned", st.Delay.Protection, st.Delay.AppliedSeconds, protected)
+	} else {
+		r.event("protection holds %.2f s again", st.Delay.AppliedSeconds)
+		r.count(func(e *evidence) { e.ProtectionRecovered++ })
+	}
+	return true
 }
 
 // decoder is a destination that is a real decoder: FFmpeg receiving the stream

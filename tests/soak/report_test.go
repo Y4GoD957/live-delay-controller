@@ -144,3 +144,15 @@ func TestOnlyTheClosingDecoderLineIsExpected(t *testing.T) {
 		t.Errorf("an I/O error before any removal was ignored: %v", got)
 	}
 }
+
+func TestPacingDriftSeesABurst(t *testing.T) {
+	var p pacer
+	start := time.Now()
+	p.drift(0, start)
+	if d := p.drift(time.Second, start.Add(time.Second)); d != 0 {
+		t.Errorf("real time measured as %v of drift", d)
+	}
+	if d := p.drift(6*time.Second, start.Add(2*time.Second)); d != 4*time.Second {
+		t.Errorf("drift of a burst = %v", d)
+	}
+}
