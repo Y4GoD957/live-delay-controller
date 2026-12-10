@@ -75,6 +75,7 @@ type Output struct {
 	mu          sync.Mutex
 	status      Status
 	waitKey     bool // frames were dropped: resume at the next keyframe
+	joining     bool // new session: skip until its first keyframe
 	windowStart time.Time
 	windowBytes uint64
 }
@@ -109,6 +110,13 @@ func (o *Output) Push(f delay.Frame) {
 
 	if o.status.State != StateConnected {
 		return
+	}
+	if o.joining {
+		// a session can only begin at a keyframe; this is not packet loss
+		if !f.Packet.IsVideoKeyframe() {
+			return
+		}
+		o.joining = false
 	}
 	if o.waitKey && !f.Packet.IsVideoKeyframe() {
 		o.status.Dropped++
@@ -245,7 +253,8 @@ func (o *Output) connected() {
 	for len(o.queue) > 0 {
 		<-o.queue
 	}
-	o.waitKey = true
+	o.waitKey = false
+	o.joining = true
 	o.status.State = StateConnected
 	o.status.ConnectedSince = time.Now()
 	o.status.Connections++

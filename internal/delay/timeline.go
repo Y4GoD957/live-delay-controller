@@ -9,18 +9,22 @@ import (
 const (
 	defaultFrameDuration = 33 * time.Millisecond
 	maxFrameDuration     = 100 * time.Millisecond
+	// maxCatchUp bounds the extra wait at a cut that brings output timestamps
+	// back towards the wall clock when they are ahead of it.
+	maxCatchUp = 50 * time.Millisecond
 )
 
 // timeline maps ingest timestamps to output timestamps. Audio and video share
 // one offset, which preserves their synchronization.
 type timeline struct {
-	offset  time.Duration
-	started bool
-	anchor  time.Time     // wall clock instant of output timestamp zero
-	maxDTS  time.Duration // highest DTS sent, either stream
-	maxPTS  time.Duration // highest video PTS sent
-	lastDTS [3]time.Duration
-	sent    [3]bool
+	offset   time.Duration
+	started  bool
+	anchor   time.Time     // wall clock instant of output timestamp zero
+	maxDTS   time.Duration // highest DTS sent, either stream
+	lastEmit time.Time     // when maxDTS was sent
+	maxPTS   time.Duration // highest video PTS sent
+	lastDTS  [3]time.Duration
+	sent     [3]bool
 
 	frame    time.Duration // video frame interval measured on the source
 	srcVideo time.Duration // source DTS of the last video packet
@@ -38,14 +42,28 @@ func (t *timeline) minTarget(k *media.Packet) time.Duration {
 	return max(t.maxDTS+time.Millisecond, t.lastDTS[media.KindVideo]+gap, t.maxPTS+gap-k.PTSOffset)
 }
 
-// earliest is the first instant at which a jump to k keeps the output timeline
-// in step with the wall clock. Jumping sooner would push timestamps ahead of it
-// by an amount that repeated jumps would accumulate.
+// earliest is the first instant at which to jump to k.
+//
+// At the least, as much time must have passed since the last packet as the
+// timestamps will advance (a few frames), otherwise every jump would push them
+// further ahead of the wall clock. If they are already ahead, because the source
+// sent faster than real time, the wait grows by at most maxCatchUp: the lead is
+// recovered over several jumps and never turns into a large added delay.
 func (t *timeline) earliest(k *media.Packet) time.Time {
 	if !t.started {
 		return time.Time{}
 	}
-	return t.anchor.Add(t.minTarget(k))
+	target := t.minTarget(k)
+	soonest := t.lastEmit.Add(target - t.maxDTS)
+	onTime := t.anchor.Add(target)
+
+	switch {
+	case onTime.Before(soonest):
+		return soonest
+	case onTime.After(soonest.Add(maxCatchUp)):
+		return soonest.Add(maxCatchUp)
+	}
+	return onTime
 }
 
 // rebase recomputes the offset when playback jumps to the keyframe k. The new
@@ -69,13 +87,16 @@ func (t *timeline) stamp(p *media.Packet, now time.Time) (time.Duration, bool) {
 		clamped = true
 	}
 
-	if !t.started {
-		t.started = true
-		t.anchor = now.Add(-dts)
-	}
 	t.lastDTS[p.Kind] = dts
 	t.sent[p.Kind] = true
-	t.maxDTS = max(t.maxDTS, dts)
+	if !t.started {
+		t.anchor = now.Add(-dts)
+	}
+	if !t.started || dts >= t.maxDTS {
+		t.started = true
+		t.maxDTS = dts
+		t.lastEmit = now
+	}
 
 	if p.Kind == media.KindVideo {
 		if d := p.DTS - t.srcVideo; d > 0 && d <= maxFrameDuration {

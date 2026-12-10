@@ -1,0 +1,64 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestLoadCreatesDefaultsAndRoundTrips(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "config.json")
+
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Platforms = append(c.Platforms, Platform{ID: "1", Name: "Twitch", URL: "rtmp://example.com/app", Enabled: true})
+	if err := Save(path, c); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Platforms) != 1 || got.Platforms[0] != c.Platforms[0] || got.MaxDelaySeconds != 300 {
+		t.Errorf("loaded %+v", got)
+	}
+}
+
+func TestExampleFileIsValid(t *testing.T) {
+	data, err := os.ReadFile("../../config/config.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	if err := Default().Validate(); err != nil {
+		t.Fatalf("defaults invalid: %v", err)
+	}
+
+	for name, mutate := range map[string]func(*Config){
+		"ingest on all interfaces": func(c *Config) { c.IngestAddress = "0.0.0.0:1935" },
+		"api on empty host":        func(c *Config) { c.APIAddress = ":8750" },
+		"api on lan":               func(c *Config) { c.APIAddress = "192.168.0.10:8750" },
+		"default above max":        func(c *Config) { c.DefaultDelaySeconds = 301 },
+		"buffer too small":         func(c *Config) { c.MaxBufferMB = 1 },
+		"bad hotkey action":        func(c *Config) { c.Hotkeys[0].Action = "stop" },
+		"hotkey above max":         func(c *Config) { c.Hotkeys[0].Seconds = 999 },
+	} {
+		c := Default()
+		mutate(&c)
+		if c.Validate() == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

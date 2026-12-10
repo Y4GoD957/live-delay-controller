@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/buffer"
@@ -36,6 +37,16 @@ type Pipeline struct {
 	Engine  *delay.Engine
 	Ingest  *ingest.Server
 	Outputs *output.Manager
+
+	lastFrame atomic.Int64 // unix nanoseconds
+}
+
+// LastFrame returns when the engine last produced output, or the zero time.
+func (p *Pipeline) LastFrame() time.Time {
+	if n := p.lastFrame.Load(); n != 0 {
+		return time.Unix(0, n)
+	}
+	return time.Time{}
 }
 
 // New builds a pipeline. Outputs start only after Outputs.Start.
@@ -64,7 +75,10 @@ func (p *Pipeline) Run(ctx context.Context, ln net.Listener) error {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.Engine.Run(ctx, p.Outputs.Broadcast)
+		p.Engine.Run(ctx, func(f delay.Frame) {
+			p.lastFrame.Store(time.Now().UnixNano())
+			p.Outputs.Broadcast(f)
+		})
 	}()
 
 	err := p.Ingest.Serve(ctx, ln)

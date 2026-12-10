@@ -1,0 +1,28 @@
+{
+  "ingestAddress": "127.0.0.1:1935",
+  "ingestApp": "live",
+  "apiAddress": "127.0.0.1:8750",
+  "defaultDelaySeconds": 30,
+  "maxDelaySeconds": 300,
+  "maxBufferMB": 1024,
+  "retryInitialSeconds": 1,
+  "retryMaxSeconds": 30,
+  "retryMaxAttempts": 0,
+  "autoStartOutputs": true,
+  "logLevel": "info",
+  "hotkeys": [
+    { "keys": "F6", "action": "enable", "seconds": 30 },
+    { "keys": "F7", "action": "enable", "seconds": 60 },
+    { "keys": "F8", "action": "enable", "seconds": 120 },
+    { "keys": "F9", "action": "disable" },
+    { "keys": "F10", "action": "toggle" }
+  ],
+  "platforms": [
+    {
+      "id": "example",
+      "name": "Custom server (placeholder)",
+      "url": "rtmp://example.invalid/live",
+      "enabled": false
+    }
+  ]
+}
