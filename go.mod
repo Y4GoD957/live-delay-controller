@@ -4,6 +4,9 @@ go 1.26.0
 
 toolchain go1.27.4
 
+// local patch for RTMP interoperability, see third_party/gortmplib/PATCH.md
+replace github.com/bluenviron/gortmplib => ./third_party/gortmplib
+
 require (
 	github.com/abema/go-mp4 v1.7.4
 	github.com/bluenviron/gortmplib v1.0.7
