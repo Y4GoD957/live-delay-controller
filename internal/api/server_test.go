@@ -202,3 +202,27 @@ func TestSettingsAndProtectionRoutes(t *testing.T) {
 	f.expect(200, "GET", "/api/autostart", "")
 	f.expect(400, "PUT", "/api/autostart", `{"enabled": true}`)
 }
+
+func TestProfilingIsOffByDefaultAndNeedsTheToken(t *testing.T) {
+	get := func(h http.Handler, token string) int {
+		r := httptest.NewRequest("GET", "http://127.0.0.1/debug/pprof/heap", nil)
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	off := Handler(nil, "secret-token", nil, Extras{})
+	if code := get(off, "secret-token"); code != http.StatusNotFound {
+		t.Errorf("profiles served while off: %d", code)
+	}
+	on := Handler(nil, "secret-token", nil, Extras{Profiling: true})
+	if code := get(on, ""); code != http.StatusUnauthorized {
+		t.Errorf("without token: %d", code)
+	}
+	if code := get(on, "secret-token"); code != http.StatusOK {
+		t.Errorf("with token: %d", code)
+	}
+}
