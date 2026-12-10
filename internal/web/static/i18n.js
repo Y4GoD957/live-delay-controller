@@ -165,6 +165,12 @@ const MESSAGES = {
   "hotkey.keys": ["Teclas", "Keys"],
   "hotkey.seconds": ["segundos", "seconds"],
   "hotkey.active": ["ativo", "active"],
+  "hotkey.test": ["Testar atalhos", "Test hotkeys"],
+  "hotkey.testHint": [
+    "Por 5 minutos os atalhos só tocam um som e aparecem aqui, sem mudar o delay. Ligue, vá para o jogo, aperte e volte. Com a transmissão no ar os atalhos agem normalmente.",
+    "For 5 minutes the shortcuts only play a sound and show up here, without changing the delay. Turn it on, go to your game, press them and come back. While you are broadcasting they act as usual."],
+  "hotkey.testStart": ["Iniciar teste", "Start test"],
+  "hotkey.testStop": ["Encerrar teste", "End test"],
   "hotkey.hint": [
     "Clique no campo e pressione a combinação. O Windows entrega a combinação somente a este aplicativo: o jogo não a recebe. Letras e números exigem Ctrl, Alt ou Win.",
     "Click the field and press the combination. Windows delivers it only to this application: the game does not receive it. Letters and digits need Ctrl, Alt or Win."],

@@ -57,6 +57,9 @@ type Controller struct {
 
 	statsMu sync.Mutex
 	stats   rates
+
+	testMu sync.Mutex
+	test   hotkeyTest
 }
 
 type rates struct {

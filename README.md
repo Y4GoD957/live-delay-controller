@@ -90,9 +90,11 @@ reads from OBS: it never starts, stops or changes anything there.
 
 Change them on the *Hotkeys* page. They are registered with the Windows hotkey
 API: while the application runs, the combination is delivered only to it and the
-focused game does not receive it. No keyboard hook or injection is used. They
-have not been tried inside games, with anti-cheat software or with elevated
-programs focused.
+focused game does not receive it. A combination another program already took is
+reported on the same page. No keyboard hook or injection is used. They have not
+been tried inside games, with anti-cheat software or with elevated programs
+focused; **Test hotkeys** on that page shows whether yours arrive, and which
+window was in front, without changing the delay.
 
 How changes behave:
 

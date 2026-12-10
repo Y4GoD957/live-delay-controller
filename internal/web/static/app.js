@@ -404,7 +404,22 @@ async function showHotkeyProblems() {
   $("hotkey-problems").replaceChildren(...problems.map((text) => element("li", { textContent: text })));
 }
 
+let hotkeyTesting = false;
+function showHotkeyTest(test) {
+  hotkeyTesting = test.active;
+  $("hotkey-test").textContent = t(test.active ? "hotkey.testStop" : "hotkey.testStart");
+  $("hotkey-test-left").textContent = test.active ? Math.ceil(test.remainingSeconds) + " s" : "";
+  $("hotkey-presses").replaceChildren(...test.presses.slice().reverse().map((press) => element("li", {
+    textContent: [new Date(press.at).toLocaleTimeString(), press.keys, press.window, press.screen].filter(Boolean).join(" · "),
+  })));
+}
+$("hotkey-test").onclick = async () => showHotkeyTest(await request("PUT", "hotkeys/test", { enabled: !hotkeyTesting }));
+setInterval(async () => {
+  if (hotkeyTesting) showHotkeyTest(await request("GET", "hotkeys/test"));
+}, 1000);
+
 async function loadHotkeys() {
+  showHotkeyTest(await request("GET", "hotkeys/test"));
   await loadPreferences();
   $("hotkey-rows").replaceChildren(...settings.hotkeys.map(hotkeyRow));
   await showHotkeyProblems();

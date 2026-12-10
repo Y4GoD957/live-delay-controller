@@ -61,3 +61,6 @@ func FocusWindow(string) bool { return false }
 
 // CloseWindow does nothing here.
 func CloseWindow(string) {}
+
+// Focus is not implemented outside Windows.
+func Focus() (title, screen string) { return "", "" }

@@ -7,6 +7,8 @@ All notable changes are recorded here, following
 
 ### Added
 
+- Hotkey test mode, to check shortcuts inside a game without changing the delay.
+
 - Windows notifications for delay, protection, OBS and destination changes, each
   group with its own setting.
 

@@ -38,6 +38,8 @@ localhost are refused.
 | GET    | `/api/settings`         |                                        |
 | PUT    | `/api/settings`         | settings; omitted fields are kept      |
 | GET    | `/api/hotkeys/problems` | shortcuts that could not be registered |
+| GET    | `/api/hotkeys/test`     | test mode state and received presses   |
+| PUT    | `/api/hotkeys/test`     | `{"enabled": true}`, ends by itself    |
 | GET    | `/api/obs`              | settings and connection status         |
 | PUT    | `/api/obs`              | settings; `password` is write-only     |
 | GET    | `/api/autostart`        |                                        |
