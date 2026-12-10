@@ -45,7 +45,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, handler: Handler(c, token, nil), path: path, store: store}
+	return &fixture{t: t, handler: Handler(c, token, nil, Extras{}), path: path, store: store}
 }
 
 func (f *fixture) do(method, path, body, auth string) (int, string) {
@@ -170,4 +170,35 @@ func TestStoppingOutputsRequiresConfirmation(t *testing.T) {
 		t.Error("outputs stopped without confirmation")
 	}
 	f.expect(200, "POST", "/api/outputs/stop", `{"confirm":true}`)
+}
+
+func TestSettingsAndProtectionRoutes(t *testing.T) {
+	f := newFixture(t)
+
+	if got := f.expect(200, "POST", "/api/protection/enable", `{"seconds": 60}`); !strings.Contains(got, `"protection":"arming"`) {
+		t.Errorf("protect = %s", got)
+	}
+	if got := f.expect(200, "POST", "/api/delay/decrease", ""); !strings.Contains(got, `"requestedSeconds":30`) {
+		t.Errorf("decrease = %s", got)
+	}
+	if got := f.expect(200, "POST", "/api/delay/increase", ""); !strings.Contains(got, `"requestedSeconds":60`) {
+		t.Errorf("increase = %s", got)
+	}
+	if got := f.expect(200, "POST", "/api/protection/toggle", ""); !strings.Contains(got, `"protection":"disabled"`) {
+		t.Errorf("toggle = %s", got)
+	}
+
+	if got := f.expect(200, "PUT", "/api/settings", `{"defaultDelaySeconds": 45}`); !strings.Contains(got, `"defaultDelaySeconds":45`) {
+		t.Errorf("settings = %s", got)
+	}
+	f.expect(400, "PUT", "/api/settings", `{"defaultDelaySeconds": 100000}`)
+	f.expect(400, "PUT", "/api/settings", `{"hotkeys": [{"keys": "F6", "action": "format-disk"}]}`)
+	f.expect(400, "PUT", "/api/transition", `{"backgroundColor": "red"}`)
+	if got := f.expect(200, "POST", "/api/transition/preview", `{"text": "x"}`); !strings.HasPrefix(got, "\x89PNG") {
+		t.Error("preview is not a PNG")
+	}
+	f.expect(404, "POST", "/api/platforms/missing/test", "")
+	f.expect(200, "GET", "/api/logs", "")
+	f.expect(200, "GET", "/api/autostart", "")
+	f.expect(400, "PUT", "/api/autostart", `{"enabled": true}`)
 }

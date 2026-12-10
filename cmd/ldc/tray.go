@@ -1,0 +1,175 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"image/color"
+	"log/slog"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/desktop"
+	"github.com/Y4GoD957/live-delay-controller/internal/logring"
+)
+
+// notifyEvery limits how often the same problem raises a notification.
+const notifyEvery = time.Minute
+
+var (
+	gray   = color.RGBA{R: 120, G: 126, B: 140, A: 255}
+	green  = color.RGBA{R: 76, G: 175, B: 125, A: 255}
+	blue   = color.RGBA{R: 75, G: 109, B: 217, A: 255}
+	purple = color.RGBA{R: 138, G: 99, B: 210, A: 255}
+	orange = color.RGBA{R: 224, G: 168, B: 60, A: 255}
+	red    = color.RGBA{R: 217, G: 83, B: 79, A: 255}
+)
+
+// trayText holds the strings of the tray menu and dialogs.
+var trayText = map[string][2]string{ // pt-BR, en
+	"open":      {"Abrir Live Delay Controller", "Open Live Delay Controller"},
+	"enable":    {"Ativar delay", "Enable delay"},
+	"disable":   {"Voltar ao vivo", "Return to live"},
+	"toggle":    {"Alternar delay", "Toggle delay"},
+	"presets":   {"Delays prontos", "Delay presets"},
+	"protect":   {"Proteção anti stream sniping", "Stream sniping protection"},
+	"settings":  {"Configurações", "Settings"},
+	"exit":      {"Sair", "Exit"},
+	"confirm":   {"A transmissão está no ar. Sair agora encerra a live em todas as plataformas. Sair mesmo assim?", "You are broadcasting. Exiting now ends the stream on every platform. Exit anyway?"},
+	"offline":   {"sem sinal", "no signal"},
+	"live":      {"ao vivo", "live"},
+	"delayed":   {"delay", "delay"},
+	"pending":   {"acumulando", "buffering"},
+	"arming":    {"armando proteção", "arming protection"},
+	"protected": {"protegido", "protected"},
+	"degraded":  {"proteção degradada", "protection degraded"},
+	"error":     {"erro", "error"},
+	"problem":   {"Problema na transmissão", "Streaming problem"},
+}
+
+type tray struct {
+	icon       *desktop.Tray
+	controller *control.Controller
+	configPath string
+	quit       context.CancelFunc
+	log        *slog.Logger
+
+	mu       sync.Mutex
+	notified map[string]time.Time
+}
+
+func newTray(c *control.Controller, configPath string, quit context.CancelFunc, log *slog.Logger) *tray {
+	t := &tray{controller: c, configPath: configPath, quit: quit, log: log, notified: map[string]time.Time{}}
+	t.icon = &desktop.Tray{State: t.state, Menu: t.menu, Quit: t.exit}
+	return t
+}
+
+func (t *tray) text(key string) string {
+	if t.controller.Settings().Interface.Language == "en" {
+		return trayText[key][1]
+	}
+	return trayText[key][0]
+}
+
+func (t *tray) state() (string, color.RGBA) {
+	d := t.controller.Delay()
+	key, c := "live", green
+	switch {
+	case d.Protection == "protected":
+		key, c = "protected", purple
+	case d.Protection == "arming" || d.Protection == "transitioning":
+		key, c = "arming", orange
+	case d.Protection == "degraded":
+		key, c = "degraded", orange
+	case d.Protection == "error" || d.State == "error":
+		key, c = "error", red
+	case d.State == "delayed":
+		key, c = "delayed", blue
+	case d.State == "buffering" || d.State == "transition":
+		key, c = "pending", orange
+	case d.State == "idle":
+		key, c = "offline", gray
+	}
+	if key == "error" {
+		t.notify("protection", d.Warning)
+	}
+	tip := fmt.Sprintf("%s\n%s", appName, t.text(key))
+	if d.RequestedSeconds > 0 {
+		tip += fmt.Sprintf(" (%.0f s)", d.RequestedSeconds)
+	}
+	return tip, c
+}
+
+func (t *tray) do(name string, action func() error) func() {
+	return func() {
+		if err := action(); err != nil {
+			t.log.Warn("tray action failed", "action", name, "error", err)
+		}
+	}
+}
+
+// open shows the window. page applies only when the window is not open yet.
+func (t *tray) open(page string) func() {
+	return t.do("open", func() error { return openWindow(t.configPath, page) })
+}
+
+func (t *tray) exit() {
+	if t.controller.Broadcasting() && !desktop.Confirm(appName, t.text("confirm")) {
+		return
+	}
+	t.quit()
+}
+
+func (t *tray) menu() []desktop.MenuItem {
+	c := t.controller
+	d := c.Delay()
+	status, _ := t.state()
+
+	var presets []desktop.MenuItem
+	for _, seconds := range c.Settings().Presets {
+		presets = append(presets, desktop.MenuItem{
+			Label:    strconv.Itoa(seconds) + " s",
+			Checked:  d.RequestedSeconds == float64(seconds),
+			Disabled: float64(seconds) > d.MaxSeconds,
+			Action:   t.do("preset", func() error { return c.SetDelay(time.Duration(seconds) * time.Second) }),
+		})
+	}
+
+	return []desktop.MenuItem{
+		{Label: t.text("open"), Default: true, Action: t.open("")},
+		{Label: status[len(appName)+1:], Disabled: true},
+		{},
+		{Label: t.text("enable"), Action: t.do("enable", func() error { return c.Enable(0) })},
+		{Label: t.text("disable"), Action: t.do("disable", c.Disable)},
+		{Label: t.text("toggle"), Action: t.do("toggle", c.Toggle)},
+		{Label: t.text("presets"), Submenu: presets},
+		{Label: t.text("protect"), Checked: c.Protected(), Action: t.do("protect", c.ToggleProtection)},
+		{},
+		{Label: t.text("settings"), Action: t.open("settings")},
+		{Label: t.text("exit"), Action: t.exit},
+	}
+}
+
+// logged turns warnings and errors into notifications.
+func (t *tray) logged(e logring.Entry) {
+	if e.Level == "WARN" || e.Level == "ERROR" {
+		// not on the logging goroutine, which may hold controller locks
+		go t.notify(e.Message, e.Message+"\n"+e.Details)
+	}
+}
+
+func (t *tray) notify(kind, text string) {
+	if !t.controller.Settings().Interface.Notifications {
+		return
+	}
+	t.mu.Lock()
+	recent := time.Since(t.notified[kind]) < notifyEvery
+	if !recent {
+		t.notified[kind] = time.Now()
+	}
+	t.mu.Unlock()
+	if !recent {
+		t.icon.Notify(t.text("problem"), text)
+	}
+}
