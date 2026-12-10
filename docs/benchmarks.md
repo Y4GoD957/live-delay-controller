@@ -21,11 +21,19 @@ Go 1.27.4, FFmpeg 9.1.
 Resolution has no direct effect: cost follows bitrate and destination count,
 because nothing is decoded.
 
+## Results, 600 s delay (2026-12-10)
+
+1080p60 at 8 Mbps to 3 destinations, `maxDelaySeconds` 600: applied delay 600.1 s,
+616 s (599 MB) buffered, CPU 7.0 % of one core, working set 415 MB when sampled
+with a peak of 698 MB, no drops or reconnections.
+
 ## Limits of these numbers
 
-- Each case buffered only about 76 s. Memory grows with the buffered duration, up
-  to `maxDelaySeconds`: expect roughly `bitrate / 8 * seconds` plus overhead.
+- The 30 s cases buffered only about 76 s. Memory grows with the buffered
+  duration, up to `maxDelaySeconds`: expect roughly `bitrate / 8 * seconds` plus
+  overhead. With the default 300 s that is about 300 MB at 8 Mbps.
+- The working set is what Windows kept resident; budget for the peak.
 - Destinations are on the same machine: no TLS, no real network latency.
 - GPU is not used by the controller.
 - The impact on game frame rate has not been measured.
-- Runs were short. Long-duration stability is still open.
+- The longest run was about 12 minutes. Multi-hour stability is still open.
