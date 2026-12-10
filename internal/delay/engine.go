@@ -61,7 +61,8 @@ type Engine struct {
 	changed  chan struct{}
 
 	requested time.Duration
-	delay     time.Duration // delay currently used for pacing
+	target    time.Duration // delay of the change currently applied
+	delay     time.Duration // delay used for pacing: target plus any cut wait
 	pending   *change
 
 	playing  bool
@@ -101,9 +102,10 @@ func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 
 	e.mu.Lock()
 	e.requested = d
+	degraded := e.degraded
 	e.degraded = false
 	switch {
-	case e.playing && d == e.delay:
+	case e.playing && d == e.target && !degraded:
 		e.pending = nil
 	case e.pending == nil || e.pending.delay != d:
 		e.pending = &change{delay: d, requestedAt: now}
@@ -117,17 +119,29 @@ func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	return nil
 }
 
+type cut struct {
+	seq   uint64
+	due   time.Time // when the keyframe reaches the requested age
+	ready time.Time // when the jump is performed, at or slightly after due
+}
+
 // cutPoint returns where and when the pending change applies: the first
 // keyframe that has not yet reached the requested age at request time.
-func (e *Engine) cutPoint() (uint64, time.Time, bool) {
+func (e *Engine) cutPoint() (cut, bool) {
 	if e.pending == nil {
-		return 0, time.Time{}, false
+		return cut{}, false
 	}
 	seq, p, ok := e.buf.KeyframeSince(e.pending.requestedAt.Add(-e.pending.delay))
 	if !ok {
-		return 0, time.Time{}, false
+		return cut{}, false
 	}
-	return seq, p.Arrival.Add(e.pending.delay), true
+
+	c := cut{seq: seq, due: p.Arrival.Add(e.pending.delay)}
+	c.ready = c.due
+	if earliest := e.timeline.earliest(p); earliest.After(c.ready) {
+		c.ready = earliest
+	}
+	return c, true
 }
 
 // Poll returns every frame due at now, and the next instant at which more work
@@ -138,7 +152,7 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 
 	var frames []Frame
 	for {
-		cutSeq, cutAt, hasCut := e.cutPoint()
+		c, hasCut := e.cutPoint()
 
 		var next *media.Packet
 		if e.playing {
@@ -150,7 +164,8 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 
 		if next != nil {
 			due := next.Arrival.Add(e.delay)
-			if !due.After(now) && (!hasCut || due.Before(cutAt)) {
+			// the old position is not sent past the instant of the jump
+			if !due.After(now) && (!hasCut || due.Before(c.due)) {
 				if f, ok := e.emit(next, now); ok {
 					frames = append(frames, f)
 				}
@@ -159,9 +174,12 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 			}
 		}
 
-		if hasCut && !cutAt.After(now) {
-			e.cursor = cutSeq
-			e.delay = e.pending.delay
+		if hasCut && !c.ready.After(now) {
+			e.cursor = c.seq
+			e.target = e.pending.delay
+			// waiting past the due instant adds that much delay; keeping the
+			// shorter one would send the backlog in a burst
+			e.delay = e.target + c.ready.Sub(c.due)
 			e.pending = nil
 			e.playing = true
 			e.needKey = true
@@ -169,11 +187,11 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 		}
 
 		var wake time.Time
-		if next != nil {
+		if next != nil && (!hasCut || next.Arrival.Add(e.delay).Before(c.due)) {
 			wake = next.Arrival.Add(e.delay)
 		}
-		if hasCut && (wake.IsZero() || cutAt.Before(wake)) {
-			wake = cutAt
+		if hasCut && (wake.IsZero() || c.ready.Before(wake)) {
+			wake = c.ready
 		}
 		return frames, wake
 	}
@@ -245,7 +263,7 @@ func (e *Engine) Status(now time.Time) Status {
 		if e.degraded {
 			s.State = StateError
 			s.Warning = "delay was reduced: the buffer memory limit cannot hold it"
-		} else if e.delay == 0 {
+		} else if e.target == 0 {
 			s.State = StateLive
 		} else {
 			s.State = StateDelayed
@@ -254,9 +272,9 @@ func (e *Engine) Status(now time.Time) Status {
 	}
 
 	stats := e.buf.Stats()
-	_, cutAt, hasCut := e.cutPoint()
-	if !hasCut {
-		cutAt = e.pending.requestedAt.Add(e.pending.delay)
+	cutAt := e.pending.requestedAt.Add(e.pending.delay)
+	if c, ok := e.cutPoint(); ok {
+		cutAt = c.ready
 	}
 	if cutAt.After(now) {
 		s.Remaining = cutAt.Sub(now)
