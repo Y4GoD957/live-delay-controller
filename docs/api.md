@@ -109,29 +109,7 @@ delay; use `/api/delay/disable` to return to live.
 
 ## Integrations
 
-`scripts/ldc-control.ps1` wraps these routes and reads the token itself. Actions:
-`enable [seconds]`, `disable`, `toggle`, `increase`, `decrease`,
-`protect [seconds]`, `unprotect`, `toggle-protection`, `status`.
-
-**Elgato Stream Deck, simplest setup**: add a *System > Hotkey* action with one
-of the application's global shortcuts (for example Ctrl+Alt+F11 for
-protection). No script or token is involved. The button does not show the state.
-
-**Elgato Stream Deck, with a script**: add a *System > Open* action, or any plugin able to run a
-command, with:
-
-```
-pwsh -NoProfile -WindowStyle Hidden -File C:\path\to\ldc-control.ps1 enable 60
-```
-
-**Streamer.bot**: add a *Core > System > Run a Program* sub-action with target
-`pwsh` and the same arguments.
-
-Use `powershell` instead of `pwsh` if PowerShell 7 is not installed.
-
-None of these setups has been tested with the actual products yet. A dedicated
-Stream Deck plugin that shows the delay state on a key is possible with the
-routes above (`GET /api/delay`) but has not been built.
+See [integrations](integrations.md) for Stream Deck and Streamer.bot.
 
 **curl**:
 

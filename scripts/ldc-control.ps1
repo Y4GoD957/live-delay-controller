@@ -7,11 +7,17 @@ other automation.
 ldc-control.ps1 enable 60
 ldc-control.ps1 disable
 ldc-control.ps1 protect 120
-ldc-control.ps1 status
+ldc-control.ps1 set 45
+ldc-control.ps1 destinations
+
+.NOTES
+Queries: status (everything about the delay), delay (seconds on air now),
+protection (state), streaming and destinations.
 #>
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('enable', 'disable', 'toggle', 'increase', 'decrease', 'protect', 'unprotect', 'toggle-protection', 'status')]
+    [ValidateSet('enable', 'set', 'disable', 'toggle', 'increase', 'decrease', 'protect', 'unprotect', 'toggle-protection',
+        'status', 'delay', 'protection', 'streaming', 'destinations')]
     [string]$Action,
     [ValidateRange(0, 3600)]
     [int]$Seconds = 0
@@ -27,13 +33,23 @@ $token = $env:LDC_TOKEN
 if (-not $token) { $token = (Get-Content "$env:APPDATA\LiveDelayController\api-token").Trim() }
 $headers = @{ Authorization = "Bearer $token" }
 
-if ($Action -eq 'status') {
-    Invoke-RestMethod "$base/api/delay" -Headers $headers
-    return
+function Get-Api($path) { Invoke-RestMethod "$base/api/$path" -Headers $headers }
+
+switch ($Action) {
+    'status' { Get-Api delay; return }
+    'delay' { (Get-Api delay).appliedSeconds; return }
+    'protection' { (Get-Api delay).protection; return }
+    'streaming' {
+        $s = Get-Api status
+        [pscustomobject]@{ obsPublishing = $s.ingest.publishing; outputsRunning = $s.outputsRunning; obsStreaming = $s.obs.streaming }
+        return
+    }
+    'destinations' { (Get-Api platforms) | Select-Object name, enabled, state, lastError; return }
 }
 
 $route = @{
     'enable'            = 'delay/enable'
+    'set'               = 'delay/set'
     'disable'           = 'delay/disable'
     'toggle'            = 'delay/toggle'
     'increase'          = 'delay/increase'
@@ -43,5 +59,5 @@ $route = @{
     'toggle-protection' = 'protection/toggle'
 }[$Action]
 $request = @{ Method = 'Post'; Uri = "$base/api/$route"; Headers = $headers }
-if ($Action -in 'enable', 'protect' -and $Seconds -gt 0) { $request.Body = @{ seconds = $Seconds } | ConvertTo-Json }
+if ($Action -eq 'set' -or ($Action -in 'enable', 'protect' -and $Seconds -gt 0)) { $request.Body = @{ seconds = $Seconds } | ConvertTo-Json }
 Invoke-RestMethod @request
