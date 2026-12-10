@@ -3,6 +3,9 @@ package control
 import (
 	"runtime"
 	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
 )
 
 // DelayStatus is the delay engine state as exposed to clients.
@@ -15,6 +18,15 @@ type DelayStatus struct {
 	MaxSeconds       float64 `json:"maxSeconds"`
 	DefaultSeconds   float64 `json:"defaultSeconds"`
 	Warning          string  `json:"warning,omitempty"`
+
+	// Protection is disabled, arming, protected, transitioning, degraded or error.
+	Protection        string  `json:"protection"`
+	ProtectionSeconds float64 `json:"protectionSeconds"` // configured default
+	Covering          bool    `json:"covering"`          // transition screen on air
+	// Exposed: the gameplay being sent is younger than requested (or live).
+	Exposed bool `json:"exposed"`
+	// Receiving: outputs run and every enabled platform is connected.
+	Receiving bool `json:"receiving"`
 }
 
 // BufferStatus describes buffer occupancy.
@@ -78,8 +90,26 @@ func (c *Controller) Delay() DelayStatus {
 	s := c.pipeline.Engine.Status(time.Now())
 
 	c.mu.Lock()
-	def := c.cfg.DefaultDelaySeconds
+	def, protect := c.cfg.DefaultDelaySeconds, c.cfg.ProtectionDelaySeconds
+	enabled := 0
+	for _, p := range c.cfg.Platforms {
+		if p.Enabled {
+			enabled++
+		}
+	}
 	c.mu.Unlock()
+
+	connected := 0
+	for _, o := range c.pipeline.Outputs.Statuses() {
+		if o.State == output.StateConnected {
+			connected++
+		}
+	}
+	protection := s.Protection
+	running := c.pipeline.Outputs.Running()
+	if protection == delay.ProtectionProtected && running && connected < enabled {
+		protection = delay.ProtectionDegraded
+	}
 
 	return DelayStatus{
 		State:            string(s.State),
@@ -90,6 +120,12 @@ func (c *Controller) Delay() DelayStatus {
 		MaxSeconds:       c.pipeline.Engine.MaxDelay().Seconds(),
 		DefaultSeconds:   float64(def),
 		Warning:          s.Warning,
+
+		Protection:        string(protection),
+		ProtectionSeconds: float64(protect),
+		Covering:          s.Covering,
+		Exposed:           s.Exposed,
+		Receiving:         running && enabled > 0 && connected == enabled,
 	}
 }
 

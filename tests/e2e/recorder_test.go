@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -8,12 +9,16 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"math/big"
 	"net"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/abema/go-mp4"
 	"github.com/bluenviron/gortmplib"
 	"github.com/bluenviron/gortmplib/pkg/message"
 
@@ -32,6 +37,7 @@ type received struct {
 
 // recorder is a minimal RTMP server that records everything published to it.
 type recorder struct {
+	t          *testing.T
 	ln         net.Listener
 	stallAfter int // stop reading after this many packets; 0 never stalls
 	released   chan struct{}
@@ -41,6 +47,67 @@ type recorder struct {
 	closed   int
 	packets  []received
 	conn     net.Conn
+	flv      bytes.Buffer // everything received, including configuration changes
+}
+
+// tag appends an FLV tag. The caller holds r.mu.
+func (r *recorder) tag(kind byte, ts time.Duration, body []byte) {
+	if r.flv.Len() == 0 {
+		r.flv.Write([]byte{'F', 'L', 'V', 1, 5, 0, 0, 0, 9, 0, 0, 0, 0})
+	}
+	ms := uint32(ts.Milliseconds())
+	n := len(body)
+	r.flv.Write([]byte{kind, byte(n >> 16), byte(n >> 8), byte(n), byte(ms >> 16), byte(ms >> 8), byte(ms), byte(ms >> 24), 0, 0, 0})
+	r.flv.Write(body)
+	r.flv.Write(binary.BigEndian.AppendUint32(nil, uint32(n+11)))
+}
+
+func (r *recorder) record(t *testing.T, msg message.Message) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	switch m := msg.(type) {
+	case *message.Video:
+		cts := uint32(m.PTSDelta.Milliseconds())
+		body := []byte{byte(m.FrameType)<<4 | m.Codec, byte(m.PacketType), byte(cts >> 16), byte(cts >> 8), byte(cts)}
+		if m.PacketType == message.VideoPacketTypeConfig {
+			var avcc bytes.Buffer
+			if _, err := mp4.Marshal(&avcc, m.AVCConfig, mp4.Context{}); err != nil {
+				t.Errorf("marshal avcC: %v", err)
+				return
+			}
+			body = append(body, avcc.Bytes()...)
+		} else {
+			body = append(body, m.AU...)
+		}
+		r.tag(9, m.DTS, body)
+
+	case *message.Audio:
+		body := []byte{0xaf, byte(m.AACType)}
+		if m.AACType == message.AudioAACTypeConfig {
+			config, err := m.AACConfig.Marshal()
+			if err != nil {
+				t.Errorf("marshal audio config: %v", err)
+				return
+			}
+			body = append(body, config...)
+		} else {
+			body = append(body, m.AU...)
+		}
+		r.tag(8, m.DTS, body)
+	}
+}
+
+// save writes the recording as an FLV file and returns its path.
+func (r *recorder) save(t *testing.T) string {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	path := filepath.Join(t.TempDir(), "recorded.flv")
+	if err := os.WriteFile(path, r.flv.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func newRecorder(t *testing.T, addr string) *recorder {
@@ -54,7 +121,7 @@ func newRecorder(t *testing.T, addr string) *recorder {
 
 func serveRecorder(t *testing.T, ln net.Listener, stallAfter int) *recorder {
 	t.Helper()
-	r := &recorder{ln: ln, stallAfter: stallAfter, released: make(chan struct{})}
+	r := &recorder{t: t, ln: ln, stallAfter: stallAfter, released: make(chan struct{})}
 	t.Cleanup(func() {
 		close(r.released)
 		r.close()
@@ -121,6 +188,8 @@ func (r *recorder) handle(conn net.Conn) {
 		if err != nil {
 			return
 		}
+
+		r.record(r.t, msg)
 
 		var p received
 		switch m := msg.(type) {

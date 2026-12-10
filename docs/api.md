@@ -22,6 +22,12 @@ localhost are refused.
 | POST   | `/api/delay/set`        | `{"seconds": 45}` (0 returns to live)  |
 | POST   | `/api/delay/disable`    |                                        |
 | POST   | `/api/delay/toggle`     |                                        |
+| POST   | `/api/protection/enable`  | optional `{"seconds": 120}`          |
+| POST   | `/api/protection/disable` | keeps the delay                      |
+| POST   | `/api/protection/toggle`  |                                      |
+| GET    | `/api/transition`         |                                      |
+| PUT    | `/api/transition`         | transition screen settings           |
+| POST   | `/api/transition/preview` | settings; returns a PNG              |
 | GET    | `/api/platforms`        |                                        |
 | POST   | `/api/platforms`        | platform                               |
 | PUT    | `/api/platforms/{id}`   | platform; omit `streamKey` to keep it  |
@@ -49,7 +55,12 @@ Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
   "progress": 1,
   "remainingSeconds": 0,
   "maxSeconds": 300,
-  "defaultSeconds": 30
+  "defaultSeconds": 30,
+  "protection": "protected",
+  "protectionSeconds": 120,
+  "covering": false,
+  "exposed": false,
+  "receiving": true
 }
 ```
 
@@ -58,9 +69,34 @@ Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 applied later: poll `state` or `appliedSeconds` before assuming viewers are
 delayed.
 
+## Stream sniping protection
+
+While protection is on, no gameplay younger than the requested delay leaves this
+computer. Until delayed gameplay is available the transition screen is sent, or
+nothing if the screen cannot be generated.
+
+| `protection`    | Meaning                                                      |
+|-----------------|--------------------------------------------------------------|
+| `disabled`      | not armed                                                    |
+| `arming`        | armed; delayed gameplay is not on air yet                    |
+| `protected`     | delayed gameplay is on air                                   |
+| `transitioning` | changing the delay while already protected                   |
+| `degraded`      | enforced, but a platform is not connected                    |
+| `error`         | the delay cannot be held; gameplay is withheld               |
+
+- `exposed`: the gameplay being sent is younger than requested (includes live).
+- `covering`: the transition screen is on air.
+- `receiving`: every enabled platform is connected.
+
+These describe what this computer sends. Platforms add their own latency, and
+content sent before arming cannot be recalled. Turning protection off keeps the
+delay; use `/api/delay/disable` to return to live.
+
 ## Integrations
 
-`scripts/ldc-control.ps1` wraps the delay routes and reads the token itself.
+`scripts/ldc-control.ps1` wraps these routes and reads the token itself. Actions:
+`enable [seconds]`, `disable`, `toggle`, `protect [seconds]`, `unprotect`,
+`toggle-protection`, `status`.
 
 **Elgato Stream Deck**: add a *System > Open* action, or any plugin able to run a
 command, with:

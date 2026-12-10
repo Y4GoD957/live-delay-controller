@@ -39,6 +39,10 @@ type Buffer struct {
 	first         uint64        // sequence number of the oldest retained packet
 	bytes         int64
 	lastByteEvict time.Time
+	newestVideo   *media.Packet
+	frame         time.Duration // average video frame interval
+	runStart      time.Duration // DTS where the current averaging run began
+	runFrames     int
 	updated       chan struct{}
 }
 
@@ -62,12 +66,33 @@ func (b *Buffer) Append(p *media.Packet) {
 	if p.IsVideoKeyframe() {
 		b.keys.push(seq)
 	}
+	if p.Kind == media.KindVideo {
+		b.measureFrame(p)
+	}
 	b.evict(p.Arrival)
 	b.mu.Unlock()
 
 	select {
 	case b.updated <- struct{}{}:
 	default:
+	}
+}
+
+// measureFrame averages the frame interval over many frames, because RTMP
+// timestamps are whole milliseconds. Gaps and new sessions restart the run.
+func (b *Buffer) measureFrame(p *media.Packet) {
+	v := b.newestVideo
+	b.newestVideo = p
+	if v == nil || v.Session != p.Session || p.DTS <= v.DTS || p.DTS-v.DTS > 100*time.Millisecond {
+		b.runStart, b.runFrames = p.DTS, 0
+		return
+	}
+	b.runFrames++
+	if b.frame == 0 || b.runFrames >= 30 {
+		b.frame = (p.DTS - b.runStart) / time.Duration(b.runFrames)
+	}
+	if b.runFrames >= 600 {
+		b.runStart, b.runFrames = p.DTS, 0
 	}
 }
 
@@ -123,6 +148,14 @@ func (b *Buffer) Get(seq uint64) *media.Packet {
 		return nil
 	}
 	return b.items.at(int(seq - b.first))
+}
+
+// Source describes the stream currently arriving: its newest video packet, nil
+// before any, and the measured frame interval, zero if unknown.
+func (b *Buffer) Source() (*media.Packet, time.Duration) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.newestVideo, b.frame
 }
 
 // First returns the sequence number of the oldest retained packet.

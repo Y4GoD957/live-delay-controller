@@ -134,6 +134,21 @@ func (o *Output) Push(f delay.Frame) {
 	}
 }
 
+// Flush discards queued frames and resumes at the next keyframe.
+func (o *Output) Flush() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	for {
+		select {
+		case <-o.queue:
+		default:
+			o.joining = true
+			return
+		}
+	}
+}
+
 // Status returns a snapshot.
 func (o *Output) Status() Status {
 	o.mu.Lock()

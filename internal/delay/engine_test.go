@@ -33,6 +33,7 @@ type sim struct {
 	polling bool
 	size    int       // payload bytes per packet
 	slot    time.Time // nominal arrival of the next source frame
+	config  *media.Config
 	sent    []sent
 }
 
@@ -76,10 +77,11 @@ func (s *sim) run(d time.Duration) {
 			}
 			s.buf.Append(&media.Packet{
 				Kind: media.KindVideo, Session: s.session, DTS: s.dts, PTSOffset: offset,
-				Keyframe: key, Data: make([]byte, s.size), Arrival: s.now,
+				Keyframe: key, Data: make([]byte, s.size), Arrival: s.now, Config: s.config,
 			})
 			s.buf.Append(&media.Packet{
 				Kind: media.KindAudio, Session: s.session, DTS: s.dts, Data: make([]byte, s.size), Arrival: s.now,
+				Config: s.config,
 			})
 			s.dts += frame
 		}
