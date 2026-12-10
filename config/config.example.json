@@ -18,6 +18,21 @@
     "logoPath": "",
     "startup": true
   },
+  "interface": {
+    "language": "pt-BR",
+    "startMinimized": false,
+    "notifications": true,
+    "hotkeySounds": false
+  },
+  "obs": {
+    "enabled": false,
+    "address": "127.0.0.1:4455",
+    "sceneAutomation": false,
+    "sceneRules": [
+      { "scene": "Competitive Gameplay", "action": "protect", "seconds": 120 }
+    ]
+  },
+  "presets": [5, 10, 15, 30, 60, 120, 180, 300, 600],
   "hotkeys": [
     { "keys": "Ctrl+Alt+F6", "action": "enable", "seconds": 30 },
     { "keys": "Ctrl+Alt+F7", "action": "enable", "seconds": 60 },
