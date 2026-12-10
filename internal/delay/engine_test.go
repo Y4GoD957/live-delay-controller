@@ -306,6 +306,35 @@ func TestManyChangesDoNotAccumulateDrift(t *testing.T) {
 	s.checkContinuity()
 }
 
+// A publisher may send its first packets faster than real time, and its clock
+// may drift for hours. Neither may turn into extra delay after later changes.
+func TestSourceClockAheadDoesNotAddDelay(t *testing.T) {
+	s := defaultSim(t)
+	for range 30 { // 3 s of media arriving at once
+		offset := frame
+		if s.dts%gop == 0 {
+			offset = cts
+		}
+		s.buf.Append(&media.Packet{
+			Kind: media.KindVideo, Session: 1, DTS: s.dts, PTSOffset: offset,
+			Keyframe: s.dts%gop == 0, Data: []byte{1}, Arrival: s.now,
+		})
+		s.dts += frame
+	}
+	s.run(10 * time.Second)
+
+	s.set(5 * time.Second)
+	s.run(5 * time.Second)
+	if !applied(s.lastAge(), 5*time.Second) {
+		t.Errorf("delayed: age = %v, want 5s", s.lastAge())
+	}
+	s.set(0)
+	s.run(5 * time.Second)
+	if !applied(s.lastAge(), 0) {
+		t.Errorf("live: age = %v, want near zero", s.lastAge())
+	}
+}
+
 func TestCancelPendingChange(t *testing.T) {
 	s := defaultSim(t)
 	s.run(10 * time.Second)

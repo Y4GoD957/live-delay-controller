@@ -59,8 +59,11 @@ video, which preserves lip sync. At a cut the offset is recomputed so that
 - the output timeline stays in step with the wall clock.
 
 When the second rule would push timestamps ahead of the wall clock, the cut
-waits (typically two or three frames) and that wait is added to the delay of the
-new segment. Without it, every change would add a little drift.
+waits (typically a few frames) and that wait is added to the delay of the new
+segment. Without it, every change would add a little drift. If timestamps are
+already ahead, because the source sent faster than real time, at most 50 ms more
+is waited per change, so the lead is recovered gradually instead of becoming
+latency.
 
 ## States
 
