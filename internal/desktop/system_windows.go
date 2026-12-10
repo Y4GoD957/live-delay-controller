@@ -97,6 +97,9 @@ func (a Autostart) command() (string, error) {
 // Enabled reports whether this executable is registered to start.
 func (a Autostart) Enabled() (bool, error) {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil // a profile with no startup entry yet
+	}
 	if err != nil {
 		return false, fmt.Errorf("read startup entries: %w", err)
 	}
@@ -116,7 +119,7 @@ func (a Autostart) Enabled() (bool, error) {
 
 // Set adds or removes the startup entry of the current user.
 func (a Autostart) Set(enabled bool) error {
-	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("open startup entries: %w", err)
 	}
