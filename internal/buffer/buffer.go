@@ -39,6 +39,8 @@ type Buffer struct {
 	first         uint64        // sequence number of the oldest retained packet
 	bytes         int64
 	lastByteEvict time.Time
+	newestVideo   *media.Packet
+	frame         time.Duration // interval between the last two video packets
 	updated       chan struct{}
 }
 
@@ -61,6 +63,14 @@ func (b *Buffer) Append(p *media.Packet) {
 	b.bytes += int64(len(p.Data))
 	if p.IsVideoKeyframe() {
 		b.keys.push(seq)
+	}
+	if p.Kind == media.KindVideo {
+		if v := b.newestVideo; v != nil && v.Session == p.Session {
+			if d := p.DTS - v.DTS; d > 0 && d <= 100*time.Millisecond {
+				b.frame = d
+			}
+		}
+		b.newestVideo = p
 	}
 	b.evict(p.Arrival)
 	b.mu.Unlock()
@@ -123,6 +133,14 @@ func (b *Buffer) Get(seq uint64) *media.Packet {
 		return nil
 	}
 	return b.items.at(int(seq - b.first))
+}
+
+// Source describes the stream currently arriving: its newest video packet, nil
+// before any, and the measured frame interval, zero if unknown.
+func (b *Buffer) Source() (*media.Packet, time.Duration) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.newestVideo, b.frame
 }
 
 // First returns the sequence number of the oldest retained packet.
