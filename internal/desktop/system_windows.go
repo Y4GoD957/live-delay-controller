@@ -80,6 +80,14 @@ func unquote(command string) string { return strings.ReplaceAll(command, `"`, ""
 type Autostart struct {
 	Name string   // registry value name
 	Args []string // arguments to start with
+	key  string   // registry path under HKCU; tests use a throwaway one
+}
+
+func (a Autostart) path() string {
+	if a.key != "" {
+		return a.key
+	}
+	return runKey
 }
 
 func (a Autostart) command() (string, error) {
@@ -96,7 +104,7 @@ func (a Autostart) command() (string, error) {
 
 // Enabled reports whether this executable is registered to start.
 func (a Autostart) Enabled() (bool, error) {
-	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	key, err := registry.OpenKey(registry.CURRENT_USER, a.path(), registry.QUERY_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {
 		return false, nil // a profile with no startup entry yet
 	}
@@ -119,24 +127,37 @@ func (a Autostart) Enabled() (bool, error) {
 
 // Set adds or removes the startup entry of the current user.
 func (a Autostart) Set(enabled bool) error {
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if !enabled {
+		return a.remove()
+	}
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, a.path(), registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("open startup entries: %w", err)
 	}
 	defer key.Close()
 
-	if !enabled {
-		if err := key.DeleteValue(a.Name); err != nil && !errors.Is(err, registry.ErrNotExist) {
-			return fmt.Errorf("remove startup entry: %w", err)
-		}
-		return nil
-	}
 	command, err := a.command()
 	if err != nil {
 		return err
 	}
 	if err := key.SetStringValue(a.Name, command); err != nil {
 		return fmt.Errorf("add startup entry: %w", err)
+	}
+	return nil
+}
+
+// remove deletes the entry without creating anything that was not there.
+func (a Autostart) remove() error {
+	key, err := registry.OpenKey(registry.CURRENT_USER, a.path(), registry.SET_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open startup entries: %w", err)
+	}
+	defer key.Close()
+	if err := key.DeleteValue(a.Name); err != nil && !errors.Is(err, registry.ErrNotExist) {
+		return fmt.Errorf("remove startup entry: %w", err)
 	}
 	return nil
 }
