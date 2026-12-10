@@ -287,6 +287,7 @@ func run(o options) error {
 	} else {
 		tray := newTray(controller, o.config, stop, log)
 		ring.OnEntry(tray.logged)
+		go tray.watch(ctx)
 		go func() {
 			defer close(trayDone)
 			if err := tray.icon.Run(ctx); err != nil {

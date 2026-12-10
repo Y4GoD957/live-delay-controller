@@ -430,6 +430,8 @@ async function loadSettings() {
   $("s-language").value = settings.interface.language;
   $("s-minimized").checked = settings.interface.startMinimized;
   $("s-notifications").checked = settings.interface.notifications;
+  $("s-notify-delay").checked = settings.interface.notifyDelay;
+  $("s-notify-connections").checked = settings.interface.notifyConnections;
   $("s-sounds").checked = settings.interface.hotkeySounds;
   $("s-default").value = settings.defaultDelaySeconds;
   $("s-protection").value = settings.protectionDelaySeconds;
@@ -451,6 +453,8 @@ $("settings-form").addEventListener("submit", async (event) => {
       language: $("s-language").value,
       startMinimized: $("s-minimized").checked,
       notifications: $("s-notifications").checked,
+      notifyDelay: $("s-notify-delay").checked,
+      notifyConnections: $("s-notify-connections").checked,
       hotkeySounds: $("s-sounds").checked,
     },
     defaultDelaySeconds: number("s-default"),

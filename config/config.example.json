@@ -27,6 +27,8 @@
     "language": "pt-BR",
     "startMinimized": false,
     "notifications": true,
+    "notifyDelay": true,
+    "notifyConnections": true,
     "hotkeySounds": false
   },
   "obs": {

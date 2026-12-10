@@ -7,6 +7,9 @@ All notable changes are recorded here, following
 
 ### Added
 
+- Windows notifications for delay, protection, OBS and destination changes, each
+  group with its own setting.
+
 - Transition screen text color, size and alignment, graphic background images and
   an AAC sound loop.
 - Memory, heap and garbage collection figures; opt-in Go profiles.

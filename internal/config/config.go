@@ -39,8 +39,11 @@ var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "increase
 type Interface struct {
 	Language       string `json:"language"` // "pt-BR" or "en"
 	StartMinimized bool   `json:"startMinimized"`
-	Notifications  bool   `json:"notifications"`
-	HotkeySounds   bool   `json:"hotkeySounds"`
+	Notifications  bool   `json:"notifications"` // master switch
+	// problems are always reported while notifications are on
+	NotifyDelay       bool `json:"notifyDelay"`
+	NotifyConnections bool `json:"notifyConnections"`
+	HotkeySounds      bool `json:"hotkeySounds"`
 }
 
 // Transition is the screen shown instead of gameplay while a delay accumulates.
@@ -147,7 +150,7 @@ func Default() Config {
 		RetryMaxSeconds:        30,
 		AutoStartOutputs:       true,
 		LogLevel:               "info",
-		Interface:              Interface{Language: "pt-BR", Notifications: true},
+		Interface:              Interface{Language: "pt-BR", Notifications: true, NotifyDelay: true, NotifyConnections: true},
 		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
 		Transition: Transition{

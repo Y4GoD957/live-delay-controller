@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
 	"github.com/Y4GoD957/live-delay-controller/internal/desktop"
 	"github.com/Y4GoD957/live-delay-controller/internal/logring"
@@ -46,6 +47,19 @@ var trayText = map[string][2]string{ // pt-BR, en
 	"degraded":  {"proteção degradada", "protection degraded"},
 	"error":     {"erro", "error"},
 	"problem":   {"Problema na transmissão", "Streaming problem"},
+
+	"delayTitle":       {"Delay no ar", "Delay on air"},
+	"delayBody":        {"Transmitindo com %s s de atraso.", "Broadcasting %s s behind."},
+	"liveTitle":        {"Ao vivo", "Live"},
+	"liveBody":         {"O delay foi desativado.", "The delay is off."},
+	"protectedTitle":   {"Proteção ativa", "Protection active"},
+	"protectedBody":    {"A gameplay sai com pelo menos %s s de atraso.", "Gameplay goes out at least %s s late."},
+	"obsTitle":         {"OBS", "OBS"},
+	"ingestLost":       {"O sinal do OBS parou de chegar.", "The signal from OBS stopped."},
+	"websocketLost":    {"A conexão com o OBS WebSocket caiu.", "The OBS WebSocket connection dropped."},
+	"destinationTitle": {"Destino", "Destination"},
+	"destinationLost":  {"%s desconectou. Tentando reconectar.", "%s disconnected. Retrying."},
+	"destinationBack":  {"%s reconectou.", "%s reconnected."},
 }
 
 type tray struct {
@@ -57,6 +71,13 @@ type tray struct {
 
 	mu       sync.Mutex
 	notified map[string]time.Time
+}
+
+// eventMessages are logged warnings that the watcher already reports.
+var eventMessages = map[string]bool{
+	"output disconnected":        true,
+	"OBS WebSocket disconnected": true,
+	"ingest connection closed":   true,
 }
 
 func newTray(c *control.Controller, configPath string, quit context.CancelFunc, log *slog.Logger) *tray {
@@ -90,9 +111,6 @@ func (t *tray) state() (string, color.RGBA) {
 		key, c = "pending", orange
 	case d.State == "idle":
 		key, c = "offline", gray
-	}
-	if key == "error" {
-		t.notify("protection", d.Warning)
 	}
 	tip := fmt.Sprintf("%s\n%s", appName, t.text(key))
 	if d.RequestedSeconds > 0 {
@@ -151,16 +169,53 @@ func (t *tray) menu() []desktop.MenuItem {
 	}
 }
 
-// logged turns warnings and errors into notifications.
-func (t *tray) logged(e logring.Entry) {
-	if e.Level == "WARN" || e.Level == "ERROR" {
-		// not on the logging goroutine, which may hold controller locks
-		go t.notify(e.Message, e.Message+"\n"+e.Details)
+// watch reports changes until ctx ends.
+func (t *tray) watch(ctx context.Context) {
+	var w watcher
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		for _, n := range w.update(t.controller.Snapshot()) {
+			body := n.arg
+			if n.body != "" {
+				body = t.text(n.body)
+				if n.arg != "" {
+					body = fmt.Sprintf(body, n.arg)
+				}
+			}
+			t.notify(n.group, n.key, t.text(n.title), body)
+		}
 	}
 }
 
-func (t *tray) notify(kind, text string) {
-	if !t.controller.Settings().Interface.Notifications {
+// logged turns other warnings and errors into notifications.
+func (t *tray) logged(e logring.Entry) {
+	if (e.Level == "WARN" || e.Level == "ERROR") && !eventMessages[e.Message] {
+		// not on the logging goroutine, which may hold controller locks
+		go t.notify(groupProblems, e.Message, t.text("problem"), e.Message+"\n"+e.Details)
+	}
+}
+
+// enabled reports whether the user wants notifications of a group.
+func enabled(i config.Interface, group string) bool {
+	switch {
+	case !i.Notifications:
+		return false
+	case group == groupDelay:
+		return i.NotifyDelay
+	case group == groupConnections:
+		return i.NotifyConnections
+	}
+	return true
+}
+
+func (t *tray) notify(group, kind, title, text string) {
+	if !enabled(t.controller.Settings().Interface, group) {
 		return
 	}
 	t.mu.Lock()
@@ -170,6 +225,6 @@ func (t *tray) notify(kind, text string) {
 	}
 	t.mu.Unlock()
 	if !recent {
-		t.icon.Notify(t.text("problem"), text)
+		t.icon.Notify(title, text)
 	}
 }
