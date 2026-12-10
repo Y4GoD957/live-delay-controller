@@ -1,0 +1,76 @@
+// Package app wires the pipeline: ingest, buffer, delay engine and outputs.
+package app
+
+import (
+	"context"
+	"log/slog"
+	"net"
+	"sync"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/buffer"
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/ingest"
+	"github.com/Y4GoD957/live-delay-controller/internal/media"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
+)
+
+// retentionMargin keeps content slightly longer than the maximum delay so the
+// keyframe needed for a cut is not evicted before it is due.
+const retentionMargin = 15 * time.Second
+
+// Options configures a pipeline.
+type Options struct {
+	Ingest    ingest.Config
+	MaxDelay  time.Duration
+	MaxBytes  int64
+	Retry     output.Policy
+	Logger    *slog.Logger
+	OnIngest  func(*media.Packet) // optional observer, for tests and metrics
+	QueueSize int
+}
+
+// Pipeline is a running delay controller.
+type Pipeline struct {
+	Buffer  *buffer.Buffer
+	Engine  *delay.Engine
+	Ingest  *ingest.Server
+	Outputs *output.Manager
+}
+
+// New builds a pipeline. Outputs start only after Outputs.Start.
+func New(o Options) *Pipeline {
+	buf := buffer.New(buffer.Limits{MaxAge: o.MaxDelay + retentionMargin, MaxBytes: o.MaxBytes})
+	sink := func(p *media.Packet) {
+		if o.OnIngest != nil {
+			o.OnIngest(p)
+		}
+		buf.Append(p)
+	}
+	return &Pipeline{
+		Buffer:  buf,
+		Engine:  delay.New(buf, o.MaxDelay, time.Now()),
+		Ingest:  ingest.New(o.Ingest, sink, o.Logger),
+		Outputs: output.NewManager(o.Retry, o.Logger),
+	}
+}
+
+// Run serves the ingest listener and paces output until ctx is cancelled, then
+// stops all outputs.
+func (p *Pipeline) Run(ctx context.Context, ln net.Listener) error {
+	ctx, cancel := context.WithCancel(ctx)
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.Engine.Run(ctx, p.Outputs.Broadcast)
+	}()
+
+	err := p.Ingest.Serve(ctx, ln)
+
+	cancel()
+	wg.Wait()
+	p.Outputs.Stop()
+	return err
+}
