@@ -7,6 +7,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"github.com/Y4GoD957/live-delay-controller/internal/obs"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
 // DelayStatus is the delay engine state as exposed to clients.
@@ -75,6 +76,13 @@ type Metrics struct {
 	TimelineClamps uint64  `json:"timelineClamps"`
 	BufferResyncs  uint64  `json:"bufferResyncs"`
 	Goroutines     int     `json:"goroutines"` // for leak monitoring
+
+	// MemoryBytes above is the working set.
+	PeakMemoryBytes     uint64           `json:"peakMemoryBytes"`
+	PrivateBytes        uint64           `json:"privateBytes"`
+	AllocBytesPerSecond float64          `json:"allocBytesPerSecond"`
+	AllocsPerSecond     float64          `json:"allocsPerSecond"`
+	Runtime             sysstats.Runtime `json:"runtime"`
 }
 
 // Status is the complete dashboard snapshot.
@@ -191,12 +199,18 @@ func (c *Controller) Metrics() Metrics {
 	return Metrics{
 		CPUPercent:     c.stats.cpuPercent,
 		LogicalCPUs:    runtime.NumCPU(),
-		MemoryBytes:    c.stats.memory,
+		MemoryBytes:    c.stats.memory.WorkingSet,
 		IngestBps:      c.stats.ingestBps,
 		OutgoingBps:    out,
 		TimelineClamps: engine.Clamps,
 		BufferResyncs:  engine.Resyncs,
 		Goroutines:     runtime.NumGoroutine(),
+
+		PeakMemoryBytes:     c.stats.memory.PeakWorkingSet,
+		PrivateBytes:        c.stats.memory.Private,
+		AllocBytesPerSecond: c.stats.allocRate,
+		AllocsPerSecond:     c.stats.objectRate,
+		Runtime:             c.stats.runtime,
 	}
 }
 

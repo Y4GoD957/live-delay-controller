@@ -67,7 +67,10 @@ type rates struct {
 	cpu        time.Duration
 	ingestIn   uint64
 	cpuPercent float64
-	memory     uint64
+	memory     sysstats.Memory
+	runtime    sysstats.Runtime
+	allocRate  float64 // bytes per second
+	objectRate float64 // allocations per second
 	ingestBps  float64
 }
 
@@ -403,6 +406,7 @@ func (c *Controller) Sample(ctx context.Context) {
 func (c *Controller) sample(now time.Time) {
 	cpu, memory, err := sysstats.Usage()
 	in := c.pipeline.Ingest.Status().BytesReceived
+	rt := sysstats.ReadRuntime()
 
 	c.statsMu.Lock()
 	defer c.statsMu.Unlock()
@@ -411,10 +415,13 @@ func (c *Controller) sample(now time.Time) {
 		if err == nil {
 			c.stats.cpuPercent = float64(cpu-c.stats.cpu) / float64(elapsed) * 100
 		}
+		c.stats.allocRate = float64(rt.AllocatedBytes-c.stats.runtime.AllocatedBytes) / elapsed.Seconds()
+		c.stats.objectRate = float64(rt.AllocatedObjects-c.stats.runtime.AllocatedObjects) / elapsed.Seconds()
 		c.stats.ingestBps = 0
 		if in >= c.stats.ingestIn {
 			c.stats.ingestBps = float64(in-c.stats.ingestIn) * 8 / elapsed.Seconds()
 		}
 	}
 	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
+	c.stats.runtime = rt
 }

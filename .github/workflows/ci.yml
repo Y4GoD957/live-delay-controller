@@ -33,6 +33,31 @@ jobs:
         run: choco install ffmpeg --no-progress -y
       - name: End-to-end streaming tests
         run: go test -v -count=1 -timeout 10m ./tests/e2e
+      - name: Soak tool smoke run and safe cancellation
+        shell: pwsh
+        run: |
+          go build -o bin/ldc-soak.exe ./cmd/ldc
+          go build -o bin/soak.exe ./tests/soak
+          $common = '-bin','bin/ldc-soak.exe','-delays','5,10','-step','10s','-size','640x360','-fps','30','-bitrate','2M'
+          ./bin/soak.exe @common -duration 3m -out soak-smoke
+          if ($LASTEXITCODE -ne 0) { throw "smoke run did not pass" }
+          # a limit that trips at once must stop cleanly and never count as passed
+          ./bin/soak.exe @common -duration 3m -max-engine-mb 1 -out soak-limit
+          if ($LASTEXITCODE -ne 1) { throw "expected exit code 1, got $LASTEXITCODE" }
+          $status = (Get-Content soak-limit/summary.json -Raw | ConvertFrom-Json).status
+          if ($status -ne 'interrupted') { throw "status was $status" }
+          if (cmdkey /list | Select-String 'LiveDelayController') { throw "test credentials were left behind" }
+          if (Get-Process ffmpeg, ldc-soak -ErrorAction SilentlyContinue) { throw "child processes were left behind" }
+          exit 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: soak-reports
+          path: |
+            soak-*/summary.*
+            soak-*/events.log
+            soak-*/samples.csv
+          retention-days: 14
       - name: Vulnerability scan
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Install Inno Setup

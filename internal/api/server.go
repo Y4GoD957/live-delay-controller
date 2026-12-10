@@ -38,6 +38,9 @@ type Extras struct {
 	Version   string
 	Logs      func() []logring.Entry
 	Autostart Autostart
+	// Profiling serves Go profiles under /debug/pprof, behind the token. For
+	// development; off unless asked for.
+	Profiling bool
 }
 
 // Handler serves the API and, if ui is not nil, the static interface.
@@ -89,6 +92,12 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
 	mux.Handle("/api/", s.authenticated(api))
+	if extras.Profiling {
+		mux.Handle("/debug/pprof/", s.authenticated(profiles()))
+	} else {
+		// otherwise the interface file server would answer for these paths
+		mux.Handle("/debug/", http.NotFoundHandler())
+	}
 	if ui != nil {
 		mux.Handle("/", http.FileServerFS(ui))
 	}

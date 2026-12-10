@@ -8,7 +8,12 @@ import (
 	"time"
 )
 
+// Memory is the memory of this process.
+type Memory struct {
+	WorkingSet, PeakWorkingSet, Private uint64
+}
+
 // Usage is not implemented outside Windows yet.
-func Usage() (time.Duration, uint64, error) {
-	return 0, 0, errors.New("process statistics are not implemented for this operating system")
+func Usage() (time.Duration, Memory, error) {
+	return 0, Memory{}, errors.New("process statistics are not implemented for this operating system")
 }
