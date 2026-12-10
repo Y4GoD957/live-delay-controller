@@ -10,12 +10,18 @@ this computer. Needs Go and FFmpeg.
 
 .EXAMPLE
 .\scripts\obs-validation.ps1 -Encoders x264,amf
+.\scripts\obs-validation.ps1 -Encoders amf -Size 2560x1440 -BitrateKbps 12000
 #>
 param(
     [string]$ObsInstall = 'C:\Program Files\obs-studio',
     [string]$WorkDir = (Join-Path $env:TEMP 'ldc-obs-portable'),
     [ValidateSet('x264', 'amf', 'nvenc', 'qsv')]
-    [string[]]$Encoders = @('x264')
+    [string[]]$Encoders = @('x264'),
+    [ValidatePattern('^\d+x\d+$')]
+    [string]$Size = '1920x1080',
+    [int]$BitrateKbps = 6000,
+    [int]$KeyframeSeconds = 2,
+    [int]$BFrames = 2
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,9 +34,13 @@ New-Item -ItemType File -Force (Join-Path $WorkDir 'portable_mode.txt') | Out-Nu
 
 $env:LDC_OBS_DIR = $WorkDir
 $env:LDC_OBS_ENCODERS = $Encoders -join ','
+$env:LDC_OBS_SIZE = $Size
+$env:LDC_OBS_KBPS = $BitrateKbps
+$env:LDC_OBS_KEYINT = $KeyframeSeconds
+$env:LDC_OBS_BFRAMES = $BFrames
 try {
     go test -v -count=1 -timeout 15m -run TestRealOBS ./tests/e2e   # matches both OBS tests
     if ($LASTEXITCODE -ne 0) { throw 'OBS validation failed' }
 } finally {
-    Remove-Item Env:LDC_OBS_DIR, Env:LDC_OBS_ENCODERS
+    Remove-Item Env:LDC_OBS_DIR, Env:LDC_OBS_ENCODERS, Env:LDC_OBS_SIZE, Env:LDC_OBS_KBPS, Env:LDC_OBS_KEYINT, Env:LDC_OBS_BFRAMES
 }
