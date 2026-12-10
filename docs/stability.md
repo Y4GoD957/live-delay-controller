@@ -71,7 +71,31 @@ FFmpeg's and the tool's own memory were not recorded then. That run shows no sig
 of a leak, but it is too short to rule one out. The checks above were added
 because of it.
 
-## Results
+## Results on a GitHub runner
+
+2026-12-10, commit `d648497`, 8 GB virtual machine, 720p60 at 6 Mbps, 3
+destinations, [run](https://github.com/Y4GoD957/live-delay-controller/actions/runs/48616265967).
+
+| Step | Delays (s)  | Result | Private memory, first to last quarter | Goroutines |
+|------|-------------|--------|---------------------------------------|------------|
+| A    | 5, 15       | passed | 83 to 84 MB                           | 17         |
+| B    | 30, 60      | passed | 129 to 132 MB                         | 17         |
+| C    | 30, 60, 120 | passed | 196 to 197 MB (buffer 100 MB)         | 17         |
+
+0 timestamp violations, 0 timeline repairs, CPU 1.6 % of one core on average. In
+the heap profile at the end of C, 98 % of the memory in use is the buffered
+media; most allocation is the per-destination serialization of video packets,
+which at this CPU use is not worth optimizing.
+
+**Not covered by that run:** the publisher disconnection. FFmpeg on the runner is
+a launcher; the tool ended only the launcher and the real FFmpeg kept
+publishing. The tool now ends the whole process tree and fails if the publisher
+does not disconnect.
+
+These steps also predate the fix that keeps delay changes on the frame grid.
+Steps D to H have not been run.
+
+## Earlier local results
 
 Rows below were produced by the previous version of the tool.
 

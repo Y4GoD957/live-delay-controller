@@ -29,7 +29,8 @@ type sinkStats struct {
 	Packets   uint64 `json:"packets"`
 	Backwards int    `json:"dtsViolations"`
 	// MaxSkewMS is the largest gap between the audio and video timestamps
-	// received one after the other, which is mostly interleaving.
+	// received one after the other, which is mostly interleaving. Pauses of the
+	// whole stream do not count.
 	MaxSkewMS int64 `json:"maxAudioVideoGapMS"`
 }
 
@@ -61,6 +62,39 @@ func (s *sink) up() error {
 	return nil
 }
 
+// pause is a jump of the timestamps that means both streams were silent.
+const pause = 500 * time.Millisecond
+
+// skewMeter follows the distance between audio and video timestamps. After a
+// pause the first packet of one stream is far ahead of the last of the other,
+// without anything being out of sync, so the comparison starts over.
+type skewMeter struct {
+	video, audio time.Duration
+	started      [2]bool
+	worst        time.Duration
+}
+
+func (m *skewMeter) add(isVideo bool, dts time.Duration) {
+	var newest time.Duration
+	if m.started[0] {
+		newest = m.video
+	}
+	if m.started[1] {
+		newest = max(newest, m.audio)
+	}
+	if (m.started[0] || m.started[1]) && dts-newest > pause {
+		m.started = [2]bool{}
+	}
+	if isVideo {
+		m.video, m.started[0] = dts, true
+	} else {
+		m.audio, m.started[1] = dts, true
+	}
+	if m.started[0] && m.started[1] {
+		m.worst = max(m.worst, (m.video - m.audio).Abs())
+	}
+}
+
 // down stops listening and drops publishers, like a platform outage.
 func (s *sink) down() {
 	s.mu.Lock()
@@ -89,6 +123,7 @@ func (s *sink) handle(conn net.Conn) {
 	s.mu.Unlock()
 
 	var video, audio time.Duration = -1, -1
+	var skew skewMeter
 	for {
 		msg, err := sc.Read()
 		if err != nil {
@@ -116,9 +151,8 @@ func (s *sink) handle(conn net.Conn) {
 			s.backwards++
 		}
 		*last = dts
-		if video >= 0 && audio >= 0 {
-			s.maxSkew = max(s.maxSkew, (video - audio).Abs())
-		}
+		skew.add(last == &video, dts)
+		s.maxSkew = max(s.maxSkew, skew.worst)
 		s.mu.Unlock()
 	}
 }

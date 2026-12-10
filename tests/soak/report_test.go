@@ -91,3 +91,22 @@ func TestTrendSeparatesGrowth(t *testing.T) {
 		t.Errorf("steady samples = %d", got)
 	}
 }
+
+func TestSkewIgnoresPausesButNotLostSync(t *testing.T) {
+	var m skewMeter
+	feed := func(from, to, audioOffset time.Duration) {
+		for at := from; at < to; at += 33 * time.Millisecond {
+			m.add(true, at)
+			m.add(false, at+audioOffset)
+		}
+	}
+	feed(0, time.Second, 0)
+	feed(6*time.Second, 7*time.Second, 0) // five seconds of silence
+	if m.worst > 50*time.Millisecond {
+		t.Errorf("a pause counted as %v of skew", m.worst)
+	}
+	feed(7*time.Second, 8*time.Second, -2*time.Second)
+	if m.worst < 1900*time.Millisecond {
+		t.Errorf("audio two seconds behind measured as %v", m.worst)
+	}
+}

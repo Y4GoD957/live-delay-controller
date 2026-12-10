@@ -72,6 +72,9 @@ type progress struct {
 }
 
 type status struct {
+	Ingest struct {
+		Publishing bool
+	}
 	Delay struct {
 		State, Protection                string
 		RequestedSeconds, AppliedSeconds float64
@@ -271,6 +274,16 @@ func (r *run) stopPublisher() {
 	cmd := r.publisher
 	r.publisher, r.publisherSince = nil, time.Time{}
 	r.mu.Unlock()
+	if cmd == nil || cmd.Process == nil {
+		return
+	}
+	// the real FFmpeg may be a child: ending only the launcher would leave it
+	// publishing
+	for _, pid := range descendants(cmd.Process.Pid)[1:] {
+		if p, err := os.FindProcess(pid); err == nil {
+			_ = p.Kill() // it may have exited meanwhile
+		}
+	}
 	stopProcess(cmd)
 }
 
@@ -489,6 +502,12 @@ func (r *run) scenario(ctx context.Context) {
 				r.event("publisher disconnects for 10 s")
 				r.stopPublisher()
 				ok := wait(10 * time.Second)
+				var st status
+				if err := r.call("GET", "status", nil, &st); err != nil {
+					r.violate("status after the publisher stopped: %v", err)
+				} else if ok && st.Ingest.Publishing {
+					r.violate("the publisher did not disconnect: the scenario was not exercised")
+				}
 				if err := r.startPublisher(); err != nil {
 					r.violate("publisher restart: %v", err)
 				}
@@ -564,7 +583,10 @@ func (r *run) sampleOnce() {
 	}
 	var feeder usage
 	if publisher != nil {
-		feeder, _ = processUsage(publisher.Process.Pid) // it may just have exited
+		for _, pid := range descendants(publisher.Process.Pid) {
+			u, _ := processUsage(pid) // it may just have exited
+			feeder.Private += u.Private
+		}
 	}
 	self, err := processUsage(os.Getpid())
 	if err != nil {
