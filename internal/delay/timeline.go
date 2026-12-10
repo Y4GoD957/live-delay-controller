@@ -66,12 +66,29 @@ func (t *timeline) earliest(k *media.Packet) time.Time {
 	return onTime
 }
 
-// rebase recomputes the offset when playback jumps to the keyframe k. The new
-// position follows the wall clock, never going below minTarget.
-func (t *timeline) rebase(k *media.Packet, now time.Time) {
+// onGrid moves target forward, by less than a frame, so that k is presented a
+// whole number of frames after what was last sent. Decoders that work at a
+// constant frame rate would otherwise round neighbouring frames of the new
+// segment onto the same instant and drop them.
+func (t *timeline) onGrid(k *media.Packet, target, frame time.Duration) time.Duration {
+	if frame <= 0 {
+		return target
+	}
+	ahead := target + k.PTSOffset - t.maxPTS
+	// a millisecond past a grid position is timestamp rounding, not a new frame
+	frames := (ahead + frame - time.Millisecond - 1) / frame
+	return (t.maxPTS + frames*frame - k.PTSOffset).Round(time.Millisecond)
+}
+
+// rebase recomputes the offset when playback jumps to the keyframe k, in a
+// stream with the given frame interval. The new position follows the wall clock,
+// never going below minTarget.
+func (t *timeline) rebase(k *media.Packet, now time.Time, frame time.Duration) {
 	var target time.Duration
 	if t.started {
-		target = max(now.Sub(t.anchor).Truncate(time.Millisecond), t.minTarget(k))
+		lowest := t.minTarget(k)
+		target = max(now.Sub(t.anchor).Truncate(time.Millisecond), lowest)
+		target = max(t.onGrid(k, target, frame), lowest)
 	}
 	t.offset = target - k.DTS
 	t.srcVideo = k.DTS
