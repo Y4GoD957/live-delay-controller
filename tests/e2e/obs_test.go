@@ -1,17 +1,30 @@
 package e2e
 
 import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
 	"github.com/Y4GoD957/live-delay-controller/internal/media"
+	"github.com/Y4GoD957/live-delay-controller/internal/obs"
 )
 
 // The tests in this file drive a real OBS Studio. They need LDC_OBS_DIR to point
@@ -88,11 +101,23 @@ func configureOBS(t *testing.T, root, server, video string, enc obsEncoder) {
 		"id": "scene", "versioned_id": "scene", "name": "Gameplay",
 		"settings": map[string]any{"id_counter": 1, "items": []any{map[string]any{"name": "Test video", "id": 1, "visible": true}}},
 	}
+	lobby := map[string]any{
+		"id": "scene", "versioned_id": "scene", "name": "Lobby",
+		"settings": map[string]any{"id_counter": 0, "items": []any{}},
+	}
 	writeJSONFile(t, filepath.Join(config, "basic", "scenes", "LDC.json"), map[string]any{
 		"name": "LDC", "current_scene": "Gameplay", "current_program_scene": "Gameplay",
-		"scene_order": []any{map[string]any{"name": "Gameplay"}},
-		"sources":     []any{source, scene},
+		"scene_order": []any{map[string]any{"name": "Gameplay"}, map[string]any{"name": "Lobby"}},
+		"sources":     []any{source, scene, lobby},
 	})
+}
+
+// enableWebSocket turns the obs-websocket server on in the portable copy.
+func enableWebSocket(t *testing.T, root string, port int, password string) {
+	t.Helper()
+	writeJSONFile(t, filepath.Join(root, "config", "obs-studio", "plugin_config", "obs-websocket", "config.json"),
+		map[string]any{"alerts_enabled": false, "auth_required": true, "first_load": false,
+			"server_enabled": true, "server_password": password, "server_port": port})
 }
 
 // obsLog returns the lines of the newest OBS log that explain a failure.
@@ -118,7 +143,8 @@ func obsLog(root string) string {
 	return strings.Join(keep, "\n")
 }
 
-func startOBS(t *testing.T, root string) {
+// startOBS returns a function that ends the instance; it also runs on cleanup.
+func startOBS(t *testing.T, root string) (stop func()) {
 	t.Helper()
 	dir := filepath.Join(root, "bin", "64bit")
 	cmd := exec.Command(filepath.Join(dir, "obs64.exe"), "--portable", "--multi", "--profile", "LDC",
@@ -128,14 +154,18 @@ func startOBS(t *testing.T, root string) {
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start OBS: %v", err)
 	}
-	t.Cleanup(func() {
+	stop = sync.OnceFunc(func() {
 		// only the process started here
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
+	})
+	t.Cleanup(func() {
+		stop()
 		if t.Failed() {
 			t.Logf("OBS log:\n%s", obsLog(root))
 		}
 	})
+	return stop
 }
 
 func testVideo(t *testing.T) string {
@@ -152,7 +182,8 @@ func testVideo(t *testing.T) string {
 	return path
 }
 
-func TestRealOBS(t *testing.T) {
+func obsDir(t *testing.T) string {
+	t.Helper()
 	root := os.Getenv("LDC_OBS_DIR")
 	if root == "" {
 		t.Skip("set LDC_OBS_DIR to a portable OBS copy (scripts/obs-validation.ps1)")
@@ -161,6 +192,121 @@ func TestRealOBS(t *testing.T) {
 	if strings.Contains(strings.ToLower(root), "program files") {
 		t.Fatal("LDC_OBS_DIR must be a disposable copy: its configuration is overwritten")
 	}
+	return root
+}
+
+// switchScene plays the part of the user clicking a scene in OBS. The
+// application itself never sends such a request.
+func switchScene(t *testing.T, address, password, scene string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, "ws://"+address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(4 << 20)
+
+	var hello struct {
+		D struct {
+			Authentication struct{ Salt, Challenge string }
+		}
+	}
+	if err := wsjson.Read(ctx, conn, &hello); err != nil {
+		t.Fatal(err)
+	}
+	hash := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return base64.StdEncoding.EncodeToString(sum[:])
+	}
+	a := hello.D.Authentication
+	var reply map[string]any
+	for _, message := range []map[string]any{
+		{"op": 1, "d": map[string]any{"rpcVersion": 1, "authentication": hash(hash(password+a.Salt) + a.Challenge), "eventSubscriptions": 0}},
+		{"op": 6, "d": map[string]any{"requestType": "SetCurrentProgramScene", "requestId": "1", "requestData": map[string]string{"sceneName": scene}}},
+	} {
+		if err := wsjson.Write(ctx, conn, message); err != nil {
+			t.Fatal(err)
+		}
+		if err := wsjson.Read(ctx, conn, &reply); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRealOBSWebSocket(t *testing.T) {
+	root := obsDir(t)
+	video := testVideo(t)
+	h := newHarness(t)
+	configureOBS(t, root, strings.TrimSuffix(h.rtmpURL, "/obs"), video, obsEncoders["x264"])
+
+	address := freeAddr(t)
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		t.Fatal(err)
+	}
+	password := hex.EncodeToString(random[:])
+	enableWebSocket(t, root, n, password)
+
+	scenes := make(chan string, 8)
+	client := obs.New(func(s string) { scenes <- s }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { client.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	client.Configure(obs.Settings{Address: address, Password: password})
+
+	wait := func(what string, ok func(obs.Status) bool) obs.Status {
+		t.Helper()
+		deadline := time.Now().Add(45 * time.Second)
+		for {
+			s := client.Status()
+			if ok(s) {
+				return s
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: %+v", what, s)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+
+	stop := startOBS(t, root)
+	st := wait("connect and stream", func(s obs.Status) bool { return s.Connected && s.Streaming && s.Version != "" && s.Scene != "" })
+	t.Logf("OBS %s, scene %q, scenes %v", st.Version, st.Scene, st.Scenes)
+	if st.Scene != "Gameplay" || len(st.Scenes) != 2 || st.Recording {
+		t.Errorf("status = %+v", st)
+	}
+
+	switchScene(t, address, password, "Lobby")
+	select {
+	case got := <-scenes:
+		if got != "Lobby" {
+			t.Errorf("scene event = %q", got)
+		}
+		t.Log("scene change reported")
+	case <-time.After(10 * time.Second):
+		t.Fatal("scene change not reported")
+	}
+
+	stop()
+	wait("notice OBS closing", func(s obs.Status) bool { return !s.Connected })
+	startOBS(t, root)
+	wait("reconnect after OBS restarted", func(s obs.Status) bool { return s.Connected })
+	t.Log("reconnected after restart")
+}
+
+func TestRealOBS(t *testing.T) {
+	root := obsDir(t)
 	video := testVideo(t)
 
 	names := strings.Split(os.Getenv("LDC_OBS_ENCODERS"), ",")
