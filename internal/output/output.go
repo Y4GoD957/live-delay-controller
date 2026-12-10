@@ -2,6 +2,7 @@ package output
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -42,7 +43,8 @@ const (
 type Policy struct {
 	InitialBackoff time.Duration
 	MaxBackoff     time.Duration
-	MaxAttempts    int // consecutive failures before giving up; 0 retries forever
+	MaxAttempts    int         // consecutive failures before giving up; 0 retries forever
+	TLSConfig      *tls.Config // for RTMPS; nil verifies against the system roots
 }
 
 // DefaultPolicy retries forever with exponential backoff.
@@ -202,7 +204,7 @@ func (o *Output) publish(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
-	client := &gortmplib.Client{URL: u, Publish: true}
+	client := &gortmplib.Client{URL: u, Publish: true, TLSConfig: o.policy.TLSConfig}
 	connectCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
 	if err := client.Initialize(connectCtx); err != nil {
