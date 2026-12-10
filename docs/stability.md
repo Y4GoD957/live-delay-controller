@@ -124,6 +124,28 @@ FFmpeg's and the tool's own memory were not recorded then. That run shows no sig
 of a leak, but it is too short to rule one out. The checks above were added
 because of it.
 
+## Results for the v0.1.0-alpha.1 executable
+
+2026-12-10, the executable of the release package (commit `b8ccfbb`), on the
+development computer (16 GB, in normal use), 720p60 at 6 Mbps, 3 destinations
+plus the decoder.
+
+| Step | Result | Detail |
+|------|--------|--------|
+| A, 5 min | passed | 17 delay commands, 6 checked applied; publisher left and returned once; 4 of 4 destination failures recovered; no healthy reconnection or loss; 17576 frames decoded without error; no timestamp or frame grid violation; worst A/V gap 45 ms; private memory 64 to 87 MB (peak 90); CPU 7 % mean, 45 % peak of one processor |
+| B, 15 min | **interrupted** at 9 min 25 s | ended by the memory pressure guard of the development tool that launched it, not by the soak limits (3.7 GB RAM and 5.3 GB commit headroom in the last sample). One complete cycle, no violation until then |
+| C, 30 min | not run | |
+
+As a control, the same checks against a build from before the frame grid fix
+failed in a 3 minute run: 2 video steps off the grid per destination and 69
+decoder error lines.
+
+Run the remaining steps in a terminal of their own:
+
+```powershell
+.\scripts\soak.ps1 -Steps B,C -Bin <path>\LiveDelayController.exe
+```
+
 ## Results on a GitHub runner
 
 2026-12-10, commit `d648497`, 8 GB virtual machine, 720p60 at 6 Mbps, 3
