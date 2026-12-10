@@ -14,6 +14,8 @@ const (
 	frame = 100 * time.Millisecond // video frame interval of the simulated source
 	gop   = 2 * time.Second
 	cts   = 200 * time.Millisecond // PTS offset of keyframes (B-frame reordering)
+	// a cut may add up to this much delay so timestamps stay on the wall clock
+	settle = 2*frame + tick
 )
 
 var t0 = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -29,7 +31,8 @@ type sim struct {
 	session uint64
 	ingest  bool
 	polling bool
-	size    int // payload bytes per packet
+	size    int       // payload bytes per packet
+	slot    time.Time // nominal arrival of the next source frame
 	sent    []sent
 }
 
@@ -45,6 +48,7 @@ func newSim(t *testing.T, limits buffer.Limits) *sim {
 		buf:     buf,
 		engine:  New(buf, 10*time.Minute, t0),
 		now:     t0,
+		slot:    t0,
 		session: 1,
 		ingest:  true,
 		polling: true,
@@ -58,7 +62,13 @@ func defaultSim(t *testing.T) *sim {
 
 func (s *sim) run(d time.Duration) {
 	for end := s.now.Add(d); s.now.Before(end); s.now = s.now.Add(tick) {
-		if s.ingest && s.now.Sub(t0)%frame == 0 {
+		if s.ingest && s.slot.Before(s.now.Add(-frame)) {
+			s.slot = s.now // publisher resumed after a pause
+		}
+		// real arrivals jitter: 0, 20 or 40 ms after the nominal instant
+		jitter := time.Duration(s.dts/frame%3) * 2 * tick
+		if s.ingest && !s.now.Before(s.slot.Add(jitter)) {
+			s.slot = s.slot.Add(frame)
 			key := s.dts%gop == 0
 			offset := frame
 			if key {
@@ -110,8 +120,9 @@ func (s *sim) checkContinuity() {
 		}
 		last[p.Kind], seen[p.Kind] = f.DTS, true
 
-		if p.IsVideoKeyframe() && i > 0 && f.DTS+p.PTSOffset <= maxPTS {
-			t.Fatalf("frame %d: keyframe presented at %v, not after %v", i, f.DTS+p.PTSOffset, maxPTS)
+		// decoders round to the frame rate, so a cut needs a full frame of spacing
+		if p.IsVideoKeyframe() && i > 0 && f.DTS+p.PTSOffset < maxPTS+frame {
+			t.Fatalf("frame %d: keyframe presented at %v, less than a frame after %v", i, f.DTS+p.PTSOffset, maxPTS)
 		}
 		if p.Kind == media.KindVideo {
 			maxPTS = max(maxPTS, f.DTS+p.PTSOffset)
@@ -119,6 +130,9 @@ func (s *sim) checkContinuity() {
 			// a jump in source position may only happen at a keyframe
 			if prev.Packet != nil && (p.Session != prev.Packet.Session || p.DTS != prev.Packet.DTS+frame) && !p.Keyframe {
 				t.Fatalf("frame %d: jumped from %v to %v without a keyframe", i, prev.Packet.DTS, p.DTS)
+			}
+			if prev.Packet != nil && f.DTS-prev.DTS < frame {
+				t.Fatalf("frame %d: video DTS advanced only %v", i, f.DTS-prev.DTS)
 			}
 			prev = f
 		}
@@ -154,8 +168,10 @@ func (s *sim) lastAge() time.Duration {
 	return f.at.Sub(f.Packet.Arrival)
 }
 
-func within(got, want, tolerance time.Duration) bool {
-	return got >= want-tolerance && got <= want+tolerance
+// applied reports whether got is the requested delay: never meaningfully less,
+// and at most the settle time more.
+func applied(got, want time.Duration) bool {
+	return got >= want-tick && got <= want+settle
 }
 
 func TestLiveModeIsPassThrough(t *testing.T) {
@@ -187,14 +203,14 @@ func TestEnableDelayRewindsToExactDelay(t *testing.T) {
 	}
 	s.run(gop + tick)
 
-	if st := s.status(); st.State != StateDelayed || !within(st.Applied, 30*time.Second, tick) {
+	if st := s.status(); st.State != StateDelayed || !applied(st.Applied, 30*time.Second) {
 		t.Fatalf("status = %+v", st)
 	}
 	if got := s.sent[len(s.sent)-1].Packet.DTS; got >= before {
 		t.Errorf("did not rewind: source position %v, was %v", got, before)
 	}
 	s.run(20 * time.Second)
-	if !within(s.lastAge(), 30*time.Second, tick) {
+	if !applied(s.lastAge(), 30*time.Second) {
 		t.Errorf("age = %v, want 30s", s.lastAge())
 	}
 	s.checkContinuity()
@@ -210,11 +226,11 @@ func TestDisableDelayReturnsToLive(t *testing.T) {
 	s.set(0)
 	s.run(gop + tick)
 
-	if st := s.status(); st.State != StateLive || st.Applied > tick {
+	if st := s.status(); st.State != StateLive || !applied(st.Applied, 0) {
 		t.Fatalf("status = %+v", st)
 	}
 	s.run(5 * time.Second)
-	if s.lastAge() != 0 {
+	if !applied(s.lastAge(), 0) {
 		t.Errorf("still %v behind live", s.lastAge())
 	}
 	s.checkContinuity()
@@ -236,7 +252,7 @@ func TestDelayBeyondBufferKeepsSendingUntilAccumulated(t *testing.T) {
 	}
 
 	s.run(12 * time.Second)
-	if st := s.status(); st.State != StateDelayed || !within(st.Applied, 15*time.Second, tick) {
+	if st := s.status(); st.State != StateDelayed || !applied(st.Applied, 15*time.Second) {
 		t.Fatalf("status = %+v", st)
 	}
 	s.checkContinuity()
@@ -272,6 +288,24 @@ func TestRepeatedChangesStayContinuous(t *testing.T) {
 	}
 }
 
+func TestManyChangesDoNotAccumulateDrift(t *testing.T) {
+	s := defaultSim(t)
+	s.run(10 * time.Second)
+	for range 100 {
+		s.set(4 * time.Second)
+		s.run(gop + tick)
+		s.set(0)
+		s.run(gop + tick)
+	}
+
+	last := s.sent[len(s.sent)-1]
+	drift := (last.DTS - s.sent[0].DTS) - last.at.Sub(s.sent[0].at)
+	if drift.Abs() > time.Second {
+		t.Fatalf("output timeline drifted %v after 200 changes", drift)
+	}
+	s.checkContinuity()
+}
+
 func TestCancelPendingChange(t *testing.T) {
 	s := defaultSim(t)
 	s.run(10 * time.Second)
@@ -293,7 +327,7 @@ func TestDelayRequestedBeforeAnyMediaHoldsOutput(t *testing.T) {
 		t.Fatalf("sent %d frames before the delay elapsed", len(s.sent))
 	}
 	s.run(2 * time.Second)
-	if len(s.sent) == 0 || !within(s.lastAge(), 10*time.Second, tick) {
+	if len(s.sent) == 0 || !applied(s.lastAge(), 10*time.Second) {
 		t.Fatalf("output did not start at the requested delay")
 	}
 }
@@ -357,7 +391,7 @@ func TestStalledReaderResyncsWithoutLosingTheDelay(t *testing.T) {
 	s.run(10 * time.Second)
 
 	st := s.status()
-	if st.Resyncs == 0 || st.State != StateDelayed || !within(s.lastAge(), 10*time.Second, tick) {
+	if st.Resyncs == 0 || st.State != StateDelayed || !applied(s.lastAge(), 10*time.Second) {
 		t.Errorf("status = %+v, age = %v", st, s.lastAge())
 	}
 }

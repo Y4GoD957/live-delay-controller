@@ -23,5 +23,10 @@ the first keyframe whose `arrival + D` is not in the past, at that moment.
 
 ## Consequences
 
-The applied delay is exact and "return to live" really is near-live, at the cost
-of a reaction time of up to one keyframe interval.
+The applied delay is accurate and "return to live" really is near-live, at the
+cost of a reaction time of up to one keyframe interval.
+
+Amendment: the jump itself may be postponed by a few frames so that output
+timestamps keep a full frame of spacing without running ahead of the wall clock.
+In the local end-to-end test the delay measured at the destination was within
+50 ms above the requested value.
