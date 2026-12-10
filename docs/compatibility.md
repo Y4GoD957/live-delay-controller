@@ -33,7 +33,7 @@ than capturing a game.
 |-------------------------|-------------------|
 | Local RTMP server       | LOCALLY VALIDATED |
 | Local RTMPS server      | LOCALLY VALIDATED |
-| FFmpeg as RTMP server   | see issue #3      |
+| FFmpeg as RTMP server   | LOCALLY VALIDATED |
 | YouTube Live            | NOT TESTED        |
 | Twitch                  | NOT TESTED        |
 | Kick                    | NOT TESTED        |
