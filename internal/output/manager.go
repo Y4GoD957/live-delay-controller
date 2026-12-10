@@ -165,6 +165,19 @@ func (m *Manager) Statuses() []Status {
 	return ss
 }
 
+// Flush discards what every output has queued but not sent, so that nothing
+// released before a protection request is sent after it.
+func (m *Manager) Flush() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for _, e := range m.entries {
+		if e.out != nil {
+			e.out.Flush()
+		}
+	}
+}
+
 // Broadcast offers a frame to every output without blocking.
 func (m *Manager) Broadcast(f delay.Frame) {
 	m.mu.Lock()
