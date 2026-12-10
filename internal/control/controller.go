@@ -41,6 +41,7 @@ type Controller struct {
 	mu   sync.Mutex
 	cfg  config.Config
 	last time.Duration // last non-zero delay, restored by toggle
+	held bool          // the user stopped the outputs: do not restart them
 
 	statsMu sync.Mutex
 	stats   rates
@@ -124,10 +125,23 @@ func (c *Controller) Toggle() error {
 }
 
 // StartOutputs begins publishing to the enabled platforms.
-func (c *Controller) StartOutputs() { c.pipeline.Outputs.Start() }
+func (c *Controller) StartOutputs() {
+	c.setHeld(false)
+	c.pipeline.Outputs.Start()
+}
 
-// StopOutputs ends every publishing session.
-func (c *Controller) StopOutputs() { c.pipeline.Outputs.Stop() }
+// StopOutputs ends every publishing session. Automatic start stays off until
+// StartOutputs is called or the incoming stream ends.
+func (c *Controller) StopOutputs() {
+	c.setHeld(true)
+	c.pipeline.Outputs.Stop()
+}
+
+func (c *Controller) setHeld(held bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.held = held
+}
 
 // Platforms returns the configured platforms.
 func (c *Controller) Platforms() []config.Platform {
