@@ -25,7 +25,12 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 )
 
-const keyframeInterval = 2 * time.Second
+const (
+	keyframeInterval = 2 * time.Second
+	// "ffmpeg" may be a launcher (as installed by Chocolatey): killing it leaves
+	// the real process holding the output pipe, and Wait would block forever
+	pipeTimeout = 2 * time.Second
+)
 
 func requireFFmpeg(t *testing.T) {
 	t.Helper()
@@ -131,6 +136,7 @@ func (h *harness) publish() {
 		"-f", "flv", h.rtmpURL)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
+	cmd.WaitDelay = pipeTimeout
 	if err := cmd.Start(); err != nil {
 		h.t.Fatal(err)
 	}
@@ -305,6 +311,7 @@ func TestDelayChangesKeepOutputSessionsConnected(t *testing.T) {
 		"-i", "rtmp://"+addr+"/live/test-key", "-c", "copy", "-f", "flv", recording)
 	var serverLog bytes.Buffer
 	server.Stderr = &serverLog
+	server.WaitDelay = pipeTimeout
 	if err := server.Start(); err != nil {
 		t.Fatal(err)
 	}
