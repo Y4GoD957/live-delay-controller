@@ -1,107 +1,276 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Live Delay Controller</title>
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="app.css">
+  <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>Live Delay Controller</h1>
-    <span class="pill" id="ingest-pill">OBS: waiting</span>
-    <span class="pill" id="outputs-pill">Outputs: stopped</span>
-  </header>
+  <nav id="nav">
+    <strong class="brand">Live Delay Controller</strong>
+    <button data-page="overview" data-i18n="nav.overview"></button>
+    <button data-page="delay" data-i18n="nav.delay"></button>
+    <button data-page="platforms" data-i18n="nav.platforms"></button>
+    <button data-page="obs" data-i18n="nav.obs"></button>
+    <button data-page="transition" data-i18n="nav.transition"></button>
+    <button data-page="hotkeys" data-i18n="nav.hotkeys"></button>
+    <button data-page="performance" data-i18n="nav.performance"></button>
+    <button data-page="logs" data-i18n="nav.logs"></button>
+    <button data-page="settings" data-i18n="nav.settings"></button>
+    <button data-page="about" data-i18n="nav.about"></button>
+  </nav>
 
-  <p class="banner" id="banner" role="alert" hidden></p>
+  <div class="content">
+    <header>
+      <span class="pill" id="ingest-pill"></span>
+      <span class="pill" id="outputs-pill"></span>
+      <span class="pill" id="obs-pill" hidden></span>
+      <span class="spacer"></span>
+      <span class="pill mini" id="mode-pill"></span>
+    </header>
+    <p class="banner" id="banner" role="alert" hidden></p>
+    <p class="notice" id="notice" role="status" hidden></p>
 
-  <main>
-    <section class="panel delay">
-      <div class="mode" id="mode" data-state="idle">IDLE</div>
-      <dl class="figures">
-        <div><dt>Applied delay</dt><dd id="applied">0.0 s</dd></div>
-        <div><dt>Requested</dt><dd id="requested">0 s</dd></div>
-        <div><dt>Stream uptime</dt><dd id="uptime">–</dd></div>
-      </dl>
-      <div class="progress" id="progress" hidden>
-        <div class="bar"><div id="progress-bar"></div></div>
-        <span id="progress-text"></span>
+    <!-- Overview -->
+    <section class="page" data-name="overview">
+      <div class="panel wide status">
+        <div class="mode" id="mode" data-state="idle"></div>
+        <div class="big"><span id="applied">–</span><small data-i18n="overview.enforced"></small></div>
+        <dl class="figures">
+          <div><dt data-i18n="overview.requested"></dt><dd id="requested">–</dd></div>
+          <div><dt data-i18n="overview.buffered"></dt><dd id="buffered">–</dd></div>
+          <div><dt data-i18n="overview.remaining"></dt><dd id="remaining">–</dd></div>
+          <div><dt data-i18n="overview.onAir"></dt><dd id="on-air">–</dd></div>
+          <div><dt data-i18n="overview.exposed"></dt><dd id="exposed">–</dd></div>
+          <div><dt data-i18n="overview.receiving"></dt><dd id="receiving">–</dd></div>
+        </dl>
+        <div class="bar" id="progress"><div id="progress-bar"></div></div>
+        <div class="row">
+          <button class="protect" data-post="protection/enable" data-i18n="action.protect"></button>
+          <button data-post="protection/disable" id="unprotect" data-i18n="action.unprotect"></button>
+          <span class="spacer"></span>
+          <button class="primary" data-post="delay/enable" data-i18n="action.enable"></button>
+          <button data-post="delay/decrease" data-i18n="action.decrease"></button>
+          <button data-post="delay/increase" data-i18n="action.increase"></button>
+          <button data-post="delay/toggle" data-i18n="action.toggle"></button>
+          <button class="live" data-post="delay/disable" data-i18n="action.live"></button>
+        </div>
+        <div class="row presets" data-presets></div>
+        <p class="hint" data-i18n="overview.localOnly"></p>
       </div>
-
-      <div class="row presets" id="presets"></div>
-      <form class="row" id="custom-form">
-        <label for="custom">Custom (seconds)</label>
-        <input id="custom" type="number" min="1" step="1" required>
-        <button type="submit">Apply custom delay</button>
-      </form>
-      <div class="row">
-        <button class="primary" data-post="delay/enable">Enable delay</button>
-        <button data-post="delay/toggle">Toggle</button>
-        <button class="live" data-post="delay/disable">Return to live</button>
+      <div class="panel">
+        <h2 data-i18n="nav.platforms"></h2>
+        <ul class="list" id="overview-platforms"></ul>
       </div>
-      <p class="hint">Adding delay replays what viewers already saw. Removing it skips the
-        buffered part for good. Changes apply on the next keyframe. While the mode is
-        <strong>BUFFERING</strong>, viewers still see the stream <strong>without</strong> the new delay.</p>
+      <div class="panel">
+        <h2 data-i18n="overview.stream"></h2>
+        <dl class="figures">
+          <div><dt data-i18n="overview.uptime"></dt><dd id="uptime">–</dd></div>
+          <div><dt data-i18n="perf.in"></dt><dd id="in">–</dd></div>
+          <div><dt data-i18n="perf.out"></dt><dd id="out">–</dd></div>
+          <div><dt data-i18n="perf.cpu"></dt><dd id="cpu">–</dd></div>
+          <div><dt data-i18n="perf.memory"></dt><dd id="memory">–</dd></div>
+          <div><dt data-i18n="overview.active"></dt><dd id="active">–</dd></div>
+        </dl>
+        <h2 data-i18n="overview.events"></h2>
+        <ul class="list events" id="events"></ul>
+      </div>
     </section>
 
-    <section class="panel">
-      <h2>Buffer and resources</h2>
-      <dl class="figures">
-        <div><dt>Buffered</dt><dd id="buffered">0 s</dd></div>
-        <div><dt>Buffer memory</dt><dd id="buffer-bytes">0 MB</dd></div>
-        <div><dt>Process memory</dt><dd id="memory">–</dd></div>
-        <div><dt>CPU</dt><dd id="cpu">–</dd></div>
-        <div><dt>Incoming</dt><dd id="in">–</dd></div>
-        <div><dt>Outgoing</dt><dd id="out">–</dd></div>
-      </dl>
-      <div class="bar"><div id="buffer-bar"></div></div>
-      <p class="hint">OBS settings: Stream → Service “Custom”, Server <code id="server"></code>,
-        any stream key. Output → keyframe interval 2 s, H.264 and AAC. Leave OBS “Stream Delay” off.
-        No GPU is used by this application.</p>
-    </section>
-
-    <section class="panel wide">
-      <h2>Platforms</h2>
-      <table>
-        <thead><tr><th>Name</th><th>Server</th><th>Status</th><th>Bitrate</th><th>Uptime</th><th>Dropped</th><th></th></tr></thead>
-        <tbody id="platforms"></tbody>
-      </table>
-      <div class="row">
-        <button id="add-platform">Add platform</button>
-        <span class="spacer"></span>
-        <button id="start-outputs">Start output</button>
-        <button class="danger" id="stop-outputs">Stop output</button>
-        <button class="danger solid" id="emergency">Emergency stop</button>
+    <!-- Delay -->
+    <section class="page" data-name="delay">
+      <div class="panel wide">
+        <h2 data-i18n="delay.title"></h2>
+        <div class="row presets" data-presets></div>
+        <form class="row" id="custom-form">
+          <label for="custom" data-i18n="delay.custom"></label>
+          <input id="custom" type="number" min="1" step="1" required>
+          <button type="submit" data-i18n="delay.apply"></button>
+          <button type="button" class="protect" id="custom-protect" data-i18n="delay.applyProtected"></button>
+        </form>
+        <p class="hint" data-i18n="delay.rewind"></p>
+        <p class="hint" data-i18n="delay.protection"></p>
+        <p class="hint" data-i18n="delay.published"></p>
       </div>
     </section>
-  </main>
+
+    <!-- Platforms -->
+    <section class="page" data-name="platforms">
+      <div class="panel wide">
+        <table>
+          <thead><tr>
+            <th data-i18n="platform.name"></th><th data-i18n="platform.server"></th><th data-i18n="platform.status"></th>
+            <th data-i18n="platform.bitrate"></th><th data-i18n="overview.uptime"></th><th data-i18n="platform.dropped"></th><th></th>
+          </tr></thead>
+          <tbody id="platforms"></tbody>
+        </table>
+        <div class="row">
+          <button id="add-platform" data-i18n="platform.add"></button>
+          <span class="spacer"></span>
+          <button id="start-outputs" data-i18n="platform.start"></button>
+          <button class="danger" id="stop-outputs" data-i18n="platform.stop"></button>
+          <button class="danger solid" id="emergency" data-i18n="platform.emergency"></button>
+        </div>
+        <p class="hint" data-i18n="platform.testHint"></p>
+      </div>
+    </section>
+
+    <!-- OBS -->
+    <section class="page" data-name="obs">
+      <div class="panel">
+        <h2 data-i18n="obs.stream"></h2>
+        <p data-i18n="obs.setup"></p>
+        <p><code id="server"></code></p>
+        <p class="hint" data-i18n="obs.encoder"></p>
+      </div>
+      <div class="panel">
+        <h2>OBS WebSocket</h2>
+        <p id="obs-status">–</p>
+        <form id="obs-form">
+          <label class="check"><input id="obs-enabled" type="checkbox"> <span data-i18n="obs.enable"></span></label>
+          <label><span data-i18n="obs.address"></span><input id="obs-address" required></label>
+          <label><span data-i18n="obs.password"></span><input id="obs-password" type="password" autocomplete="off"></label>
+          <label class="check"><input id="obs-forget" type="checkbox"> <span data-i18n="obs.forget"></span></label>
+          <label class="check"><input id="obs-automation" type="checkbox"> <span data-i18n="obs.automation"></span></label>
+          <h2 data-i18n="obs.rules"></h2>
+          <div id="obs-rules"></div>
+          <datalist id="obs-scenes"></datalist>
+          <div class="row">
+            <button type="button" id="obs-add-rule" data-i18n="obs.addRule"></button>
+            <span class="spacer"></span>
+            <button type="submit" class="primary" data-i18n="action.save"></button>
+          </div>
+          <p class="hint" data-i18n="obs.ruleHint"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Transition screen -->
+    <section class="page" data-name="transition">
+      <div class="panel">
+        <form id="transition-form">
+          <label><span data-i18n="transition.text"></span><textarea id="t-text" rows="3" maxlength="300"></textarea></label>
+          <label><span data-i18n="transition.color"></span><input id="t-color" type="color"></label>
+          <label><span data-i18n="transition.logo"></span><input id="t-logo" placeholder="C:\caminho\logo.png"></label>
+          <label class="check"><input id="t-countdown" type="checkbox"> <span data-i18n="transition.countdown"></span></label>
+          <label class="check"><input id="t-startup" type="checkbox"> <span data-i18n="transition.startup"></span></label>
+          <div class="row">
+            <button type="button" id="t-preview" data-i18n="transition.preview"></button>
+            <span class="spacer"></span>
+            <button type="submit" class="primary" data-i18n="action.save"></button>
+          </div>
+          <p class="hint" data-i18n="transition.hint"></p>
+        </form>
+      </div>
+      <div class="panel"><img id="t-image" alt="" hidden></div>
+    </section>
+
+    <!-- Hotkeys -->
+    <section class="page" data-name="hotkeys">
+      <div class="panel wide">
+        <form id="hotkey-form">
+          <div id="hotkey-rows"></div>
+          <ul class="list error" id="hotkey-problems"></ul>
+          <div class="row">
+            <button type="button" id="hotkey-add" data-i18n="hotkey.add"></button>
+            <span class="spacer"></span>
+            <button type="submit" class="primary" data-i18n="action.save"></button>
+          </div>
+          <p class="hint" data-i18n="hotkey.hint"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Performance -->
+    <section class="page" data-name="performance">
+      <div class="panel wide">
+        <dl class="figures">
+          <div><dt data-i18n="perf.cpu"></dt><dd id="p-cpu">–</dd></div>
+          <div><dt data-i18n="perf.memory"></dt><dd id="p-memory">–</dd></div>
+          <div><dt data-i18n="perf.bufferMemory"></dt><dd id="buffer-bytes">–</dd></div>
+          <div><dt data-i18n="perf.in"></dt><dd id="p-in">–</dd></div>
+          <div><dt data-i18n="perf.out"></dt><dd id="p-out">–</dd></div>
+          <div><dt data-i18n="perf.repairs"></dt><dd id="repairs">–</dd></div>
+        </dl>
+        <p data-i18n="perf.capacity"></p>
+        <div class="bar"><div id="buffer-bar"></div></div>
+        <p class="hint" data-i18n="perf.gpu"></p>
+      </div>
+    </section>
+
+    <!-- Logs -->
+    <section class="page" data-name="logs">
+      <div class="panel wide">
+        <table><tbody id="log-rows"></tbody></table>
+        <p class="hint" data-i18n="logs.hint"></p>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="page" data-name="settings">
+      <div class="panel">
+        <form id="settings-form">
+          <label><span data-i18n="settings.language"></span>
+            <select id="s-language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option></select></label>
+          <label class="check" id="s-autostart-row"><input id="s-autostart" type="checkbox"> <span data-i18n="settings.autostart"></span></label>
+          <label class="check"><input id="s-minimized" type="checkbox"> <span data-i18n="settings.minimized"></span></label>
+          <label class="check"><input id="s-notifications" type="checkbox"> <span data-i18n="settings.notifications"></span></label>
+          <label class="check"><input id="s-sounds" type="checkbox"> <span data-i18n="settings.sounds"></span></label>
+          <label><span data-i18n="settings.defaultDelay"></span><input id="s-default" type="number" min="1" required></label>
+          <label><span data-i18n="settings.protectionDelay"></span><input id="s-protection" type="number" min="1" required></label>
+          <label><span data-i18n="settings.presets"></span><input id="s-presets" required></label>
+          <h2 data-i18n="settings.restart"></h2>
+          <label class="check"><input id="s-autooutputs" type="checkbox"> <span data-i18n="settings.autoOutputs"></span></label>
+          <label><span data-i18n="settings.maxDelay"></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
+          <label><span data-i18n="settings.maxMemory"></span><input id="s-maxmemory" type="number" min="32" max="8192" required></label>
+          <label><span data-i18n="settings.retryInitial"></span><input id="s-retry-initial" type="number" min="1" required></label>
+          <label><span data-i18n="settings.retryMax"></span><input id="s-retry-max" type="number" min="1" required></label>
+          <label><span data-i18n="settings.retryAttempts"></span><input id="s-retry-attempts" type="number" min="0" required></label>
+          <label><span data-i18n="settings.logLevel"></span>
+            <select id="s-loglevel"><option>debug</option><option>info</option><option>warn</option><option>error</option></select></label>
+          <div class="row"><span class="spacer"></span><button type="submit" class="primary" data-i18n="action.save"></button></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section class="page" data-name="about">
+      <div class="panel wide">
+        <h2>Live Delay Controller</h2>
+        <p><span data-i18n="about.version"></span> <span id="version">–</span></p>
+        <p data-i18n="about.text"></p>
+        <p class="hint" data-i18n="about.limits"></p>
+      </div>
+    </section>
+  </div>
 
   <dialog id="platform-dialog">
     <form id="platform-form" method="dialog">
-      <h2 id="dialog-title">Add platform</h2>
-      <label>Preset
+      <h2 id="dialog-title"></h2>
+      <label><span data-i18n="platform.preset"></span>
         <select id="preset">
-          <option value="">Custom RTMP/RTMPS</option>
+          <option value="" data-i18n="platform.custom"></option>
           <option value="rtmp://a.rtmp.youtube.com/live2" data-name="YouTube">YouTube Live</option>
           <option value="rtmp://live.twitch.tv/app" data-name="Twitch">Twitch</option>
           <option value="rtmps://live-api-s.facebook.com:443/rtmp" data-name="Facebook">Facebook Live</option>
-          <option value="" data-name="Kick">Kick (paste the server URL from your dashboard)</option>
+          <option value="" data-name="Kick">Kick</option>
         </select>
       </label>
-      <label>Name <input id="p-name" required maxlength="60"></label>
-      <label>Server URL <input id="p-url" required placeholder="rtmps://host/app" autocomplete="off"></label>
-      <label>Stream key <input id="p-key" type="password" autocomplete="off" spellcheck="false"></label>
-      <label class="check"><input id="p-reveal" type="checkbox"> Show key while typing</label>
-      <label class="check"><input id="p-enabled" type="checkbox" checked> Enabled</label>
-      <p class="hint">Preset addresses are common defaults; confirm them in the platform's own
-        dashboard. Keys are stored in Windows Credential Manager and are never sent back to this page.</p>
+      <label><span data-i18n="platform.name"></span><input id="p-name" required maxlength="60"></label>
+      <label><span data-i18n="platform.url"></span><input id="p-url" required placeholder="rtmps://host/app" autocomplete="off"></label>
+      <label><span data-i18n="platform.key"></span><input id="p-key" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="check"><input id="p-reveal" type="checkbox"> <span data-i18n="platform.reveal"></span></label>
+      <label class="check"><input id="p-enabled" type="checkbox" checked> <span data-i18n="platform.enabled"></span></label>
+      <p class="hint" data-i18n="platform.hint"></p>
       <p class="error" id="p-error" hidden></p>
       <div class="row">
         <span class="spacer"></span>
-        <button type="button" id="p-cancel">Cancel</button>
-        <button type="submit" class="primary">Save</button>
+        <button type="button" id="p-cancel" data-i18n="action.cancel"></button>
+        <button type="submit" class="primary" data-i18n="action.save"></button>
       </div>
     </form>
   </dialog>
@@ -110,8 +279,8 @@
     <p id="confirm-text"></p>
     <form method="dialog" class="row">
       <span class="spacer"></span>
-      <button value="no" autofocus>Cancel</button>
-      <button value="yes" class="danger solid" id="confirm-yes">Confirm</button>
+      <button value="no" autofocus data-i18n="action.cancel"></button>
+      <button value="yes" class="danger solid" data-i18n="action.confirm"></button>
     </form>
   </dialog>
 </body>
