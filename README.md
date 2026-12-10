@@ -9,38 +9,46 @@ H.264/AAC packets and republishes them to one or more RTMP/RTMPS destinations.
 Changing the delay moves a read position inside that buffer; nothing is
 re-encoded and no output session is restarted.
 
-> **Status: pre-release.** The delay engine is tested locally with FFmpeg playing
-> OBS and local servers playing the platforms. It has **not** yet been verified
-> with a real OBS session or with YouTube, Twitch, Kick or Facebook. Try it on a
-> private or unlisted broadcast before relying on it. See
-> [ROADMAP.md](ROADMAP.md).
+> **Status: experimental pre-release.** Tested locally with FFmpeg and local
+> servers, and with OBS Studio 32 (x264 and AMD AMF) publishing to a local
+> destination. **YouTube, Twitch, Kick and Facebook have not been verified.** Try
+> it on a private or unlisted broadcast first. See
+> [compatibility](docs/compatibility.md) and [ROADMAP.md](ROADMAP.md).
 
 ## What works
 
 - Enable, disable and change delay during a stream (presets or custom)
+- Stream sniping protection: no gameplay younger than the delay is sent, with a
+  transition screen while it accumulates
 - Several destinations at once, each with its own queue and reconnection
 - RTMP and RTMPS
-- Global hotkeys, local HTTP API, web dashboard
-- Stream keys kept in Windows Credential Manager
+- Window with Portuguese and English interface, tray icon, global hotkeys, local
+  HTTP API
+- OBS WebSocket status and optional per-scene rules
+- Stream keys and passwords kept in Windows Credential Manager
 
-Not available yet: native window and tray icon, installer, transition screen,
-OBS WebSocket integration, gradual speed-up or slow-down.
+Not available yet: gradual speed-up or slow-down, background image or animation
+on the transition screen, HEVC and AV1, automatic updates.
 
 ## Install
 
-Requires Windows 10 or 11. Until a release is published, build from source with
-Go 1.26 or newer:
+Requires Windows 10 or 11 with the WebView2 runtime (included in Windows 11).
+Until a release is published, build from source with Go 1.26 or newer:
 
 ```powershell
 winget install GoLang.Go
 git clone https://github.com/Y4GoD957/live-delay-controller.git
 cd live-delay-controller
-go build -o bin\ldc.exe .\cmd\ldc
+go build -ldflags "-H windowsgui" -o bin\ldc.exe .\cmd\ldc
 .\bin\ldc.exe
 ```
 
-A console window opens and the dashboard opens in your browser. **Closing the
-console ends the broadcast**; closing the browser tab does not.
+The window opens and an icon appears next to the clock. **Closing the window does
+not stop the broadcast**; *Exit* in the tray menu does, and asks first while you
+are on air. Starting the program again just shows the window.
+
+Killing the process, shutting Windows down or losing the network interrupts the
+stream.
 
 ## Set up OBS
 
@@ -50,41 +58,57 @@ Do this before going live:
    Stream Key: anything (for example `obs`).
 2. **Settings > Output**: H.264 encoder, AAC audio, **keyframe interval 2 s**.
 3. **Settings > Advanced > Stream Delay**: leave **disabled**.
-4. In the dashboard, *Add platform* with the server URL and stream key from each
-   platform.
+4. In the application, *Platforms > Add platform* with the server URL and stream
+   key from each platform. Type the key only there.
 5. *Start Streaming* in OBS. The platforms connect automatically.
 
 When you stop streaming in OBS, delayed content that is still buffered is sent
 first; the platform sessions close 30 seconds after the last frame.
 
+To show the OBS scene and use scene rules, enable *Tools > WebSocket Server
+Settings* in OBS and enter the password on the *OBS* page. The application only
+reads from OBS: it never starts, stops or changes anything there.
+
 ## Using delay
 
-| Key | Default action          |
-|-----|-------------------------|
-| F6  | 30 s delay              |
-| F7  | 60 s delay              |
-| F8  | 120 s delay             |
-| F9  | Return to live          |
-| F10 | Toggle                  |
+| Shortcut      | Default action    |
+|---------------|-------------------|
+| Ctrl+Alt+F6   | 30 s delay        |
+| Ctrl+Alt+F7   | 60 s delay        |
+| Ctrl+Alt+F8   | 120 s delay       |
+| Ctrl+Alt+F9   | Return to live    |
+| Ctrl+Alt+F10  | Toggle delay      |
+| Ctrl+Alt+F11  | Toggle protection |
 
-While the application runs, these keys are captured system-wide: games will not
-receive them. Change or remove them in the settings file.
+Change them on the *Hotkeys* page. They are registered with the Windows hotkey
+API: while the application runs, the combination is delivered only to it and the
+focused game does not receive it. No keyboard hook or injection is used. They
+have not been tried inside games, with anti-cheat software or with elevated
+programs focused.
 
 How changes behave:
 
 - **Adding delay replays** content viewers already saw.
 - **Removing delay skips** the buffered content permanently.
 - Changes take effect on the next keyframe (up to 2 s with the setting above).
-- If you ask for more delay than has been buffered, the mode shows **BUFFERING**
+- Without protection, asking for more delay than is buffered shows **BUFFERING**
   and viewers **do not have the new delay yet**.
-- Setting a delay before the stream starts sends nothing until it has
-  accumulated, and a platform may drop a silent connection.
+
+### Stream sniping protection
+
+With protection on, gameplay younger than the requested delay never leaves your
+computer: the transition screen is sent until enough has accumulated. It stays on
+across reconnections and errors until you turn it off.
+
+It cannot recall what was already sent, and each platform adds its own latency on
+top of this delay.
 
 ## Settings
 
 `%APPDATA%\LiveDelayController\config.json`, created on first run (see
-[config/config.example.json](config/config.example.json)). Restart after editing.
-Logs are in the `logs` folder beside it.
+[config/config.example.json](config/config.example.json)). Most settings can
+be changed in the application; restart after editing the file by hand. Logs are
+in the `logs` folder beside it.
 
 The buffer always keeps up to `maxDelaySeconds` (default 300) of video, so memory
 use is roughly bitrate × duration: about 300 MB at 8 Mbps. `maxBufferMB` is a hard

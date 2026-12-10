@@ -22,6 +22,8 @@ localhost are refused.
 | POST   | `/api/delay/set`        | `{"seconds": 45}` (0 returns to live)  |
 | POST   | `/api/delay/disable`    |                                        |
 | POST   | `/api/delay/toggle`     |                                        |
+| POST   | `/api/delay/increase`   | next preset up                         |
+| POST   | `/api/delay/decrease`   | next preset down                       |
 | POST   | `/api/protection/enable`  | optional `{"seconds": 120}`          |
 | POST   | `/api/protection/disable` | keeps the delay                      |
 | POST   | `/api/protection/toggle`  |                                      |
@@ -32,6 +34,16 @@ localhost are refused.
 | POST   | `/api/platforms`        | platform                               |
 | PUT    | `/api/platforms/{id}`   | platform; omit `streamKey` to keep it  |
 | DELETE | `/api/platforms/{id}`   |                                        |
+| POST   | `/api/platforms/{id}/test` | network and TLS check, publishes nothing |
+| GET    | `/api/settings`         |                                        |
+| PUT    | `/api/settings`         | settings; omitted fields are kept      |
+| GET    | `/api/hotkeys/problems` | shortcuts that could not be registered |
+| GET    | `/api/obs`              | settings and connection status         |
+| PUT    | `/api/obs`              | settings; `password` is write-only     |
+| GET    | `/api/autostart`        |                                        |
+| PUT    | `/api/autostart`        | `{"enabled": true}`                    |
+| GET    | `/api/logs`             | recent records                         |
+| GET    | `/api/about`            |                                        |
 | POST   | `/api/outputs/start`    |                                        |
 | POST   | `/api/outputs/stop`     | `{"confirm": true}` (ends broadcast)   |
 
@@ -41,7 +53,8 @@ Platform body:
 { "name": "My server", "url": "rtmp://host/app", "streamKey": "...", "enabled": true }
 ```
 
-Stream keys are write-only: no response ever contains one.
+Stream keys and the OBS WebSocket password are write-only: no response ever
+contains one.
 
 Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 
@@ -95,10 +108,14 @@ delay; use `/api/delay/disable` to return to live.
 ## Integrations
 
 `scripts/ldc-control.ps1` wraps these routes and reads the token itself. Actions:
-`enable [seconds]`, `disable`, `toggle`, `protect [seconds]`, `unprotect`,
-`toggle-protection`, `status`.
+`enable [seconds]`, `disable`, `toggle`, `increase`, `decrease`,
+`protect [seconds]`, `unprotect`, `toggle-protection`, `status`.
 
-**Elgato Stream Deck**: add a *System > Open* action, or any plugin able to run a
+**Elgato Stream Deck, simplest setup**: add a *System > Hotkey* action with one
+of the application's global shortcuts (for example Ctrl+Alt+F11 for
+protection). No script or token is involved. The button does not show the state.
+
+**Elgato Stream Deck, with a script**: add a *System > Open* action, or any plugin able to run a
 command, with:
 
 ```
@@ -110,7 +127,9 @@ pwsh -NoProfile -WindowStyle Hidden -File C:\path\to\ldc-control.ps1 enable 60
 
 Use `powershell` instead of `pwsh` if PowerShell 7 is not installed.
 
-These two setups have not been tested with the actual products yet.
+None of these setups has been tested with the actual products yet. A dedicated
+Stream Deck plugin that shows the delay state on a key is possible with the
+routes above (`GET /api/delay`) but has not been built.
 
 **curl**:
 
