@@ -1,0 +1,53 @@
+# Build output
+/bin/
+/dist/
+/build/
+*.exe
+*.dll
+*.so
+*.dylib
+*.msi
+*.syso
+
+# Go
+*.test
+*.out
+coverage.*
+*.prof
+/vendor/
+go.work
+go.work.sum
+
+# Frontend
+node_modules/
+/web/dist/
+
+# Secrets and local configuration. Only *.example files may be committed.
+.env
+.env.*
+!.env.example
+config/*.local.*
+config/config.json
+config/platforms.json
+*.key
+*.pem
+*.pfx
+
+# Logs and local media (may contain private content)
+*.log
+logs/
+*.flv
+*.mp4
+*.mkv
+*.ts
+*.h264
+*.aac
+/testdata/generated/
+
+# Editors and OS
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store
+.claude/settings.local.json
