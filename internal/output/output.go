@@ -2,6 +2,7 @@ package output
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 const (
 	connectTimeout  = 10 * time.Second
 	writeTimeout    = 10 * time.Second
+	stopTimeout     = 2 * time.Second
 	messageStreamID = 0x1000000
 	dataChunkStream = 4
 
@@ -41,7 +43,8 @@ const (
 type Policy struct {
 	InitialBackoff time.Duration
 	MaxBackoff     time.Duration
-	MaxAttempts    int // consecutive failures before giving up; 0 retries forever
+	MaxAttempts    int         // consecutive failures before giving up; 0 retries forever
+	TLSConfig      *tls.Config // for RTMPS; nil verifies against the system roots
 }
 
 // DefaultPolicy retries forever with exponential backoff.
@@ -201,13 +204,17 @@ func (o *Output) publish(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
-	client := &gortmplib.Client{URL: u, Publish: true}
+	client := &gortmplib.Client{URL: u, Publish: true, TLSConfig: o.policy.TLSConfig}
 	connectCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
 	if err := client.Initialize(connectCtx); err != nil {
 		return false, fmt.Errorf("connect: %w", err)
 	}
 	defer client.Close()
+
+	// a write blocked on a stalled server must not delay Stop
+	stopClose := context.AfterFunc(ctx, func() { time.AfterFunc(stopTimeout, client.Close) })
+	defer stopClose()
 
 	// the server sends acknowledgements and pings that must be consumed
 	readErr := make(chan error, 1)

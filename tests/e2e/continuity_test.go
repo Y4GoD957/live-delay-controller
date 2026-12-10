@@ -80,7 +80,7 @@ type harness struct {
 	rtmpURL  string
 }
 
-func newHarness(t *testing.T) *harness {
+func newHarness(t *testing.T, options ...func(*app.Options)) *harness {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	if testing.Verbose() {
@@ -88,14 +88,18 @@ func newHarness(t *testing.T) *harness {
 	}
 
 	src := &source{packets: map[hash]*media.Packet{}, repeats: map[hash]bool{}}
-	pipeline := app.New(app.Options{
+	opts := app.Options{
 		Ingest:   ingest.Config{App: "live"},
 		MaxDelay: time.Minute,
 		MaxBytes: 256 << 20,
 		Retry:    output.Policy{InitialBackoff: 200 * time.Millisecond, MaxBackoff: time.Second},
 		Logger:   log,
 		OnIngest: src.observe,
-	})
+	}
+	for _, o := range options {
+		o(&opts)
+	}
+	pipeline := app.New(opts)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
