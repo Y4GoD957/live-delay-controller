@@ -1,0 +1,96 @@
+# Work checkpoint
+
+Written so a later session can resume without rebuilding the history. Last update:
+2026-12-11.
+
+## State
+- Published: v0.1.0-alpha.4 (tag at `b3536aa`). Alpha.5 is **not** started; it is
+  gated on #48 (see below).
+- Soak, alpha.4 (run 48849527574, steps A to C): **passed** (17595, 53921 and 107952
+  frames decoded, 0 error lines, 0 timeline repairs). Steps D, E, L not run.
+- Soak, alpha.3 (run 48812946457): A to D passed; E (3 h) **failed** (#48); L
+  (5 h 30 min) was still running at last look.
+- Artifacts of the failed 3 h run: `soak-E` of run 48812946457 (decoder.log,
+  events.log, samples.csv, summary.md).
+
+## Findings on #48 (confirmed from the artifact; cause not yet known)
+- Every warning is on `stream 0` (video) of the `healthy-decoder` destination,
+  which decodes with `ffmpeg -map 0 -f null -`. There are 1198, one per 3 time
+  base ticks, from 329130 to 332723, i.e. one cluster of about 3594 ticks. At 60
+  fps that is about 60 s: the length of the protection window.
+- It lines up with the only entry into protection from an **already applied
+  smaller delay** (state `arming`, samples at 5545 s: delay 30 s, protection
+  requested 60 s). The other five cycles enter protection from live and did not
+  warn. The publisher reconnection (5629.9 s) was inside that window but is not
+  its start.
+- The tool's own DTS count compares per destination packets, not what the decoder
+  does after decoding, which is why it says 0.
+- The 3308 ms "media away from real time" is reported at 10800 s, after the last
+  reconnection at 10733 s; not yet explained.
+- Memory: private 705.5 to 714.5 MB, buffer flat at 451.9 MB, heap live flat;
+  +10.6 MB/h is a slope over a run that was still filling, not shown to be a leak.
+
+## Reproducer attempt
+`tests/e2e/arming_test.go` raises protection from an applied delay (arming state
+seen) with short times and decodes the recording: **it passes** (no equal DTS, no
+decoder error). So the short FLV path does not reproduce it. A second test, `TestProtectionRaisedFromAnAppliedDelayLiveDecoder`, uses 720p60, 6 Mbit/s, B-frames and a live FFmpeg RTMP decoder with `-map 0 -f null -` as the soak does (delay 4 s, then protection 25 s): **0 warnings**. Both pass, so neither reproduces #48. Untested differences:
+the soak's decoder reads the live RTMP stream, at 720p60 6 Mbit/s with B-frames
+unknown, and a 60 s screen at the real frame rate.
+
+## Running now
+- Alpha.4 progressive soak, run 48862203035 (branch `test/protect-from-delay`, harness
+  with the copy-mode output): short A to C, then D (1 h), E (3 h), L (5 h 30 min) as
+  separate jobs. Read with `gh run view 48862203035`.
+- Alpha.3 step L, run 48812946457, ends about 21:50 UTC.
+- PR #50 (tests, checkpoint, harness change) waits for CI.
+
+## Extensibility and personalization workstream (requested 2026-12-11)
+Separate branches, no change to the media engine. Status: **audit only, nothing
+implemented yet.**
+
+Hotkeys, audited in the code (not yet in the packaged interface):
+- Already there: a graphical table in *Settings*, key capture, add, remove, enable
+  per row, restore defaults, duplicate detection that blocks saving, a test mode
+  that records presses, and persistence (`config.Hotkeys`, in backups).
+- Six actions only: enable (with seconds), disable (return to live), toggle,
+  protect (**toggles** protection), increase, decrease.
+- Missing against the request: separate protection on and off, show or hide the
+  window, compact mode, always-on-top, diagnostics and chat pages, delay presets
+  as actions, hotkey profiles, a warning for risky shortcuts, scope column.
+- Next step: extend `config.HotkeyActions` and `cmd/ldc/hotkeys.go` (the action
+  table) and `HOTKEY_ACTIONS` in `js/hotkeys.js`; a toggle that can switch
+  protection off needs explicit opt-in.
+
+### Elgato Stream Deck (requested 2026-12-11) - not started
+Two optional paths, neither required by the application: a native plugin (official
+SDK, packaged as `.streamDeckPlugin`, bidirectional state) and plain hotkeys through
+the standard Stream Deck hotkey action. Decisions already fixed by the request:
+- Commands go through the same validated handlers as the interface and hotkeys; no
+  second control path; risky actions (protection off, disconnecting a destination)
+  need explicit confirmation or hold-to-confirm; buttons show the engine's actual
+  state (PROTECTED only when enforced), never a locally toggled flag.
+- Pairing is explicit and revocable, over the existing authenticated localhost API;
+  no shared secret in the public plugin; credentials in the Windows credential store.
+- A versioned state-event stream is the prerequisite on the application side.
+- Marketplace publication, developer accounts, agreements and fees need the
+  maintainer's explicit approval. No hardware compatibility is claimed without the
+  device; simulated events are reported as simulated.
+- Order: after #48 and #24; ship in a later experimental release, not alpha.5.
+
+Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
+Aitum Multistream research (needs the official documentation; no undocumented API
+is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
+and Streamer.bot contract on the existing local API.
+
+## Next actions
+1. Run the same arming scenario at 720p60 against a live FFmpeg RTMP decoder like
+   the soak's (`-listen 1 ... -map 0 -f null -`), with a 30 s delay then protection
+   60 s. If it reproduces, capture the packets (`ffprobe -show_packets`) of the
+   window to see whether DTS repeats in the application output.
+2. If the application output is strictly increasing, the warning is an FFmpeg CFR
+   artifact: change the soak decoder (e.g. `-vsync passthrough`) and add a check
+   that the tool compares packet DTS strictly; keep the failed evidence.
+3. If it repeats, fix the engine at the screen/arming hand-over with a failing
+   unit test first.
+4. Only then run alpha.4 through D (1 h) and beyond (`long=true`).
+5. #24 (native exit flakiness), then the remaining alpha.5 items.
