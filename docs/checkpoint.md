@@ -183,6 +183,17 @@ of compact mode (header pin button, any mode, remembered in `window.json`; nativ
 window, kept after close/reopen, kept when leaving compact). Not covered: a crashing window process,
 installer/upgrade path with these shortcuts, screen scaling, a physical keyboard, full-screen games.
 
+**Persistent integration credentials + Settings > Integrations (branch `feature/integration-credentials`):**
+`integrations.json` (versioned, atomic, hashes only, outside settings/backups), rotate, revoke,
+last-used and "connected" (used within 30 s) state, fail-closed on damage, issuing/rotating/revoking only
+with the window's token and `confirmSensitive` for the sensitive scope; window scope runs window commands
+through the catalog (409 when no window is open) and nothing of the desktop channel. Tested: unit/race
+(survival of scopes, revocation and rotation, damaged and truncated files, failed writes, concurrency,
+isolation), browser (authorize, review, one-time token, replace, revoke, sensitive not default). Not done:
+pairing protocol for plugins, persistence of "last used" is rate limited (once a minute), file ACL is the
+profile folder's. **#48 new evidence:** alpha.3 step L (5 h 30) failed with the same signature as E (33425
+lines in two clusters tied to long protection entries); commented on #48; both failed artifacts kept.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
