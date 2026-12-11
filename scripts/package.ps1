@@ -57,6 +57,9 @@ try {
         $notices.Add("`n==== $name ====`n")
         foreach ($file in $licenses) { $notices.Add((Get-Content $file.FullName -Raw)) }
     }
+    # the interface icons
+    $notices.Add("`n==== Lucide icons ====`n")
+    $notices.Add((Get-Content internal\web\static\lucide.LICENSE.txt -Raw))
     Set-Content "$app\THIRD_PARTY_NOTICES.txt" $notices
 
     Compress-Archive "$app\*" "$dist\LiveDelayController-$Version-portable.zip"
