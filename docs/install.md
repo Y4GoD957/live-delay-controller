@@ -5,8 +5,8 @@ Windows 11).
 
 ## Get the files
 
-The repository is private: sign in to GitHub with an account that has access and
-open **Releases**, or run:
+Open the project's **Releases** page (if the repository is private, sign in with
+an account that has access), or run:
 
 ```powershell
 gh release download v0.1.0-alpha.2 --repo Y4GoD957/live-delay-controller --dir ldc
