@@ -47,6 +47,8 @@ type IngestStatus struct {
 	BitrateBps    float64 `json:"bitrateBps"`
 	Server        string  `json:"server"` // URL to configure in OBS
 	LastError     string  `json:"lastError,omitempty"`
+	// KeyframeSeconds is the measured keyframe interval; 0 while unknown.
+	KeyframeSeconds float64 `json:"keyframeSeconds"`
 }
 
 // PlatformStatus is a platform and its output. It never includes the key.
@@ -234,6 +236,7 @@ func (c *Controller) Status() Status {
 	}
 	if ingest.Publishing {
 		is.UptimeSeconds = time.Since(ingest.Since).Seconds()
+		is.KeyframeSeconds = ingest.KeyframeInterval.Seconds()
 	}
 
 	return Status{
