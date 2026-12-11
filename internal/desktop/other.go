@@ -28,6 +28,9 @@ func Alert(string, string) {}
 // Choose cannot ask here and cancels.
 func Choose(string, string) Answer { return Cancel }
 
+// SystemVersion is unknown here.
+func SystemVersion() string { return "" }
+
 // WebViewVersion finds no runtime here.
 func WebViewVersion() string { return "" }
 

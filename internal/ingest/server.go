@@ -34,6 +34,9 @@ type Status struct {
 	Since         time.Time
 	BytesReceived uint64
 	LastError     string
+	// KeyframeInterval is the distance between the last two video keyframes,
+	// which is where a delay change can happen. Zero until there are two.
+	KeyframeInterval time.Duration
 }
 
 // Server accepts one publisher at a time.
@@ -47,6 +50,10 @@ type Server struct {
 	active  *gortmplib.ServerConn
 	since   time.Time
 	lastErr string
+
+	keyed    bool          // a keyframe was seen in this session
+	lastKey  time.Duration // its timestamp
+	interval time.Duration
 }
 
 // New returns a server that hands every received packet to sink. sink is called
@@ -64,6 +71,7 @@ func (s *Server) Status() Status {
 	if s.active != nil {
 		st.Publishing = true
 		st.Since = s.since
+		st.KeyframeInterval = s.interval
 		st.BytesReceived = s.active.BytesReceived()
 	}
 	return st
@@ -154,9 +162,23 @@ func (s *Server) handle(conn net.Conn) error {
 			return err
 		}
 		if p != nil {
+			s.observe(p)
 			s.sink(p)
 		}
 	}
+}
+
+// observe measures the keyframe interval of what is being received.
+func (s *Server) observe(p *media.Packet) {
+	if !p.IsVideoKeyframe() {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.keyed && p.DTS > s.lastKey {
+		s.interval = p.DTS - s.lastKey
+	}
+	s.keyed, s.lastKey = true, p.DTS
 }
 
 func (s *Server) authorized(path string) bool {
@@ -177,6 +199,7 @@ func (s *Server) claim(sc *gortmplib.ServerConn) (uint64, bool) {
 	s.active = sc
 	s.since = time.Now()
 	s.lastErr = ""
+	s.keyed, s.interval = false, 0
 	s.session++
 	return s.session, true
 }

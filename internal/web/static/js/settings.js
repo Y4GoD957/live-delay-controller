@@ -116,3 +116,47 @@ PAGES.settings = {
 async function loadVersion() {
   text("version", (await request("GET", "about")).version || "–");
 }
+
+// ---- backup ----
+
+function backupResult(message, tone) {
+  text("backup-result", message);
+  $("backup-result").dataset.tone = tone;
+  $("backup-result").hidden = false;
+}
+
+$("backup-export").onclick = async () => {
+  try {
+    const data = JSON.stringify(await request("GET", "backup"), null, 2);
+    const url = URL.createObjectURL(new Blob([data + "\n"], { type: "application/json" }));
+    element("a", { href: url, download: "live-delay-controller-settings-" + new Date().toISOString().slice(0, 10) + ".json" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    backupResult(t("backup.exported"), "info");
+  } catch (error) {
+    backupResult(error.message, "bad");
+  }
+};
+
+$("backup-import").onclick = () => $("backup-file").click();
+
+$("backup-file").onchange = async () => {
+  const [file] = $("backup-file").files;
+  $("backup-file").value = ""; // choosing the same file again must work
+  if (!file) return;
+  let backup;
+  try {
+    if (file.size > 200000) throw new Error();
+    backup = JSON.parse(await file.text());
+  } catch {
+    backupResult(t("backup.invalid"), "bad");
+    return;
+  }
+  if (!(await confirmAction(fill("backup.confirm", { file: file.name }), t("backup.import")))) return;
+  try {
+    const { needKey } = await request("POST", "backup", backup);
+    await loadSettings();
+    backupResult(needKey.length ? fill("backup.needKey", { names: needKey.join(", ") }) : t("backup.imported"), needKey.length ? "warn" : "info");
+  } catch (error) {
+    backupResult(error.message === "busy" ? t("backup.busy") : t("backup.refused") + " " + error.message, "bad");
+  }
+};

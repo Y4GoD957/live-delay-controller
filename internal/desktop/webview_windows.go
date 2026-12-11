@@ -1,6 +1,11 @@
 package desktop
 
-import "golang.org/x/sys/windows/registry"
+import (
+	"fmt"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
 
 const (
 	webViewClient = `Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
@@ -8,6 +13,12 @@ const (
 	mbYesNoCancel = 0x3
 	idNo          = 7
 )
+
+// SystemVersion names the version of Windows, for diagnostics.
+func SystemVersion() string {
+	v := windows.RtlGetVersion()
+	return fmt.Sprintf("Windows %d.%d build %d", v.MajorVersion, v.MinorVersion, v.BuildNumber)
+}
 
 // WebViewVersion returns the version of the installed WebView2 runtime, or "".
 func WebViewVersion() string {
