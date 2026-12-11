@@ -28,14 +28,19 @@ everything needed. Inno Setup is used only at build time.
 The portable ZIP needs no installation. It uses the same per-user settings folder
 as the installed version.
 
-## Updates are manual
+## Updates
+
+Versions after `0.1.0-alpha.3` update from *About > Updates*
+([ADR 0005](adr/0005-graphical-updates.md)). The updater needs a release to carry
+`LiveDelayController-<version>-setup.exe` and `SHA256SUMS.txt`, both exactly
+under those names; otherwise it ignores the release.
+
+By hand, which is the only way from `0.1.0-alpha.3` or earlier:
 
 1. Stop streaming and choose *Exit* in the tray menu.
 2. Download the new installer or ZIP from the repository's releases.
 3. Compare `Get-FileHash <file>` with `SHA256SUMS.txt`.
 4. Run the installer, or replace the files of the portable folder.
-
-There is no automatic update check: it is not implemented.
 
 ## Code signing
 
