@@ -114,7 +114,8 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 	p := startProcess(a.t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port},
 		bin, "ui", "-config", filepath.Join(a.dir, "config.json"))
 	b := attach(a.t, port)
-	b.until("the interface in the window", "document.querySelector('#page-title') && document.querySelector('#page-title').textContent")
+	// the navigation exists in every version; the title once it has started
+	b.until("the interface in the window", "document.querySelector('nav') && document.readyState === 'complete' && (document.querySelector('#page-title')?.textContent ?? true)")
 	var handle windows.HWND
 	waitUntil(a.t, 10*time.Second, "the native window", func() bool {
 		handle = windowOf(p.cmd.Process.Pid, "")
