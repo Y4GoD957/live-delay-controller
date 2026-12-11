@@ -15,6 +15,12 @@ still report `protected` for its own.
 Use the *Platforms* page instead: OBS encodes once and this application fans the
 same stream out, with one queue and reconnection per destination.
 
+[Restream](https://restream.io) and similar services receive one stream and
+forward it. To keep the delay, add the service's server address and key as a
+destination on the *Platforms* page; the delayed stream then goes to the service.
+Pointing OBS at the service directly skips the delay. This was not tested with a
+real account.
+
 A plugin could be pointed at the local ingest, but the ingest accepts a single
 publisher, so it brings no benefit.
 
