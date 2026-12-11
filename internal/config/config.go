@@ -30,6 +30,9 @@ type Hotkey struct {
 	Seconds int    `json:"seconds,omitempty"`
 	// Disabled keeps the binding in the file without registering it.
 	Disabled bool `json:"disabled,omitempty"`
+	// Confirmed is the user's choice, made in the settings screen, to let this
+	// shortcut remove protection. It is never taken from an imported backup.
+	Confirmed bool `json:"confirmed,omitempty"`
 }
 
 // HotkeyActions are the actions a shortcut can run.

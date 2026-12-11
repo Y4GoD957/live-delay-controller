@@ -90,6 +90,23 @@ not bind a `protection` command unless the user chose it.
 `POST /api/window/command` and `/api/window/ack` move the open window (see the
 checkpoint); they answer 409 when no window carried the command out.
 
+## Integration credentials and scopes
+
+The token in `config` belongs to the application window: it can do everything the
+window can, including remove protection. Anything that runs as the same Windows user
+can read it, so it is **not** proof that the user agreed to anything, and localhost
+binding does not change that. Plugins, scripts and control surfaces should use their
+own credential instead (`api.Grants`): revocable, shown once, stored only as a hash,
+limited to scopes `read`, `delay`, `protect`, `window`, `sensitive`.
+
+A credential reaches only what its scopes name; every other route answers 403. The
+older routes (`/api/delay/*`, `/api/protection/*`) are answered through the command
+catalog for it, so a credential without `sensitive` cannot go live, drop protection
+or lower the delay protection holds, whatever the request body says. **Not yet
+available:** a screen to issue credentials and persistence (a restart revokes them
+all), so no plugin can pair yet. A malicious process of the same user that can read
+the window's token is not stopped by this.
+
 ## Metrics and profiling
 
 `/api/metrics` includes CPU (100 is one logical processor), working set

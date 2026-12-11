@@ -26,6 +26,7 @@ type server struct {
 	control *control.Controller
 	token   string
 	extras  Extras
+	grants  *Grants
 }
 
 // Autostart turns starting with the operating system on and off.
@@ -47,6 +48,8 @@ type Extras struct {
 	Autostart Autostart
 	Updates   *update.Updater
 	Diagnose  func() Diagnosis
+	// Grants holds the credentials of integrations. Left empty, there are none.
+	Grants *Grants
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
 	Profiling bool
@@ -61,7 +64,10 @@ type Diagnosis struct {
 // Handler serves the API and, if ui is not nil, the static interface.
 // Every /api route except health requires the bearer token.
 func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.Handler {
-	s := &server{control: c, token: token, extras: extras}
+	if extras.Grants == nil {
+		extras.Grants = &Grants{}
+	}
+	s := &server{control: c, token: token, extras: extras, grants: extras.Grants}
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/status", s.get(func() any { return c.Status() }))
@@ -174,11 +180,17 @@ func secured(next http.Handler) http.Handler {
 func (s *server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 {
-			writeError(w, http.StatusUnauthorized, "missing or invalid token")
+		if ok && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 {
+			next.ServeHTTP(w, r) // the interface's own credential
 			return
 		}
-		next.ServeHTTP(w, r)
+		if ok {
+			if g := s.grants.find(token); g != nil {
+				s.scoped(w, r, g, next)
+				return
+			}
+		}
+		writeError(w, http.StatusUnauthorized, "missing or invalid token")
 	})
 }
 
@@ -195,6 +207,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 
 func fail(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, control.ErrForbidden):
+		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, control.ErrNoWindow):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, control.ErrInvalid):

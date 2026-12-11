@@ -42,7 +42,7 @@ func (s *server) runCommand(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &args) {
 		return
 	}
-	if err := s.control.Execute(r.PathValue("id"), args); err != nil {
+	if err := s.control.ExecuteExternal(r.PathValue("id"), args); err != nil {
 		fail(w, err)
 		return
 	}

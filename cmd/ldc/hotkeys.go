@@ -90,7 +90,12 @@ func commandFor(h config.Hotkey) (id string, args control.Args, ok bool) {
 	case "decrease":
 		return "delay.decrease", nil, true
 	case "protect":
-		return "protection.toggle", nil, true
+		// the old toggle could also remove protection: it only arms it until the
+		// user confirms it in the settings
+		if h.Confirmed {
+			return "protection.toggle", nil, true
+		}
+		return "protection.enable", seconds, true
 	case "protectOn":
 		return "protection.enable", seconds, true
 	case "protectOff":
@@ -173,7 +178,12 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 		if !ok {
 			continue // rejected by settings validation
 		}
-		action := func() error { return c.Execute(id, args) }
+		action := func() error {
+			if id == "protection.disable" && !h.Confirmed {
+				return fmt.Errorf("%w: confirm this shortcut in the settings to let it remove protection", control.ErrForbidden)
+			}
+			return c.ExecuteAllowing(id, args, h.Confirmed)
+		}
 
 		var last time.Time
 		bindings = append(bindings, hotkeys.Binding{Combo: combo, Label: h.Keys, Action: func() {

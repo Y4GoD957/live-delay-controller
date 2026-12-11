@@ -105,6 +105,11 @@ func (c *Controller) Import(b Backup) (Imported, error) {
 	next.Transition.LogoPath, next.Transition.ImagePath, next.Transition.AudioPath =
 		c.cfg.Transition.LogoPath, c.cfg.Transition.ImagePath, c.cfg.Transition.AudioPath
 	next.OBS = b.OBS
+	// a file must not grant what only the user may: shortcuts that remove
+	// protection have to be confirmed again on this computer
+	for i := range next.Hotkeys {
+		next.Hotkeys[i].Confirmed = false
+	}
 
 	next.Platforms = slices.Clone(c.cfg.Platforms)
 	var changed []config.Platform

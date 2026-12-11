@@ -29,6 +29,8 @@ type fixture struct {
 	handler http.Handler
 	path    string
 	store   *secrets.Memory
+	control *control.Controller
+	grants  *Grants
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -46,7 +48,8 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, handler: Handler(c, token, nil, Extras{}), path: path, store: store}
+	grants := &Grants{}
+	return &fixture{t: t, handler: Handler(c, token, nil, Extras{Grants: grants}), path: path, store: store, control: c, grants: grants}
 }
 
 func (f *fixture) do(method, path, body, auth string) (int, string) {
@@ -278,4 +281,12 @@ func TestCommandCatalogOverTheAPI(t *testing.T) {
 	if code, _ := f.do("POST", "/api/commands/delay.toggle", "", ""); code != http.StatusUnauthorized {
 		t.Errorf("without a token: got %d, want 401", code)
 	}
+}
+
+func TestTokenDoesNotGrantProtectionRemoval(t *testing.T) {
+	f := newFixture(t)
+	for _, id := range []string{"protection.disable", "protection.toggle", "delay.live"} {
+		f.expect(http.StatusForbidden, "POST", "/api/commands/"+id, "")
+	}
+	f.expect(http.StatusOK, "POST", "/api/commands/delay.toggle", "") // ordinary commands still work
 }
