@@ -71,6 +71,9 @@ jobs:
           $out = & ./build/app/LiveDelayController.exe -version | Out-String
           if ($out.Trim() -ne "0.0.0-ci.$env:GITHUB_RUN_NUMBER") { throw "unexpected version: $out" }
           Get-Content dist/SHA256SUMS.txt
+          go version -m build/app/LiveDelayController.exe
+      - name: Vulnerability scan of the packaged executable
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary build/app/LiveDelayController.exe
       - uses: actions/upload-artifact@v7
         with:
           name: windows-packages

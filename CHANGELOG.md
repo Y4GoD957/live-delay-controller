@@ -5,10 +5,19 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-11
+
+Security release. No change to the interface or the media path. Still
+experimental; no real platform has been verified. See
+[release notes](docs/releases/v0.1.0-alpha.3.md).
+
 ### Security
 
-- Build with Go 1.27.5, which fixes six standard library vulnerabilities. The
-  published 0.1.0-alpha.2 files were built before this.
+- Built with Go 1.27.5, which fixes six standard library vulnerabilities present
+  in the published 0.1.0-alpha.2 files: GO-2026-7037, 7038, 7039, 7049, 7051 and
+  7052 ([#26](https://github.com/Y4GoD957/live-delay-controller/issues/26)).
+- Packaging fails if the executable was not built with the pinned Go version,
+  and the packaged executable is scanned for known vulnerabilities.
 
 ## [0.1.0-alpha.2] - 2026-12-11
 

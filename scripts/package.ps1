@@ -39,6 +39,12 @@ try {
 
     go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$Version" -o "$app\LiveDelayController.exe" ./cmd/ldc
 
+    # never ship a standard library other than the one pinned in go.mod
+    $pinned = (Select-String -Path go.mod -Pattern '^toolchain (go\S+)').Matches[0].Groups[1].Value
+    $built = ((go version "$app\LiveDelayController.exe") -split ' ')[-1]
+    if ($built -ne $pinned) { throw "built with $built, go.mod pins $pinned" }
+    Write-Host "built with $built"
+
     Copy-Item CHANGELOG.md $app
     # optional, for Stream Deck and Streamer.bot
     Copy-Item scripts\ldc-control.ps1, docs\integrations.md $app
