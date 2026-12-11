@@ -14,6 +14,8 @@ async function applyWindow() {
   // before the first page is shown there is nothing to tell
   if (!window.ldcWindow || !currentPage) return;
   await readPin();
+  $("pin").hidden = false; // the native window can stay on top in any mode
+  showPin();
   window.ldcWindow(currentPage === "compact", pinned, document.documentElement.dataset.theme !== "light");
 }
 
@@ -37,11 +39,13 @@ PAGES.compact = {
 };
 
 function showPin() {
-  $("c-pin").setAttribute("aria-pressed", String(pinned));
-  setIcon($("c-pin").firstElementChild, pinned ? "pin" : "pin-off");
+  for (const id of ["pin", "c-pin"]) {
+    $(id).setAttribute("aria-pressed", String(pinned));
+    setIcon($(id).firstElementChild, pinned ? "pin" : "pin-off");
+  }
 }
 
-$("c-pin").onclick = () => {
+$("c-pin").onclick = $("pin").onclick = () => {
   pinned = !pinned;
   showPin();
   applyWindow();

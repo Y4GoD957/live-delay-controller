@@ -135,7 +135,7 @@ const MESSAGES = {
   "action.name.toggle": ["Alternar delay", "Toggle delay"],
   "action.name.openWindow": ["Mostrar a janela", "Show the window"],
   "action.name.toggleCompact": ["Alternar modo compacto", "Toggle compact mode"],
-  "action.name.toggleOnTop": ["Alternar sempre no topo (modo compacto)", "Toggle always on top (compact mode)"],
+  "action.name.toggleOnTop": ["Alternar sempre no topo", "Toggle always on top"],
   "action.name.hideWindow": ["Ocultar a janela", "Hide the window"],
   "action.name.toggleWindow": ["Mostrar ou ocultar a janela", "Show or hide the window"],
   "action.name.openSettings": ["Abrir as configurações", "Open settings"],

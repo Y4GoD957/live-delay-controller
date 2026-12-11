@@ -189,7 +189,8 @@ func TestNativeWindow(t *testing.T) {
 		return windowWidth(handle) == small && isTopmost(handle) && b.is("document.body.classList.contains('compact')")
 	})
 	b.click("#c-expand")
-	waitUntil(t, 10*time.Second, "the full window", func() bool { return windowWidth(handle) == full && !isTopmost(handle) })
+	// always on top is independent of the mode: leaving compact keeps it
+	waitUntil(t, 10*time.Second, "the full window, still on top", func() bool { return windowWidth(handle) == full && isTopmost(handle) })
 
 	// minimizing to the tray closes the window and nothing else, even when
 	// closing the window is set to quit

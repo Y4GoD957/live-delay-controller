@@ -82,7 +82,7 @@ function hotkeyRow(hotkey) {
   time.disabled = !hotkeyCatalog;
   const active = element("input", { type: "checkbox", checked: !hotkey.disabled, onchange: () => markConflicts() });
   const confirmed = element("input", { type: "checkbox", checked: !!hotkey.confirmed });
-  const confirmLabel = element("label", { className: "check", title: t("hotkey.risky") }, confirmed, element("span", { textContent: t("hotkey.confirm") }));
+  const confirmLabel = element("label", { className: "check confirm", title: t("hotkey.risky") }, confirmed, element("span", { textContent: t("hotkey.confirm") }));
   const describe = () => {
     const info = hotkeyCatalog && hotkeyCatalog[action.value];
     time.style.visibility = timed(action.value) ? "" : "hidden";

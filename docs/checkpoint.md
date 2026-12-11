@@ -166,6 +166,23 @@ cannot poll/ack/send, plain status hides the command, ack completes. **Still not
 real window crash/restart (needs the native run) and the lifecycle flakiness in #24, which
 these tests do not explain.
 
+**Packaged native validation (2026-12-11, dev build 0.1.0-dev.1 from `scripts/package.ps1`, portable zip):**
+`tests/ui/shortcuts_native_windows_test.go`, run with `LDC_UI_NATIVE=1 LDC_UI_BIN=<exe>`. Keys are
+**synthesized with SendInput** (Ctrl+Alt+Shift+F13..F23): they reach RegisterHotKey like a keyboard
+but are *not* a physical keyboard, which stays **pending**. Verified natively: show, navigate to
+settings/diagnostics in the open window, compact on/off, always-on-top on/off, hide, toggle, minimized
+window, tray-only delay + protection authorization (unconfirmed `disable`, `protectOff` and legacy
+`protect` cannot weaken protection; confirmed `disable` works), shutdown with a command waiting (exit
+151 ms, command answers 503), shortcut while a disposable portable OBS has focus (delay changed, focus
+stayed in OBS; OBS showed its own missing-files dialog). Repeated presses of one shortcut inside
+300 ms are debounced by design. **Defect found by it (packaged build failed):** "show" sent within
+~170 ms of "hide" was lost (the closing window was still found, then the new process met the held
+single-instance slot). Fixed (closing window counts as closed; a new window process waits up to 3 s for the slot).
+The same test fails on the packaged exe and passes on the fixed build. Always-on-top is now independent
+of compact mode (header pin button, any mode, remembered in `window.json`; native test: on in the full
+window, kept after close/reopen, kept when leaving compact). Not covered: a crashing window process,
+installer/upgrade path with these shortcuts, screen scaling, a physical keyboard, full-screen games.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
