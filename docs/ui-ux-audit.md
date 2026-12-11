@@ -110,3 +110,79 @@ Severity: **High** can mislead during a live broadcast or blocks a common task;
 - Stored stream keys are never returned by the API, so they cannot be revealed
   later; the key can only be shown while it is being typed.
 - Closing the window does not stop the engine or the broadcast.
+
+## Result in v0.1.0-alpha.2
+
+All 27 findings were addressed. Nothing here says anything about real platforms:
+the redesign was validated locally only.
+
+| Overview | Protection active | Compact |
+|---|---|---|
+| ![Overview](images/after/overview.png) | ![Protection](images/after/overview-protected.png) | ![Compact](images/after/compact.png) |
+
+| Platforms | Delay control | Protection page |
+|---|---|---|
+| ![Platforms](images/after/platforms.png) | ![Delay](images/after/delay.png) | ![Protection page](images/after/protection.png) |
+
+| OBS | Transition screen | Hotkeys |
+|---|---|---|
+| ![OBS](images/after/obs.png) | ![Transition](images/after/transition.png) | ![Hotkeys](images/after/hotkeys.png) |
+
+| Performance | Logs | Settings |
+|---|---|---|
+| ![Performance](images/after/performance.png) | ![Logs](images/after/logs.png) | ![Settings](images/after/settings.png) |
+
+| Setup assistant | Local test step | About |
+|---|---|---|
+| ![Assistant](images/after/wizard.png) | ![Test](images/after/wizard-test.png) | ![About](images/after/about.png) |
+
+### How it was checked
+
+`tests/ui` drives the real application, in headless Microsoft Edge and, opted in
+with `LDC_UI_NATIVE`, in the real WebView2 window. The stream is synthetic and
+every destination is local.
+
+| Checked | Test |
+|---|---|
+| Destinations: add, validate, edit, remove, key masking, no publishing on save | `TestDestinationsCanBeManaged` |
+| Delay and protection, confirmations, double click, "protected" only when enforced | `TestDelayAndProtectionFollowTheEngine` |
+| Settings validation and persistence, language, themes | `TestSettingsLanguageAndThemePersist` |
+| Shortcut editing and conflicts, transition preview and errors | `TestHotkeysAndTransitionScreen` |
+| Engine gone: state shown as unknown | `TestUnreachableEngineIsReportedAsUnknown` |
+| Setup assistant never starts a broadcast | `TestSetupAssistantNeverStartsABroadcast` |
+| Contrast, accessible names, clipping at 100% to 200% sizes, both themes and languages | `TestInterfaceIsLegibleAndNamed` |
+| Native window, compact, pin, remembered placement, minimize to tray | `TestNativeWindow` |
+| Closing the window quits only after the answer when on air | `TestClosingTheWindowCanQuit` |
+
+The tests found and led to fixing three defects introduced by the redesign: a
+confirmation could be handed to a previously cancelled question, "always on top"
+was lost on reopening, and the settings page was empty.
+
+**Not checked:** a screen reader; real display scaling above 100% on the native
+window (sizes were emulated in the browser); the tray menu by clicking; the file
+picker; Windows 10; hotkeys inside games.
+
+### Cost of the interface
+
+Measured on the development machine, same phases for both versions, synthetic
+640x360 stream at 1.5 Mbps. CPU is a percentage of **one** logical processor;
+memory is private bytes. "Window" is the window process plus the WebView2
+processes. One 30 s sample per phase (`TestInterfaceCost`).
+
+| Phase | alpha.1 engine | alpha.2 engine | alpha.1 window | alpha.2 window |
+|---|---|---|---|---|
+| Idle, no window | 0.00% 51 MB | 0.00% 52 MB | – | – |
+| Idle, window open | 0.16% 52 MB | 0.31% 52 MB | 3.2% 217 MB | 4.0% 223 MB |
+| Broadcasting, dashboard | 0.99% 62 MB | 1.66% 62 MB | 3.8% 215 MB | 3.9% 241 MB |
+| Broadcasting, minimized | 0.78% 72 MB | 1.98% 72 MB | 2.2% 194 MB | 1.8% 207 MB |
+| Broadcasting, tray only | 0.83% 81 MB | 2.08% 81 MB | – | – |
+
+The engine figures vary a lot between runs. Three alternating one-minute runs of
+the engine alone, broadcasting, gave 1.09, 0.99 and 1.80% for alpha.1 and 1.07,
+2.13 and 1.95% for alpha.2, with the same memory. The ranges overlap and the
+media path did not change, so this is **inconclusive**: no difference is shown,
+and none is ruled out.
+
+The window costs about 200 to 240 MB while open. Minimizing to the tray (a
+setting) or closing the window releases all of it.
+

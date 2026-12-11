@@ -14,7 +14,8 @@ func TestScreenshots(t *testing.T) {
 	if os.Getenv("LDC_UI_SHOTS") == "" {
 		t.Skip("LDC_UI_SHOTS is not set")
 	}
-	app := startApp(t, nil)
+	// a short protection delay, so its active state can be photographed
+	app := startApp(t, map[string]any{"protectionDelaySeconds": 12})
 	good := startSink(t)
 	b := startBrowser(t)
 	b.viewport(1180, 780, 1)
@@ -73,6 +74,23 @@ func TestScreenshots(t *testing.T) {
 		b.click("#c-expand")
 		b.viewport(1180, 780, 1)
 	}
+
+	b.click("#nav [data-page=overview]")
+	if err := app.call("POST", "protection/enable", map[string]int{"seconds": 45}, nil); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	b.screenshot("overview-arming")
+	// enforced, but one destination is not receiving
+	waitUntil(t, 60*time.Second, "degraded protection", func() bool { return b.is(modeIs("degraded")) })
+	b.screenshot("overview-degraded")
+	if ids := app.platformIDs(); len(ids) == 2 {
+		if err := app.call("DELETE", "platforms/"+ids[1], nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitUntil(t, 20*time.Second, "protection", func() bool { return b.is(modeIs("protected")) })
+	b.screenshot("overview-protected")
 
 	// a small window, as at a high display scale
 	b.click("#nav [data-page=overview]")
