@@ -17,11 +17,28 @@ func TestEveryHotkeyActionIsACatalogCommand(t *testing.T) {
 	for _, info := range c.Commands() {
 		known[info.ID] = info
 	}
+	// the catalog is what the editor offers: it must list each stored action once,
+	// under the command that action runs
+	listed := map[string]string{}
+	for _, info := range known {
+		for _, sc := range info.Shortcuts {
+			if prev, dup := listed[sc.Action]; dup {
+				t.Errorf("%s is listed by %s and %s", sc.Action, prev, info.ID)
+			}
+			listed[sc.Action] = info.ID
+		}
+	}
 	for _, action := range config.HotkeyActions {
 		id, args, ok := commandFor(config.Hotkey{Action: action, Seconds: 30})
 		if !ok {
 			t.Errorf("%s has no command", action)
 			continue
+		}
+		if action != "protect" && listed[action] != id {
+			t.Errorf("%s runs %s but the catalog lists it under %q", action, id, listed[action])
+		}
+		if listed[action] == "" {
+			t.Errorf("%s is not offered by the catalog", action)
 		}
 		info, found := known[id]
 		if !found {

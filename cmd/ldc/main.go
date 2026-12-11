@@ -135,12 +135,19 @@ func runWindow(configPath, page string) error {
 	}
 	dir := filepath.Dir(configPath)
 	release, first, err := desktop.Instance(configPath + "|window")
+	// Another window process holds the slot. If its window is open, show it. If it
+	// is not (it is still starting, or it was just closed and is exiting), wait for
+	// it to end, so a "show" sent right after a "hide" opens a window instead of
+	// being lost.
+	for deadline := time.Now().Add(3 * time.Second); err == nil && !first; {
+		if desktop.FocusWindow(appName) || time.Now().After(deadline) {
+			return nil
+		}
+		time.Sleep(50 * time.Millisecond)
+		release, first, err = desktop.Instance(configPath + "|window")
+	}
 	if err != nil {
 		return err
-	}
-	if !first {
-		desktop.FocusWindow(appName)
-		return nil
 	}
 	defer release()
 
@@ -379,6 +386,8 @@ func run(o options) error {
 		desktop.CloseWindow(appName)
 	}
 
+	// commands still waiting for the window fail now instead of holding the exit
+	controller.CloseWindowChannel()
 	end.step("API server")
 	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

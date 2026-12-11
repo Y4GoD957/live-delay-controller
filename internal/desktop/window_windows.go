@@ -114,7 +114,7 @@ func (f *appFrame) place() {
 	if f.state.Compact {
 		saved, fallback = f.state.Small, compactSize
 	}
-	onTop := f.state.Compact && f.state.OnTop
+	onTop := f.state.OnTop
 	f.mu.Unlock()
 
 	if maximized, _, _ := isZoomed.Call(f.handle); maximized != 0 {
@@ -158,7 +158,7 @@ func (f *appFrame) apply(compact, onTop, dark bool) {
 		return
 	}
 	order := ^uintptr(1)
-	if compact && onTop {
+	if onTop {
 		order = ^uintptr(0)
 	}
 	setWindowPos.Call(f.handle, order, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
@@ -247,6 +247,12 @@ func (o Window) Run() error {
 func appWindow(title string) uintptr {
 	h, _, _ := findWindow.Call(uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(windowClassName))),
 		uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(title))))
+	// A window that was closed disappears about 170 ms before its process ends
+	// (measured). Counting it as open would swallow a "show" sent in that gap.
+	// The window is never kept hidden on purpose, so hidden means closing.
+	if h != 0 && !windows.IsWindowVisible(windows.HWND(h)) {
+		return 0
+	}
 	return h
 }
 

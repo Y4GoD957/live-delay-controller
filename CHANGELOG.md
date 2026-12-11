@@ -6,6 +6,14 @@ All notable changes are recorded here, following
 ## [Unreleased]
 
 ### Added
+- Always on top works in any window mode, not only compact, and is remembered.
+- The shortcut editor lists its actions from the engine's command catalog.
+
+### Fixed
+- A "show window" shortcut sent right after "hide" is no longer lost.
+- Window commands from the engine are queued instead of replacing each other, are handed to the window once, and report an uncertain result when the window took them but did not confirm.
+
+### Added
 
 - **Changed behavior:** the shortcut "toggle protection" (Ctrl+Alt+F11 by default) now only arms protection until you tick *may remove protection* for it in the shortcut settings. A shortcut that removes protection is refused without that tick, a settings file you import never carries it, and the command API refuses commands that can remove protection (403).
 - The engine can move the open window to a page or in and out of compact mode and learns whether it happened (`/api/window/command`). Shortcuts to open settings or diagnostics, toggle compact mode or the pin, and show or hide the window use it.

@@ -71,6 +71,12 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/status", s.get(func() any { return c.Status() }))
+	api.HandleFunc("GET /api/window/status", s.get(func() any {
+		// the window's own poll: the only reader that is handed a command
+		st := c.Status()
+		st.Window = c.TakeWindowCommand()
+		return st
+	}))
 	api.HandleFunc("GET /api/delay", s.get(func() any { return c.Delay() }))
 	api.HandleFunc("GET /api/buffer/status", s.get(func() any { return c.Buffer() }))
 	api.HandleFunc("GET /api/platforms", s.get(func() any { return c.PlatformStatuses() }))
@@ -211,6 +217,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, control.ErrNoWindow):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, control.ErrWindowUnconfirmed):
+		writeError(w, http.StatusGatewayTimeout, err.Error())
+	case errors.Is(err, control.ErrShuttingDown):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, control.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, output.ErrNotFound):

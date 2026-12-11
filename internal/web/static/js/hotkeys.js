@@ -1,14 +1,26 @@
 "use strict";
 
 const KEY_NAMES = { PageUp: "PageUp", PageDown: "PageDown", End: "End", Home: "Home", Insert: "Insert", Delete: "Delete", Pause: "Pause" };
-const HOTKEY_ACTIONS = ["enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease",
-  "openWindow", "openSettings", "openDiagnostics", "toggleCompact", "toggleOnTop", "hideWindow", "toggleWindow"];
-// actions that remove a guarantee: shown with a warning
-const RISKY = ["protectOff"];
-// actions that need the user's confirmation to be able to remove protection
-const CONFIRMED = ["protect", "protectOff"];
-// actions that take a number of seconds
-const TIMED = ["enable", "protect", "protectOn"];
+// The actions a shortcut can run come from the engine's command catalog
+// (GET /api/commands); there is no list here to fall out of date. Without the
+// catalog the saved shortcuts are shown but cannot be edited.
+let hotkeyCatalog = null; // stored action -> { command, risk, seconds, max }
+
+function catalogActions(body) {
+  const actions = {};
+  for (const command of body.commands || []) {
+    const seconds = (command.params || []).find((param) => param.kind === "seconds");
+    for (const shortcut of command.shortcuts || []) {
+      actions[shortcut.action] = { command: command.id, risk: command.risk,
+        seconds: !!shortcut.seconds, max: seconds && seconds.max ? seconds.max : 0 };
+    }
+  }
+  return actions;
+}
+
+// risky: the action can remove protection, so it needs the user's confirmation
+const risky = (action) => !!hotkeyCatalog && !!hotkeyCatalog[action] && hotkeyCatalog[action].risk === "protection";
+const timed = (action) => !!hotkeyCatalog && !!hotkeyCatalog[action] && hotkeyCatalog[action].seconds;
 
 function comboOf(event) {
   let key = KEY_NAMES[event.code] || "";
@@ -56,25 +68,39 @@ function hotkeyRow(hotkey) {
     describeKeys();
     markConflicts();
   });
-  const action = element("select", {}, ...HOTKEY_ACTIONS.map((value) =>
-    element("option", { value, textContent: t("action.name." + value) })));
-  action.value = hotkey.action || "toggle";
+  const names = hotkeyCatalog ? Object.keys(hotkeyCatalog) : [];
+  const stored = hotkey.action || "toggle";
+  // a saved action the catalog no longer offers stays visible, marked unavailable
+  const offered = names.includes(stored) || !hotkey.action || !hotkeyCatalog ? names : [stored, ...names];
+  const action = element("select", {}, ...(hotkeyCatalog ? offered : [stored]).map((value) =>
+    element("option", { value, textContent: t("action.name." + value) + (hotkeyCatalog && !names.includes(value) ? " (" + t("hotkey.unavailable") + ")" : "") })));
+  action.value = stored;
+  action.disabled = !hotkeyCatalog;
   action.setAttribute("aria-label", t("hotkey.action"));
   const time = element("input", { type: "number", min: 0, value: hotkey.seconds || "", placeholder: t("hotkey.default"), title: t("hotkey.secondsHelp") });
   time.setAttribute("aria-label", t("hotkey.seconds"));
-  const timed = () => {
-    time.style.visibility = TIMED.includes(action.value) ? "" : "hidden";
-    action.title = RISKY.includes(action.value) ? t("hotkey.risky") : "";
-  };
-  action.addEventListener("change", timed);
-  timed();
+  time.disabled = !hotkeyCatalog;
   const active = element("input", { type: "checkbox", checked: !hotkey.disabled, onchange: () => markConflicts() });
   const confirmed = element("input", { type: "checkbox", checked: !!hotkey.confirmed });
-  const confirmLabel = element("label", { className: "check", title: t("hotkey.risky") }, confirmed, element("span", { textContent: t("hotkey.confirm") }));
-  const showConfirm = () => (confirmLabel.hidden = !CONFIRMED.includes(action.value));
-  action.addEventListener("change", showConfirm);
-  showConfirm();
+  const confirmLabel = element("label", { className: "check confirm", title: t("hotkey.risky") }, confirmed, element("span", { textContent: t("hotkey.confirm") }));
+  const describe = () => {
+    const info = hotkeyCatalog && hotkeyCatalog[action.value];
+    time.style.visibility = timed(action.value) ? "" : "hidden";
+    if (info && info.max) time.max = info.max;
+    confirmLabel.hidden = !risky(action.value);
+    action.title = t("action.desc." + action.value) + (risky(action.value) ? " — " + t("hotkey.risky") : "");
+  };
+  // a confirmation given for one action does not carry over to another
+  action.addEventListener("change", () => {
+    confirmed.checked = false;
+    describe();
+  });
+  describe();
+  confirmed.disabled = !hotkeyCatalog;
+  active.disabled = !hotkeyCatalog;
   const remove = element("button", { type: "button", className: "icon-only", title: t("platform.remove") }, icon("trash-2"));
+  remove.disabled = !hotkeyCatalog;
+  keys.disabled = !hotkeyCatalog;
   remove.setAttribute("aria-label", t("platform.remove"));
   const row = element("div", { className: "hotkey" }, action, keys, time,
     element("label", { className: "check" }, active, element("span", { textContent: t("hotkey.active") })), confirmLabel, remove);
@@ -82,8 +108,8 @@ function hotkeyRow(hotkey) {
     row.remove();
     markConflicts();
   };
-  row.read = () => ({ keys: combo, action: action.value, seconds: TIMED.includes(action.value) ? Number(time.value) : 0, disabled: !active.checked,
-    confirmed: CONFIRMED.includes(action.value) && confirmed.checked });
+  row.read = () => ({ keys: combo, action: action.value, seconds: timed(action.value) ? Number(time.value) : Number(hotkey.seconds || 0), disabled: !active.checked,
+    confirmed: risky(action.value) ? confirmed.checked : !hotkeyCatalog && !!hotkey.confirmed });
   return row;
 }
 
@@ -124,7 +150,19 @@ setInterval(async () => {
 async function loadHotkeys() {
   showHotkeyTest(await request("GET", "hotkeys/test"));
   await loadPreferences();
+  let failed = false;
+  try {
+    hotkeyCatalog = catalogActions(await request("GET", "commands"));
+    failed = Object.keys(hotkeyCatalog).length === 0;
+  } catch {
+    hotkeyCatalog = null;
+    failed = true;
+  }
+  if (failed) hotkeyCatalog = null;
+  $("hotkey-catalog-error").hidden = !failed;
+  for (const id of ["hotkey-add", "hotkey-defaults"]) $(id).disabled = failed;
   showHotkeys(settings.hotkeys);
+  $("hotkey-save").disabled = failed || $("hotkey-save").disabled;
   await showHotkeyProblems();
 }
 
@@ -139,6 +177,7 @@ $("hotkey-defaults").onclick = async () => {
 };
 $("hotkey-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!hotkeyCatalog) return;
   const hotkeys = [...$("hotkey-rows").children].map((row) => row.read());
   if (hotkeys.some((h) => h.keys === "")) return toast(t("hotkey.missing"));
   if (await act("PUT", "settings", { hotkeys })) {

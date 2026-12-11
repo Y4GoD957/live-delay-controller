@@ -142,6 +142,47 @@ isolation from settings/backup/logs, revocation. **Not done:** no screen to issu
 not persisted, the window's own token still has every power (documented in `docs/api.md`),
 `/api/window/command` is closed to credentials (window scope not wired).
 
+**Hotkey editor reads the catalog (branch `feature/hotkey-catalog`):** `CommandInfo.Shortcuts`
+declares the stored identifiers each command serves (stays backward compatible); the editor
+builds its action list, seconds field and confirmation box (risk `protection`, which now also
+covers "return to live") from `GET /api/commands`. A confirmation is cleared when the action
+changes. Without the catalog: error banner, saved shortcuts shown but locked, no list of its
+own. Tested: Go (every stored action listed once under the command it runs) and browser
+(options equal the catalog, confirmation follows risk, outage state). Names/descriptions stay
+in the interface's i18n keyed by the stable identifier. Not native-tested.
+
+**Window channel hardened (branch `feature/hotkey-catalog`), related to #24 only as groundwork:**
+review of the channel found that a newer command silently replaced one nobody had picked up,
+that a command the window had taken but not confirmed was reported as "no window" (i.e. as
+if nothing happened), that the command rode on every status read and was offered again to a
+restarted window, and that shutdown waited out pending commands. Now: one command at a time,
+queued in order, total 3 s budget (a command that has not started by then never runs);
+handed out once, only to the window's own poll (`GET /api/window/status`, closed to
+credentials; ordinary `status` no longer carries it); taken but unconfirmed -> 504
+`ErrWindowUnconfirmed`; exit closes the channel (waiting commands fail with 503). Tests (unit,
+race, 5x): delivery, queue/no overwrite, expiry behind another, uncertain outcome, no re-delivery,
+late/duplicate/untaken acks, shutdown, 20 concurrent senders, validation; API: credentials
+cannot poll/ack/send, plain status hides the command, ack completes. **Still not covered:** a
+real window crash/restart (needs the native run) and the lifecycle flakiness in #24, which
+these tests do not explain.
+
+**Packaged native validation (2026-12-11, dev build 0.1.0-dev.1 from `scripts/package.ps1`, portable zip):**
+`tests/ui/shortcuts_native_windows_test.go`, run with `LDC_UI_NATIVE=1 LDC_UI_BIN=<exe>`. Keys are
+**synthesized with SendInput** (Ctrl+Alt+Shift+F13..F23): they reach RegisterHotKey like a keyboard
+but are *not* a physical keyboard, which stays **pending**. Verified natively: show, navigate to
+settings/diagnostics in the open window, compact on/off, always-on-top on/off, hide, toggle, minimized
+window, tray-only delay + protection authorization (unconfirmed `disable`, `protectOff` and legacy
+`protect` cannot weaken protection; confirmed `disable` works), shutdown with a command waiting (exit
+151 ms, command answers 503), shortcut while a disposable portable OBS has focus (delay changed, focus
+stayed in OBS; OBS showed its own missing-files dialog). Repeated presses of one shortcut inside
+300 ms are debounced by design. **Defect found by it (packaged build failed):** "show" sent within
+~170 ms of "hide" was lost (the closing window was still found, then the new process met the held
+single-instance slot). Fixed (closing window counts as closed; a new window process waits up to 3 s for the slot).
+The same test fails on the packaged exe and passes on the fixed build. Always-on-top is now independent
+of compact mode (header pin button, any mode, remembered in `window.json`; native test: on in the full
+window, kept after close/reopen, kept when leaving compact). Not covered: a crashing window process,
+installer/upgrade path with these shortcuts, screen scaling, a physical keyboard, full-screen games.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

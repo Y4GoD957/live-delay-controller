@@ -126,29 +126,29 @@ func (s *shortcuts) registerDesktopCommands() {
 	c := s.controller
 	page := []control.Param{{Name: "page", Kind: "text"}}
 	mode := []control.Param{{Name: "mode", Kind: "text", Optional: true}}
-	c.Register(control.CommandInfo{ID: "window.show", Risk: control.RiskNone}, func(control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.show", Risk: control.RiskNone, Shortcuts: []control.Shortcut{{Action: "openWindow"}}}, func(control.Args) error {
 		return openWindow(s.configPath, "")
 	})
-	c.Register(control.CommandInfo{ID: "window.hide", Risk: control.RiskNone}, func(control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.hide", Risk: control.RiskNone, Shortcuts: []control.Shortcut{{Action: "hideWindow"}}}, func(control.Args) error {
 		desktop.CloseWindow(appName)
 		return nil
 	})
-	c.Register(control.CommandInfo{ID: "window.toggle", Risk: control.RiskNone}, func(control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.toggle", Risk: control.RiskNone, Shortcuts: []control.Shortcut{{Action: "toggleWindow"}}}, func(control.Args) error {
 		if desktop.WindowOpen(appName) {
 			desktop.CloseWindow(appName)
 			return nil
 		}
 		return openWindow(s.configPath, "")
 	})
-	c.Register(control.CommandInfo{ID: "window.navigate", Risk: control.RiskNone, Params: page}, func(a control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.navigate", Risk: control.RiskNone, Params: page, Shortcuts: []control.Shortcut{{Action: "openSettings"}, {Action: "openDiagnostics"}}}, func(a control.Args) error {
 		p, _ := a["page"].(string)
 		return s.window(control.WindowCommand{Action: "navigate", Page: p})
 	})
-	c.Register(control.CommandInfo{ID: "window.compact", Risk: control.RiskNone, Params: mode}, func(a control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.compact", Risk: control.RiskNone, Params: mode, Shortcuts: []control.Shortcut{{Action: "toggleCompact"}}}, func(a control.Args) error {
 		m, _ := a["mode"].(string)
 		return s.window(control.WindowCommand{Action: "compact", Mode: orToggle(m)})
 	})
-	c.Register(control.CommandInfo{ID: "window.onTop", Risk: control.RiskNone, Params: mode}, func(a control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.onTop", Risk: control.RiskNone, Params: mode, Shortcuts: []control.Shortcut{{Action: "toggleOnTop"}}}, func(a control.Args) error {
 		m, _ := a["mode"].(string)
 		return s.window(control.WindowCommand{Action: "onTop", Mode: orToggle(m)})
 	})
