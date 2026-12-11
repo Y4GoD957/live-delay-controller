@@ -52,19 +52,9 @@ $("settings-form").addEventListener("submit", async (event) => {
   toast(t("saved"));
 });
 
-async function loadLogs() {
-  const entries = await request("GET", "logs");
-  $("log-rows").replaceChildren(...entries.reverse().map((e) => element("tr", { className: "level-" + e.level },
-    element("td", { textContent: new Date(e.time).toLocaleTimeString(language) }),
-    element("td", { textContent: e.level }),
-    element("td", { textContent: e.message }),
-    element("td", { className: "url", textContent: e.details || "" }))));
-}
-
 async function loadAbout() {
   $("version").textContent = (await request("GET", "about")).version || "–";
 }
 
 PAGES.settings = { load: loadSettings };
-PAGES.logs = { load: loadLogs };
 PAGES.about = { load: loadAbout };

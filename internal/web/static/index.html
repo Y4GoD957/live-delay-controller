@@ -15,6 +15,7 @@
   <script src="js/protection.js" defer></script>
   <script src="js/compact.js" defer></script>
   <script src="js/performance.js" defer></script>
+  <script src="js/logs.js" defer></script>
   <script src="js/platforms.js" defer></script>
   <script src="js/obs.js" defer></script>
   <script src="js/transition.js" defer></script>
@@ -376,10 +377,33 @@
 
     <!-- Logs -->
     <section class="page" data-name="logs">
-      <div class="panel wide">
-        <table><tbody id="log-rows"></tbody></table>
-        <p class="hint" data-i18n="logs.hint"></p>
-      </div>
+      <article class="card">
+        <div class="toolbar">
+          <input type="search" id="log-search" data-i18n-aria="logs.search" data-i18n-placeholder="logs.search">
+          <select id="log-level" data-i18n-aria="logs.level"><option value="all" data-i18n="logs.allLevels"></option><option value="problems" data-i18n="logs.problems"></option><option value="ERROR" data-i18n="level.ERROR"></option><option value="INFO" data-i18n="level.INFO"></option></select>
+          <select id="log-category" data-i18n-aria="logs.category"><option value="all" data-i18n="logs.allCategories"></option><option value="obs" data-i18n="category.obs"></option><option value="destinations" data-i18n="category.destinations"></option><option value="delay" data-i18n="category.delay"></option><option value="application" data-i18n="category.application"></option></select>
+          <label class="check"><input id="log-follow" type="checkbox" checked> <span data-i18n="logs.follow"></span></label>
+          <span class="spacer"></span>
+          <button type="button" id="log-copy"><span class="icon-host" data-icon="copy"></span><span data-i18n="action.copy"></span></button>
+          <button type="button" id="log-export"><span class="icon-host" data-icon="download"></span><span data-i18n="logs.export"></span></button>
+          <button type="button" id="log-clear"><span class="icon-host" data-icon="list-restart"></span><span data-i18n="logs.clear"></span></button>
+        </div>
+        <ul class="log" id="log-rows" role="listbox" aria-multiselectable="true" data-i18n-aria="nav.logs"></ul>
+        <p class="muted" id="log-empty" data-i18n="logs.empty" hidden></p>
+        <p class="muted small" data-i18n="logs.hint"></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="help.title"></h2>
+        <div>
+        <details><summary data-i18n="help.video"></summary><p class="muted" data-i18n="help.video.text"></p></details>
+        <details><summary data-i18n="help.port"></summary><p class="muted" data-i18n="help.port.text"></p></details>
+        <details><summary data-i18n="help.rejected"></summary><p class="muted" data-i18n="help.rejected.text"></p></details>
+        <details><summary data-i18n="help.network"></summary><p class="muted" data-i18n="help.network.text"></p></details>
+        <details><summary data-i18n="help.buffer"></summary><p class="muted" data-i18n="help.buffer.text"></p></details>
+        <details><summary data-i18n="help.transition"></summary><p class="muted" data-i18n="help.transition.text"></p></details>
+        <details><summary data-i18n="help.hotkeys"></summary><p class="muted" data-i18n="help.hotkeys.text"></p></details>
+        </div>
+      </article>
     </section>
 
     <!-- Settings -->
