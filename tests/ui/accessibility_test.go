@@ -130,6 +130,11 @@ func TestInterfaceIsLegibleAndNamed(t *testing.T) {
 				time.Sleep(300 * time.Millisecond)
 				audit(fmt.Sprintf("add platform %s %s %d%%", theme, language, int(size.scale*100)))
 				b.eval("document.querySelector('#platform-dialog').close()", nil)
+				if b.is("!document.querySelector('#alerts').hidden") {
+					b.eval("document.querySelector('#alerts-panel').showPopover()", nil)
+					audit(fmt.Sprintf("notifications %s %s %d%%", theme, language, int(size.scale*100)))
+					b.eval("document.querySelector('#alerts-panel').hidePopover()", nil)
+				}
 			}
 
 			b.viewport(400, 560, 1)

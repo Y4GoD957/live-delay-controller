@@ -270,3 +270,71 @@ func TestUnreachableEngineIsReportedAsUnknown(t *testing.T) {
 	b.until("disabled controls", "[...document.querySelectorAll('.page:not([hidden]) [data-controls] button')].every(e => e.disabled)")
 	b.errors = nil // failed requests are expected here
 }
+
+// Problems are announced on every page, once, and lead to the logs.
+func TestNotificationsReportProblems(t *testing.T) {
+	app, b := openInterface(t, nil)
+	b.until("no button without problems", "document.querySelector('#alerts').hidden")
+	app.addPlatform("Unreachable destination", "rtmp://127.0.0.1:1/live")
+	app.publish()
+	b.click("#nav [data-page=about]")
+	b.until("the new notification", "!document.querySelector('#alerts').hidden && document.querySelector('#alerts-count').textContent === '1'")
+	b.click("#alerts")
+	b.until("the list", "document.querySelector('#alerts-panel').matches(':popover-open') && document.querySelector('#alerts-list').textContent.includes('Unreachable destination')")
+	b.press("Escape", 27)
+	b.until("the list closed", "!document.querySelector('#alerts-panel').matches(':popover-open')")
+	// the same destination keeps failing, which is not news again
+	time.Sleep(8 * time.Second)
+	if !b.is("document.querySelector('#alerts-count').textContent === ''") {
+		t.Error("an ongoing problem was announced again")
+	}
+	b.click("#alerts")
+	b.click("#alerts-all")
+	b.until("the logs", "document.querySelector('#page-title').textContent === 'Registros'")
+}
+
+// Every control can be reached with Tab alone, and shows where the focus is.
+func TestKeyboardReachesEveryControl(t *testing.T) {
+	app, b := openInterface(t, nil)
+	app.addPlatform("Local test server", "rtmp://127.0.0.1:1/live")
+
+	var pages []string
+	b.eval("[...document.querySelectorAll('#nav [data-page]')].map(e => e.dataset.page)", &pages)
+	for _, page := range pages {
+		b.click("#nav [data-page=" + page + "]")
+		time.Sleep(700 * time.Millisecond)
+		var wanted int
+		b.eval(`(() => {
+			const list = [...document.querySelectorAll('button, input, select, textarea, summary, [tabindex]')].filter(
+				(e) => e.checkVisibility({ visibilityProperty: true }) && !e.matches(':disabled, [tabindex="-1"]'));
+			list.forEach((e, i) => (e.dataset.tab = i));
+			document.activeElement.blur();
+			window.reached = new Set(); window.invisibleFocus = new Set();
+			return list.length;
+		})()`, &wanted)
+		if wanted < 5 {
+			t.Fatalf("%s: only %d controls found, so nothing was checked", page, wanted)
+		}
+		for range wanted + 15 {
+			b.press("Tab", 9)
+			b.eval(`(() => {
+				const e = document.activeElement;
+				if (!e || e === document.body) return;
+				if (e.dataset.tab !== undefined) window.reached.add(e.dataset.tab);
+				const style = getComputedStyle(e);
+				if (style.outlineStyle === 'none' && style.boxShadow === 'none') window.invisibleFocus.add(e.tagName + '#' + e.id);
+			})()`, nil)
+		}
+		var missed, unmarked []string
+		b.eval(`[...document.querySelectorAll('[data-tab]')].filter((e) => !window.reached.has(e.dataset.tab) && e.isConnected && e.checkVisibility())
+			.map((e) => e.tagName + '#' + e.id + ' ' + e.textContent.trim().slice(0, 30))`, &missed)
+		b.eval("[...window.invisibleFocus]", &unmarked)
+		if len(missed) > 0 {
+			t.Errorf("%s: not reachable with Tab: %q", page, missed)
+		}
+		if len(unmarked) > 0 {
+			t.Errorf("%s: focus not visible on %q", page, unmarked)
+		}
+		b.eval("document.querySelectorAll('[data-tab]').forEach((e) => delete e.dataset.tab)", nil)
+	}
+}
