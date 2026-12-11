@@ -9,7 +9,7 @@ on:
     inputs:
       application:
         description: Release tag (its published executable) or a ref to build
-        default: v0.1.0-alpha.3
+        default: v0.1.0-alpha.4
       long:
         description: Also run 1 h, 3 h and 5 h 30 min after A to C pass
         type: boolean
@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.3' }}
+  APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.4' }}
 
 jobs:
   short:
