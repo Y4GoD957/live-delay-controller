@@ -76,6 +76,35 @@ func clickThrough(window windows.HWND) (label string) {
 	return label
 }
 
+// completeSetup opens an installer as Explorer does and presses its buttons
+// until it ends. Its last page starts the application.
+func completeSetup(t *testing.T, setup string) {
+	t.Helper()
+	// explorer reports a failure exit code even when it opens the file
+	_ = exec.Command("explorer.exe", setup).Run()
+	temporary := strings.TrimSuffix(filepath.Base(setup), ".exe") + ".tmp"
+	var pids []int
+	waitUntil(t, 30*time.Second, "the installer", func() bool {
+		pids = processes(func(name string) bool { return strings.EqualFold(name, temporary) })
+		return len(pids) > 0
+	})
+	var pages []string
+	waitUntil(t, 2*time.Minute, "the installation", func() bool {
+		window := topWindow("TWizardForm", true, pids...)
+		if window == 0 {
+			window = topWindow("TSelectLanguageForm", true, pids...)
+		}
+		if window != 0 {
+			if label := clickThrough(window); label != "" {
+				pages = append(pages, label)
+				time.Sleep(1200 * time.Millisecond)
+			}
+		}
+		return len(processes(func(name string) bool { return strings.EqualFold(name, temporary) })) == 0
+	})
+	t.Logf("installer buttons pressed: %v", pages)
+}
+
 func TestInstalledApplication(t *testing.T) {
 	setup := os.Getenv("LDC_SETUP")
 	if setup == "" {
@@ -135,29 +164,7 @@ func TestInstalledApplication(t *testing.T) {
 	})
 
 	// 1 and 2: open the installer as Explorer does and complete it
-	// explorer reports a failure exit code even when it opens the file
-	_ = exec.Command("explorer.exe", setup).Run()
-	temporary := strings.TrimSuffix(filepath.Base(setup), ".exe") + ".tmp"
-	var pids []int
-	waitUntil(t, 30*time.Second, "the installer", func() bool {
-		pids = processes(func(name string) bool { return strings.EqualFold(name, temporary) })
-		return len(pids) > 0
-	})
-	var pages []string
-	waitUntil(t, 2*time.Minute, "the installation", func() bool {
-		window := topWindow("TWizardForm", true, pids...)
-		if window == 0 {
-			window = topWindow("TSelectLanguageForm", true, pids...)
-		}
-		if window != 0 {
-			if label := clickThrough(window); label != "" {
-				pages = append(pages, label)
-				time.Sleep(1200 * time.Millisecond)
-			}
-		}
-		return len(processes(func(name string) bool { return strings.EqualFold(name, temporary) })) == 0
-	})
-	t.Logf("installer buttons pressed: %v", pages)
+	completeSetup(t, setup)
 	for _, path := range []string{exe, filepath.Join(menu, "Live Delay Controller.lnk"), filepath.Join(install, "Guia-de-uso.html")} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("not installed: %v", err)

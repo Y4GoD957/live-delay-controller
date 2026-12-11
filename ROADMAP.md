@@ -33,6 +33,8 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 | Automated interface tests (browser and native window) | Local    |
 | Installer to exit as a new user; tray menu, file dialog | Local  |
 | Packaged alpha.2 with OBS: delays up to 120 s         | Real OBS |
+| Alpha.3 security release (Go 1.27.5), same coverage   | Real OBS |
+| Automated upgrade test from alpha.1 and alpha.2       | Local    |
 
 ## Partly validated
 
@@ -77,4 +79,4 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 ## Technical debt
 
 - `cmd/ldc` has no automated tests; its lifecycle was checked by script.
-- The race detector runs only in CI (no C compiler on the development machine).
+- The installer, upgrade and interface tests run only on a developer machine.

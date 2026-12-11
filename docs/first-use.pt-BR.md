@@ -1,6 +1,6 @@
 # Live Delay Controller: guia de uso
 
-Versão **0.1.0-alpha.2**, experimental. YouTube, Twitch, Kick e Facebook ainda
+Versão **0.1.0-alpha.3**, experimental. YouTube, Twitch, Kick e Facebook ainda
 **não foram testados** com este aplicativo: não o use pela primeira vez numa
 transmissão importante.
 
@@ -9,15 +9,17 @@ configuração. Tudo é feito pela janela do aplicativo.
 
 **Requisitos:** Windows 10 ou 11 de 64 bits e OBS Studio. A janela usa o
 Microsoft Edge WebView2, que já vem no Windows 11. Se ele faltar (pode acontecer
-no Windows 10), o aplicativo foi feito para abrir a mesma interface no seu
-navegador; essa alternativa ainda não foi testada.
+no Windows 10), o aplicativo abre a mesma interface no seu navegador. Para ter a
+janela própria, instale o
+[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
+gratuito, da Microsoft.
 
 As imagens são do aplicativo em uma instância de teste, com vídeo sintético e
 destinos locais.
 
 ## 1. Baixar o instalador
 
-Baixe `LiveDelayController-0.1.0-alpha.2-setup.exe` somente da página
+Baixe `LiveDelayController-0.1.0-alpha.3-setup.exe` somente da página
 *Releases* do projeto, ou use o arquivo que o responsável pelo projeto lhe
 entregou. Existe também a versão portátil (`...-portable.zip`), que não precisa
 de instalação: extraia e dê dois cliques em `LiveDelayController.exe`.
