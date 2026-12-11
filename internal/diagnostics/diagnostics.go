@@ -42,6 +42,7 @@ type Facts struct {
 
 	OBSFound, OBSWebSocketEnabled, OBSConnected bool
 	OBSVersion, OBSError                        string
+	OBSStreamDelay                              bool
 
 	Publishing      bool
 	IngestAddress   string
@@ -93,6 +94,10 @@ func Run(f Facts) []Check {
 		add("websocket", OK, "connected", "version", f.OBSVersion)
 	default:
 		add("websocket", Warning, "failing", "error", f.OBSError)
+	}
+
+	if f.OBSConnected && f.OBSStreamDelay {
+		add("obsDelay", Warning, "on")
 	}
 
 	add("port", OK, "listening", "address", f.IngestAddress)

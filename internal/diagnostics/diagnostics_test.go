@@ -21,6 +21,7 @@ func find(t *testing.T, checks []Check, id string) Check {
 func TestChecksPointAtWhatIsWrong(t *testing.T) {
 	checks := Run(Facts{
 		OBSWebSocketEnabled: true, OBSError: "authentication failed",
+		OBSConnected: false, OBSStreamDelay: true,
 		Publishing: true, KeyframeSeconds: 8.3,
 		BufferByteLimited: true, BufferMaxBytes: 1 << 30, FreeMemory: 200 << 20, FreeDisk: 100 << 20,
 		CredentialsErr: errors.New("access denied"),
@@ -36,6 +37,14 @@ func TestChecksPointAtWhatIsWrong(t *testing.T) {
 		if got := string(c.State) + " " + c.Code; got != want {
 			t.Errorf("%s: %s, want %s", id, got, want)
 		}
+	}
+}
+
+// OBS's own delay only matters, and is only known, while connected.
+func TestOBSStreamDelayIsPointedOut(t *testing.T) {
+	c := find(t, Run(Facts{OBSWebSocketEnabled: true, OBSConnected: true, OBSStreamDelay: true}), "obsDelay")
+	if c.State != Warning {
+		t.Errorf("%+v", c)
 	}
 }
 
