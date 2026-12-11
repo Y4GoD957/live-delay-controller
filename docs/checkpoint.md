@@ -1,0 +1,51 @@
+# Work checkpoint
+
+Written so a later session can resume without rebuilding the history. Last update:
+2026-12-11.
+
+## State
+- Published: v0.1.0-alpha.4 (tag at `b3536aa`). Alpha.5 is **not** started; it is
+  gated on #48 (see below).
+- Soak, alpha.4 (run 48849527574, steps A to C): **passed** (17595, 53921 and 107952
+  frames decoded, 0 error lines, 0 timeline repairs). Steps D, E, L not run.
+- Soak, alpha.3 (run 48812946457): A to D passed; E (3 h) **failed** (#48); L
+  (5 h 30 min) was still running at last look.
+- Artifacts of the failed 3 h run: `soak-E` of run 48812946457 (decoder.log,
+  events.log, samples.csv, summary.md).
+
+## Findings on #48 (confirmed from the artifact; cause not yet known)
+- Every warning is on `stream 0` (video) of the `healthy-decoder` destination,
+  which decodes with `ffmpeg -map 0 -f null -`. There are 1198, one per 3 time
+  base ticks, from 329130 to 332723, i.e. one cluster of about 3594 ticks. At 60
+  fps that is about 60 s: the length of the protection window.
+- It lines up with the only entry into protection from an **already applied
+  smaller delay** (state `arming`, samples at 5545 s: delay 30 s, protection
+  requested 60 s). The other five cycles enter protection from live and did not
+  warn. The publisher reconnection (5629.9 s) was inside that window but is not
+  its start.
+- The tool's own DTS count compares per destination packets, not what the decoder
+  does after decoding, which is why it says 0.
+- The 3308 ms "media away from real time" is reported at 10800 s, after the last
+  reconnection at 10733 s; not yet explained.
+- Memory: private 705.5 to 714.5 MB, buffer flat at 451.9 MB, heap live flat;
+  +10.6 MB/h is a slope over a run that was still filling, not shown to be a leak.
+
+## Reproducer attempt
+`tests/e2e/arming_test.go` raises protection from an applied delay (arming state
+seen) with short times and decodes the recording: **it passes** (no equal DTS, no
+decoder error). So the short FLV path does not reproduce it. Untested differences:
+the soak's decoder reads the live RTMP stream, at 720p60 6 Mbit/s with B-frames
+unknown, and a 60 s screen at the real frame rate.
+
+## Next actions
+1. Run the same arming scenario at 720p60 against a live FFmpeg RTMP decoder like
+   the soak's (`-listen 1 ... -map 0 -f null -`), with a 30 s delay then protection
+   60 s. If it reproduces, capture the packets (`ffprobe -show_packets`) of the
+   window to see whether DTS repeats in the application output.
+2. If the application output is strictly increasing, the warning is an FFmpeg CFR
+   artifact: change the soak decoder (e.g. `-vsync passthrough`) and add a check
+   that the tool compares packet DTS strictly; keep the failed evidence.
+3. If it repeats, fix the engine at the screen/arming hand-over with a failing
+   unit test first.
+4. Only then run alpha.4 through D (1 h) and beyond (`long=true`).
+5. #24 (native exit flakiness), then the remaining alpha.5 items.
