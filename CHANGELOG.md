@@ -5,6 +5,12 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- The log records who asked the application to exit, whether that was cancelled
+  and how long closing took. If closing stalls for 10 s, where every task was is
+  written to `logs/shutdown-stacks.txt` (#24).
+
 ### Changed
 
 - When the window cannot open because the WebView2 runtime is missing or broken,

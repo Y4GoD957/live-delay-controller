@@ -237,6 +237,9 @@ func run(o options) error {
 		return err
 	}
 	defer closeLog()
+	// deferred before everything started below, so it also covers their closing
+	end := &closing{log: log, stacks: filepath.Join(dir, "logs", "shutdown-stacks.txt"), limit: stallLimit}
+	defer end.done()
 	debug.SetGCPercent(gcPercent)
 	log.Info("starting", "version", version)
 
@@ -309,7 +312,7 @@ func run(o options) error {
 		tray = newTray(controller, o.config, stop, log)
 		extras.Quit = func() {
 			if ctx.Err() == nil {
-				tray.exit()
+				tray.exit("window or script")
 			}
 		}
 	}
@@ -325,7 +328,10 @@ func run(o options) error {
 	if !o.noHotkeys {
 		keys := &shortcuts{ctx: ctx, controller: controller, log: log}
 		controller.UseHotkeys(keys.apply)
-		defer keys.close()
+		defer func() {
+			end.step("hotkeys")
+			keys.close()
+		}()
 	}
 
 	trayDone := make(chan struct{})
@@ -351,13 +357,23 @@ func run(o options) error {
 		}
 	}
 
+	// the media engine closes inside Run once ctx ends
+	engineClosing := make(chan struct{})
+	context.AfterFunc(ctx, func() {
+		defer close(engineClosing)
+		end.step("media engine")
+	})
 	runErr := pipeline.Run(ctx, ingestListener)
 	stop()
+	<-engineClosing
+	end.step("tray icon")
 	<-trayDone
 	if !o.noTray {
+		end.step("window")
 		desktop.CloseWindow(appName)
 	}
 
+	end.step("API server")
 	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err := server.Shutdown(shutdown); err != nil {
@@ -368,7 +384,6 @@ func run(o options) error {
 		runErr = errors.Join(runErr, err)
 	default:
 	}
-	log.Info("stopped")
 	return runErr
 }
 

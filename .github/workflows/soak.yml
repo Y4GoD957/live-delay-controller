@@ -1,20 +1,19 @@
 name: Soak
 
-# Long runs on demand, for when no local computer can spare the memory. Push a
-# branch named soak/... to run steps A, B and C of docs/stability.md, or start
-# the workflow by hand and choose a plan. Windows runner minutes are billed for
-# private repositories: see the estimates in docs/stability.md.
+# Long runs on demand, so that no personal computer has to spare the memory.
+# Steps A to C run first; the longer ones only if they pass, each on its own
+# runner and each continuous. Push a branch named soak/... to run A to C only.
+# Standard runners are free while the repository is public.
 on:
   workflow_dispatch:
     inputs:
-      plan:
-        description: Steps to run
-        type: choice
-        default: ABC
-        options: [ABC, A, D, E]
       application:
-        description: Tag or commit of the application to test
-        default: v0.1.0-alpha.1
+        description: Release tag (its published executable) or a ref to build
+        default: v0.1.0-alpha.3
+      long:
+        description: Also run 1 h, 3 h and 5 h 30 min after A to C pass
+        type: boolean
+        default: false
   push:
     branches: ['soak/**']
 
@@ -25,63 +24,32 @@ concurrency:
   group: soak-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.3' }}
+
 jobs:
-  soak:
+  short:
     runs-on: windows-latest
-    timeout-minutes: ${{ inputs.plan == 'E' && 200 || 80 }}
-    env:
-      PLAN: ${{ inputs.plan || 'ABC' }}
-      APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.1' }}
+    timeout-minutes: 80
     steps:
-      # the test harness is this checkout; the application comes from its own
-      # ref, so a release can be tested with a newer harness
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/soak
+        with:
+          steps: ABC
+          application: ${{ env.APPLICATION }}
+
+  long:
+    needs: short
+    if: inputs.long
+    runs-on: windows-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [D, E, L]
+    steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/soak
         with:
-          ref: ${{ env.APPLICATION }}
-          path: application
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: Install FFmpeg
-        run: choco install ffmpeg --no-progress -y
-      - name: Build
-        shell: pwsh
-        run: |
-          # the harness first: the application checkout would mark this one as
-          # modified
-          Move-Item application $env:RUNNER_TEMP/application
-          go build -o $env:RUNNER_TEMP/soak.exe ./tests/soak
-          Push-Location $env:RUNNER_TEMP/application
-          $version = $env:APPLICATION.TrimStart('v')
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$version" -o $env:RUNNER_TEMP/ldc-soak.exe ./cmd/ldc
-          Pop-Location
-          Copy-Item $env:RUNNER_TEMP/soak.exe, $env:RUNNER_TEMP/ldc-soak.exe -Destination (New-Item -ItemType Directory -Force bin)
-      - name: Run
-        shell: pwsh
-        run: |
-          $steps = [ordered]@{
-            A = '-duration','5m','-delays','5,15','-step','20s'
-            B = '-duration','15m','-delays','30,60','-step','30s'
-            C = '-duration','30m','-step','45s'
-            D = '-duration','1h','-delays','30,60,120,300'
-            E = '-duration','3h','-delays','60,300,600'
-          }
-          # each step runs only if the previous one passed
-          foreach ($name in $steps.Keys) {
-            if (-not $env:PLAN.Contains($name)) { continue }
-            $options = $steps[$name]
-            ./bin/soak.exe -bin bin/ldc-soak.exe @options -out "soak-$name"
-            if ($LASTEXITCODE -ne 0) { throw "step $name did not pass" }
-          }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: soak-reports
-          path: |
-            soak-*/summary.*
-            soak-*/events.log
-            soak-*/samples.csv
-            soak-*/decoder.log
-            soak-*/*.pb.gz
-          retention-days: 30
+          steps: ${{ matrix.step }}
+          application: ${{ env.APPLICATION }}

@@ -44,15 +44,35 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 - Stream Deck and Streamer.bot: script tested, not with the products.
 - Windows notifications and start with Windows after a real sign-in: not observed.
 
-## Next
+## Now: product maturity
 
-- Find the cause of the application once not exiting
-  ([#24](https://github.com/Y4GoD957/live-delay-controller/issues/24))
-- Verify against the real platforms; needs the maintainer's accounts
-  ([checklist](docs/platform-validation.md), #2)
-- 15 and 30 minute soak of the published `v0.1.0-alpha.1` executable with the
-  current harness, then runs of 1 to 24 hours, locally to avoid runner charges
-  ([status](docs/stability.md), #4)
+Reliability before new features. Order of work; each item is done only when the
+validation in the last column has actually happened.
+
+| # | Item | Done when |
+|---|------|-----------|
+| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | runs on GitHub runners passed and recorded |
+| 2 | Exit reliability and shutdown diagnostics (#24) | exit scenarios covered by tests |
+| 3 | Resource baseline of engine and window | measured; optimized only where a problem shows |
+| 4 | Clear handling of a missing WebView2 | tested with the runtime absent |
+| 5 | Graphical updates with verified downloads | update from the app tested, refused on air |
+| 6 | Diagnostic center with a redacted report | tests prove no secret appears in it |
+| 7 | Settings backup, restore and recovery from a damaged file | tests for each path |
+| 8 | OBS setup checks (codecs, keyframe interval, stream delay) | tested with real OBS |
+| 9 | Fuzzing and more protection regression tests | in CI |
+| 10 | Next experimental release | its exact files validated |
+
+## Waiting for something outside this project
+
+- **Real platforms (#2): postponed by the maintainer** on 2026-12-11. No platform
+  is verified, so no version is production ready
+  ([checklist](docs/platform-validation.md)).
+- NVIDIA NVENC and Intel Quick Sync (#1): no such hardware.
+- Clean Windows and Windows 10: no such environment. Windows Sandbox is not
+  enabled on the development computer; enabling it needs an administrator and a
+  restart.
+- Continuous 6, 12 and 24 hour soak (#4): longer than a GitHub job.
+- Code signing: needs a paid certificate.
 
 ## Later
 
