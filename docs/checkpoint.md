@@ -142,6 +142,15 @@ isolation from settings/backup/logs, revocation. **Not done:** no screen to issu
 not persisted, the window's own token still has every power (documented in `docs/api.md`),
 `/api/window/command` is closed to credentials (window scope not wired).
 
+**Hotkey editor reads the catalog (branch `feature/hotkey-catalog`):** `CommandInfo.Shortcuts`
+declares the stored identifiers each command serves (stays backward compatible); the editor
+builds its action list, seconds field and confirmation box (risk `protection`, which now also
+covers "return to live") from `GET /api/commands`. A confirmation is cleared when the action
+changes. Without the catalog: error banner, saved shortcuts shown but locked, no list of its
+own. Tested: Go (every stored action listed once under the command it runs) and browser
+(options equal the catalog, confirmation follows risk, outage state). Names/descriptions stay
+in the interface's i18n keyed by the stable identifier. Not native-tested.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

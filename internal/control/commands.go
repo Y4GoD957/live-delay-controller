@@ -41,6 +41,16 @@ type CommandInfo struct {
 	ID     string  `json:"id"`
 	Risk   Risk    `json:"risk"`
 	Params []Param `json:"params,omitempty"`
+	// Shortcuts are the stored shortcut identifiers that run this command. They
+	// stay stable so saved configurations keep working.
+	Shortcuts []Shortcut `json:"shortcuts,omitempty"`
+}
+
+// Shortcut is one way to bind a command to keys. Seconds says the shortcut takes
+// a number of seconds.
+type Shortcut struct {
+	Action  string `json:"action"`
+	Seconds bool   `json:"seconds,omitempty"`
 }
 
 // Args are the parameters of one execution.
@@ -201,7 +211,7 @@ func (c *Controller) addBuiltins() {
 		s, err := a.seconds("seconds", 0)
 		return time.Duration(s * float64(time.Second)), err
 	}
-	c.add(CommandInfo{ID: "delay.enable", Risk: RiskDelay, Params: seconds}, func(a Args) error {
+	c.add(CommandInfo{ID: "delay.enable", Risk: RiskDelay, Params: seconds, Shortcuts: []Shortcut{{Action: "enable", Seconds: true}}}, func(a Args) error {
 		v, err := d(a)
 		if err != nil {
 			return err
@@ -223,7 +233,7 @@ func (c *Controller) addBuiltins() {
 		}
 		return c.delayChange(v, a)
 	})
-	c.add(CommandInfo{ID: "delay.toggle", Risk: RiskDelay}, func(a Args) error {
+	c.add(CommandInfo{ID: "delay.toggle", Risk: RiskDelay, Shortcuts: []Shortcut{{Action: "toggle"}}}, func(a Args) error {
 		c.mu.Lock()
 		live := c.pipeline.Engine.Status(time.Now()).Requested == 0
 		last := c.last
@@ -233,19 +243,19 @@ func (c *Controller) addBuiltins() {
 		}
 		return c.delayChange(0, a)
 	})
-	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay}, func(Args) error { return c.Step(1) })
-	c.add(CommandInfo{ID: "delay.decrease", Risk: RiskDelay}, func(Args) error { return c.Step(-1) })
+	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay, Shortcuts: []Shortcut{{Action: "increase"}}}, func(Args) error { return c.Step(1) })
+	c.add(CommandInfo{ID: "delay.decrease", Risk: RiskDelay, Shortcuts: []Shortcut{{Action: "decrease"}}}, func(Args) error { return c.Step(-1) })
 	// going live shows current gameplay: not for a shortcut bound by default
-	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection}, func(a Args) error { return c.delayChange(0, a) })
-	c.add(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds}, func(a Args) error {
+	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "disable"}}}, func(a Args) error { return c.delayChange(0, a) })
+	c.add(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds, Shortcuts: []Shortcut{{Action: "protectOn", Seconds: true}}}, func(a Args) error {
 		v, err := d(a)
 		if err != nil {
 			return err
 		}
 		return c.Protect(v)
 	})
-	c.add(CommandInfo{ID: "protection.disable", Risk: RiskProtection}, func(Args) error { return c.Unprotect() })
-	c.add(CommandInfo{ID: "protection.toggle", Risk: RiskProtection}, func(Args) error { return c.ToggleProtection() })
+	c.add(CommandInfo{ID: "protection.disable", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protectOff"}}}, func(Args) error { return c.Unprotect() })
+	c.add(CommandInfo{ID: "protection.toggle", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protect", Seconds: true}}}, func(Args) error { return c.ToggleProtection() })
 	page := []Param{{Name: "page", Kind: "text"}}
 	c.add(CommandInfo{ID: "window.navigate", Risk: RiskNone, Params: page}, func(a Args) error {
 		p, _ := a["page"].(string)
