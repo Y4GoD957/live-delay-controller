@@ -2,7 +2,7 @@ module github.com/Y4GoD957/live-delay-controller
 
 go 1.26.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // local patch for RTMP interoperability, see third_party/gortmplib/PATCH.md
 replace github.com/bluenviron/gortmplib => ./third_party/gortmplib

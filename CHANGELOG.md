@@ -5,6 +5,11 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+### Security
+
+- Build with Go 1.27.5, which fixes six standard library vulnerabilities. The
+  published 0.1.0-alpha.2 files were built before this.
+
 ## [0.1.0-alpha.2] - 2026-12-11
 
 Interface release. Still experimental; no real platform has been verified. See
