@@ -77,6 +77,43 @@ the standard Stream Deck hotkey action. Decisions already fixed by the request:
   device; simulated events are reported as simulated.
 - Order: after #48 and #24; ship in a later experimental release, not alpha.5.
 
+**Implemented (branch `feature/hotkey-actions`, unit and browser tests only):**
+hotkey actions `protectOn` (arm, with seconds) and `protectOff` (leave protection;
+not in the defaults, warned in the interface). Not tested in the packaged window,
+nor with a real key press. Also `openWindow`, `openSettings`, `openDiagnostics` (start the
+window, or only focus it when already open: it is a separate process and is not
+moved to the page). Still missing: compact and always-on-top (state lives in the window
+process, needs a channel from the engine), notifications, presets, profiles, scope.
+
+**Engine-to-window channel (branch `feature/hotkey-actions`, same PR #51):**
+`POST /api/window/command` (navigate, compact, onTop; mode on/off/toggle) rides on the
+status the window already polls (`windowCommand`), the window carries it out and
+acknowledges with `POST /api/window/ack`; the sender gets 409 if no window answered
+in 3 s, so a shortcut learns whether it worked. Shortcut actions `openSettings`,
+`openDiagnostics`, `toggleCompact`, `toggleOnTop`, `hideWindow`, `toggleWindow` use
+it (a closed window is started on the page instead). Tested: unit (channel, API) and
+a browser test that the page, compact mode and a refusal without a window work.
+**Not tested:** the native packaged window, a real key press, always-on-top (it only
+applies in compact mode, as the window frame already does), hiding while the window
+is opening. Missing: notifications page, profiles, scopes, presets.
+
+**Command catalog (same branch):** `internal/control/commands.go`, `GET /api/commands`,
+`POST /api/commands/{id}`; ids `delay.enable|set|toggle|increase|decrease|live`,
+`protection.enable|disable|toggle`, `window.navigate|compact|onTop`, each with a risk
+class and validated parameters. Unit and API tested. **Not yet migrated:** the hotkey
+dispatcher (`cmd/ldc/hotkeys.go`) still has its own table; show/hide window and
+presets are not registered; no UI lists the catalog. Next: move the hotkey table onto
+`Execute`, then profiles, scopes, presets.
+
+**Hotkeys now run through the catalog (same branch):** `commandFor` in `cmd/ldc/hotkeys.go`
+maps every stored action to a catalog id; the desktop process registers
+`window.show|hide|toggle|navigate|compact|onTop` (a closed window is started instead of
+refused). Test: every `config.HotkeyActions` entry maps to a registered command with
+declared parameters; race detector clean. **Known gap:** the default set still binds
+`protect` (toggle protection, risk `protection`) to Ctrl+Alt+F11 because it predates the
+risk classes; risk is descriptive, not yet enforced anywhere. No UI reads the catalog yet,
+`notifications.open` and `presets.*` do not exist, native packaged validation not done.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

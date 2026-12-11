@@ -250,6 +250,9 @@ func appWindow(title string) uintptr {
 	return h
 }
 
+// WindowOpen reports whether the application window exists.
+func WindowOpen(title string) bool { return appWindow(title) != 0 }
+
 // FocusWindow brings an open application window to the front.
 func FocusWindow(title string) bool {
 	h := appWindow(title)

@@ -48,3 +48,28 @@ $("c-pin").onclick = () => {
 };
 $("compact").onclick = () => showPage("compact");
 $("c-expand").onclick = () => showPage(sessionStorage.getItem("fullPage") || "overview");
+
+// The engine can ask this window to change page, enter or leave compact mode or
+// pin itself (a shortcut, a control surface). Each command is carried out once
+// and acknowledged, so the sender knows whether it really happened.
+let lastWindowCommand = 0;
+
+async function followWindowCommand(st) {
+  const command = st && st.windowCommand;
+  if (!command || command.id <= lastWindowCommand) return;
+  lastWindowCommand = command.id;
+  if (command.action === "navigate" && PAGES[command.page]) {
+    showPage(command.page);
+  } else if (command.action === "compact") {
+    const compact = command.mode === "toggle" ? currentPage !== "compact" : command.mode === "on";
+    showPage(compact ? "compact" : sessionStorage.getItem("fullPage") || "overview");
+  } else if (command.action === "onTop") {
+    await readPin();
+    pinned = command.mode === "toggle" ? !pinned : command.mode === "on";
+    showPin();
+    await applyWindow();
+  } else {
+    return; // not understood: leave it unacknowledged so the sender learns that
+  }
+  await request("POST", "window/ack", { id: command.id });
+}

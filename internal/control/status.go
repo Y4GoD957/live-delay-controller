@@ -98,6 +98,8 @@ type Status struct {
 	Platforms      []PlatformStatus `json:"platforms"`
 	Metrics        Metrics          `json:"metrics"`
 	OBS            obs.Status       `json:"obs"`
+	// Window is a command waiting for the open window (see WindowCommand).
+	Window *WindowCommand `json:"windowCommand,omitempty"`
 }
 
 // Delay returns the delay engine state.
@@ -243,6 +245,7 @@ func (c *Controller) Status() Status {
 		Delay:          c.Delay(),
 		Buffer:         c.Buffer(),
 		Ingest:         is,
+		Window:         c.WindowCommand(),
 		OutputsRunning: c.pipeline.Outputs.Running(),
 		OutputsHeld:    c.outputsHeld(),
 		Platforms:      c.PlatformStatuses(),

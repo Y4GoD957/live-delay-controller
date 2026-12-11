@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
@@ -19,9 +21,29 @@ type shortcuts struct {
 	ctx        context.Context
 	controller *control.Controller
 	log        *slog.Logger
+	// configPath lets the shortcuts that open the window start it
+	configPath      string
+	desktopCommands sync.Once
 
 	cancel   context.CancelFunc
 	listener *hotkeys.Listener
+}
+
+// window carries a command out in the open window. With no window open, a
+// navigation or compact request starts one on that page; a pin has nothing to
+// act on and says so.
+func (s *shortcuts) window(cmd control.WindowCommand) error {
+	if desktop.WindowOpen(appName) {
+		desktop.FocusWindow(appName)
+		return s.controller.SendWindow(cmd)
+	}
+	switch {
+	case cmd.Action == "navigate":
+		return openWindow(s.configPath, cmd.Page)
+	case cmd.Action == "compact" && cmd.Mode != "off":
+		return openWindow(s.configPath, "compact")
+	}
+	return fmt.Errorf("the window is not open")
 }
 
 func (s *shortcuts) close() {
@@ -49,8 +71,94 @@ func (s *shortcuts) apply(keys []config.Hotkey) []string {
 	return problems
 }
 
+// commandFor maps a stored shortcut to a command of the shared catalog. The
+// stored names are older than the catalog and stay valid.
+func commandFor(h config.Hotkey) (id string, args control.Args, ok bool) {
+	seconds := control.Args{}
+	if h.Seconds > 0 {
+		seconds["seconds"] = float64(h.Seconds)
+	}
+	switch h.Action {
+	case "enable":
+		return "delay.enable", seconds, true
+	case "disable":
+		return "delay.live", nil, true
+	case "toggle":
+		return "delay.toggle", nil, true
+	case "increase":
+		return "delay.increase", nil, true
+	case "decrease":
+		return "delay.decrease", nil, true
+	case "protect":
+		return "protection.toggle", nil, true
+	case "protectOn":
+		return "protection.enable", seconds, true
+	case "protectOff":
+		return "protection.disable", nil, true
+	case "openWindow":
+		return "window.show", nil, true
+	case "openSettings":
+		return "window.navigate", control.Args{"page": "settings"}, true
+	case "openDiagnostics":
+		return "window.navigate", control.Args{"page": "diagnostics"}, true
+	case "toggleCompact":
+		return "window.compact", control.Args{"mode": "toggle"}, true
+	case "toggleOnTop":
+		return "window.onTop", control.Args{"mode": "toggle"}, true
+	case "hideWindow":
+		return "window.hide", nil, true
+	case "toggleWindow":
+		return "window.toggle", nil, true
+	}
+	return "", nil, false
+}
+
+// registerDesktopCommands adds the commands that need this process: they start,
+// show or hide the window, which the controller cannot do. The ones that move an
+// open window replace the built-ins so a closed window is started instead of
+// refused.
+func (s *shortcuts) registerDesktopCommands() {
+	c := s.controller
+	page := []control.Param{{Name: "page", Kind: "text"}}
+	mode := []control.Param{{Name: "mode", Kind: "text", Optional: true}}
+	c.Register(control.CommandInfo{ID: "window.show", Risk: control.RiskNone}, func(control.Args) error {
+		return openWindow(s.configPath, "")
+	})
+	c.Register(control.CommandInfo{ID: "window.hide", Risk: control.RiskNone}, func(control.Args) error {
+		desktop.CloseWindow(appName)
+		return nil
+	})
+	c.Register(control.CommandInfo{ID: "window.toggle", Risk: control.RiskNone}, func(control.Args) error {
+		if desktop.WindowOpen(appName) {
+			desktop.CloseWindow(appName)
+			return nil
+		}
+		return openWindow(s.configPath, "")
+	})
+	c.Register(control.CommandInfo{ID: "window.navigate", Risk: control.RiskNone, Params: page}, func(a control.Args) error {
+		p, _ := a["page"].(string)
+		return s.window(control.WindowCommand{Action: "navigate", Page: p})
+	})
+	c.Register(control.CommandInfo{ID: "window.compact", Risk: control.RiskNone, Params: mode}, func(a control.Args) error {
+		m, _ := a["mode"].(string)
+		return s.window(control.WindowCommand{Action: "compact", Mode: orToggle(m)})
+	})
+	c.Register(control.CommandInfo{ID: "window.onTop", Risk: control.RiskNone, Params: mode}, func(a control.Args) error {
+		m, _ := a["mode"].(string)
+		return s.window(control.WindowCommand{Action: "onTop", Mode: orToggle(m)})
+	})
+}
+
+func orToggle(mode string) string {
+	if mode == "" {
+		return "toggle"
+	}
+	return mode
+}
+
 func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, problems []error) {
 	c := s.controller
+	s.desktopCommands.Do(s.registerDesktopCommands)
 	for _, h := range keys {
 		if h.Keys == "" || h.Disabled {
 			continue
@@ -61,18 +169,11 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			continue
 		}
 
-		d := time.Duration(h.Seconds) * time.Second
-		action := map[string]func() error{
-			"enable":   func() error { return c.Enable(d) },
-			"disable":  c.Disable,
-			"toggle":   c.Toggle,
-			"protect":  c.ToggleProtection,
-			"increase": func() error { return c.Step(1) },
-			"decrease": func() error { return c.Step(-1) },
-		}[h.Action]
-		if action == nil {
+		id, args, ok := commandFor(h)
+		if !ok {
 			continue // rejected by settings validation
 		}
+		action := func() error { return c.Execute(id, args) }
 
 		var last time.Time
 		bindings = append(bindings, hotkeys.Binding{Combo: combo, Label: h.Keys, Action: func() {

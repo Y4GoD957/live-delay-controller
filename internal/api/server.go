@@ -76,6 +76,12 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/protection/enable", s.protect)
 	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
 	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("GET /api/commands", s.get(func() any {
+		return map[string]any{"version": control.CommandsVersion, "commands": c.Commands()}
+	}))
+	api.HandleFunc("POST /api/commands/{id}", s.runCommand)
+	api.HandleFunc("POST /api/window/command", s.windowCommand)
+	api.HandleFunc("POST /api/window/ack", s.windowAck)
 	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
 		if extras.Quit == nil {
 			writeError(w, http.StatusBadRequest, "quitting is not supported here")
@@ -189,6 +195,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 
 func fail(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, control.ErrNoWindow):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, control.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, output.ErrNotFound):

@@ -78,6 +78,18 @@ contains one.
 
 Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 
+## Command catalog
+
+`GET /api/commands` returns `{version, commands}`; each command has a stable `id`, a
+`risk` (`none`, `delay` or `protection`) and its parameters. `POST /api/commands/{id}`
+runs one with a JSON object of parameters; unknown commands or parameters are 400.
+They run the same handlers as the interface and shortcuts, so protection rules
+apply. Anything that fires commands unattended (shortcuts, control surfaces) should
+not bind a `protection` command unless the user chose it.
+
+`POST /api/window/command` and `/api/window/ack` move the open window (see the
+checkpoint); they answer 409 when no window carried the command out.
+
 ## Metrics and profiling
 
 `/api/metrics` includes CPU (100 is one logical processor), working set

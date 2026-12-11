@@ -253,3 +253,29 @@ func TestDefaultPreferencesCanBeSavedAgain(t *testing.T) {
 	f.expect(200, "PUT", "/api/settings", string(body.Settings))
 	f.expect(200, "PUT", "/api/transition", string(body.Transition))
 }
+
+func TestWindowCommandWithoutAWindow(t *testing.T) {
+	f := newFixture(t)
+	f.expect(http.StatusConflict, "POST", "/api/window/command", `{"action":"navigate","page":"settings"}`)
+	f.expect(http.StatusBadRequest, "POST", "/api/window/command", `{"action":"navigate","page":"../x"}`)
+	f.expect(http.StatusOK, "POST", "/api/window/ack", `{"id":99}`) // late: harmless
+	if code, _ := f.do("POST", "/api/window/command", `{"action":"compact","mode":"on"}`, ""); code != http.StatusUnauthorized {
+		t.Errorf("without a token: got %d, want 401", code)
+	}
+}
+
+func TestCommandCatalogOverTheAPI(t *testing.T) {
+	f := newFixture(t)
+	body := f.expect(http.StatusOK, "GET", "/api/commands", "")
+	for _, id := range []string{"delay.set", "protection.enable", "window.navigate"} {
+		if !strings.Contains(body, `"`+id+`"`) {
+			t.Errorf("catalog lacks %s: %s", id, body)
+		}
+	}
+	f.expect(http.StatusBadRequest, "POST", "/api/commands/nothing", "")
+	f.expect(http.StatusBadRequest, "POST", "/api/commands/delay.set", `{"seconds":-5}`)
+	f.expect(http.StatusBadRequest, "POST", "/api/commands/delay.toggle", `{"extra":1}`)
+	if code, _ := f.do("POST", "/api/commands/delay.toggle", "", ""); code != http.StatusUnauthorized {
+		t.Errorf("without a token: got %d, want 401", code)
+	}
+}

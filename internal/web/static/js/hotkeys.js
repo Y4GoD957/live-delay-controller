@@ -1,9 +1,12 @@
 "use strict";
 
 const KEY_NAMES = { PageUp: "PageUp", PageDown: "PageDown", End: "End", Home: "Home", Insert: "Insert", Delete: "Delete", Pause: "Pause" };
-const HOTKEY_ACTIONS = ["enable", "disable", "toggle", "protect", "increase", "decrease"];
+const HOTKEY_ACTIONS = ["enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease",
+  "openWindow", "openSettings", "openDiagnostics", "toggleCompact", "toggleOnTop", "hideWindow", "toggleWindow"];
+// actions that remove a guarantee: shown with a warning
+const RISKY = ["protectOff"];
 // actions that take a number of seconds
-const TIMED = ["enable", "protect"];
+const TIMED = ["enable", "protect", "protectOn"];
 
 function comboOf(event) {
   let key = KEY_NAMES[event.code] || "";
@@ -57,7 +60,10 @@ function hotkeyRow(hotkey) {
   action.setAttribute("aria-label", t("hotkey.action"));
   const time = element("input", { type: "number", min: 0, value: hotkey.seconds || "", placeholder: t("hotkey.default"), title: t("hotkey.secondsHelp") });
   time.setAttribute("aria-label", t("hotkey.seconds"));
-  const timed = () => (time.style.visibility = TIMED.includes(action.value) ? "" : "hidden");
+  const timed = () => {
+    time.style.visibility = TIMED.includes(action.value) ? "" : "hidden";
+    action.title = RISKY.includes(action.value) ? t("hotkey.risky") : "";
+  };
   action.addEventListener("change", timed);
   timed();
   const active = element("input", { type: "checkbox", checked: !hotkey.disabled, onchange: () => markConflicts() });

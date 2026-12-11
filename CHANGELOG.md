@@ -5,6 +5,11 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- The engine can move the open window to a page or in and out of compact mode and learns whether it happened (`/api/window/command`). Shortcuts to open settings or diagnostics, toggle compact mode or the pin, and show or hide the window use it.
+- Shortcut actions to only arm protection and to only leave it. Leaving protection is never in the defaults and is shown with a warning.
+
 ## [0.1.0-alpha.4] - 2026-12-11
 
 Maturity release: updates, diagnostics and recovery. Still experimental; no real

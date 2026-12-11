@@ -332,7 +332,7 @@ func run(o options) error {
 	}()
 
 	if !o.noHotkeys {
-		keys := &shortcuts{ctx: ctx, controller: controller, log: log}
+		keys := &shortcuts{ctx: ctx, controller: controller, log: log, configPath: o.config}
 		controller.UseHotkeys(keys.apply)
 		defer func() {
 			end.step("hotkeys")
