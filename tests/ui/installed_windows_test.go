@@ -122,8 +122,9 @@ func TestInstalledApplication(t *testing.T) {
 			if err := exec.Command(filepath.Join(install, "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART").Run(); err != nil {
 				t.Errorf("uninstall: %v", err)
 			}
+			// it removes the folder a moment after the files
 			waitUntil(t, 30*time.Second, "the uninstaller", func() bool {
-				_, err := os.Stat(exe)
+				_, err := os.Stat(install)
 				return err != nil
 			})
 		}
@@ -209,6 +210,9 @@ func TestInstalledApplication(t *testing.T) {
 	// the installer's last page opens the application
 	waitUntil(t, 30*time.Second, "the application after installing", func() bool { return windowShown() != 0 })
 	exitFromTray(false)
+	if os.Getenv("LDC_SETUP_EXIT_ONLY") != "" {
+		return // repeating the install and first exit alone, for issue #24
+	}
 
 	// 3: the Start menu shortcut
 	_ = exec.Command("explorer.exe", filepath.Join(menu, "Live Delay Controller.lnk")).Run()

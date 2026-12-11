@@ -90,6 +90,10 @@ func chooseFromTray(t *testing.T, tray windows.HWND, pid int, key uintptr, press
 		postMessageW.Call(uintptr(tray), wmKeyDown, key, 0)
 		time.Sleep(100 * time.Millisecond)
 	}
+	if topWindow("#32768", true, pid) == 0 {
+		// the choice that follows is lost: something took the focus
+		t.Log("the tray menu closed by itself before the choice")
+	}
 	postMessageW.Call(uintptr(tray), wmKeyDown, vkReturn, 0)
 	waitUntil(t, 10*time.Second, "the menu to close", func() bool { return topWindow("#32768", true, pid) == 0 })
 }
