@@ -1,0 +1,63 @@
+package ui
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestScreenshots photographs every page of a running application with a live
+// stream, a working destination and a broken one. It only runs when
+// LDC_UI_SHOTS names a directory; LDC_UI_BIN selects the executable.
+func TestScreenshots(t *testing.T) {
+	if os.Getenv("LDC_UI_SHOTS") == "" {
+		t.Skip("LDC_UI_SHOTS is not set")
+	}
+	app := startApp(t, nil)
+	good := startSink(t)
+	b := startBrowser(t)
+	b.viewport(1180, 780, 1)
+	b.open(app.url())
+	b.until("the interface", "document.querySelector('#nav [data-page]')")
+	time.Sleep(time.Second)
+	// a wizard, if there is one, comes first
+	if b.is("document.querySelector('#wizard[open]')") {
+		b.screenshot("wizard")
+		b.click("#wizard [data-wizard=skip]")
+	}
+	b.screenshot("overview-empty")
+
+	app.addPlatform("Servidor de teste", "rtmp://"+good.address+"/live")
+	app.addPlatform("Destino com falha", "rtmp://127.0.0.1:1/live")
+	app.publish()
+	waitUntil(t, 30*time.Second, "the destination", func() bool { return good.count() > 0 })
+	if err := app.call("POST", "delay/set", map[string]int{"seconds": 10}, nil); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(14 * time.Second)
+
+	var pages []string
+	b.eval("[...document.querySelectorAll('#nav [data-page]')].map(e => e.dataset.page)", &pages)
+	for _, page := range pages {
+		b.click("#nav [data-page=" + page + "]")
+		time.Sleep(1500 * time.Millisecond)
+		b.screenshot(page)
+	}
+
+	b.click("#nav [data-page=platforms]")
+	b.click("#add-platform")
+	time.Sleep(500 * time.Millisecond)
+	b.screenshot("add-platform")
+	b.eval("document.querySelector('#platform-dialog').close()", nil)
+
+	// a small window, as at a high display scale
+	b.click("#nav [data-page=overview]")
+	b.viewport(620, 420, 2)
+	time.Sleep(time.Second)
+	b.screenshot("overview-small")
+
+	if len(b.errors) > 0 {
+		t.Errorf("page errors: %s", strings.Join(b.errors, "\n"))
+	}
+}
