@@ -39,9 +39,22 @@ try {
 
     go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$Version" -o "$app\LiveDelayController.exe" ./cmd/ldc
 
-    Copy-Item README.md, CHANGELOG.md, scripts\ldc-control.ps1, config\config.example.json $app
-    Copy-Item docs\install.md "$app\INSTALL.md"
-    Copy-Item docs\obs-setup.md, docs\troubleshooting.md, docs\integrations.md $app
+    Copy-Item CHANGELOG.md $app
+    # optional, for Stream Deck and Streamer.bot
+    Copy-Item scripts\ldc-control.ps1, docs\integrations.md $app
+
+    # the user guide as one page that opens with a double click, pictures inside
+    $guide = (ConvertFrom-Markdown -Path docs\first-use.pt-BR.md).Html
+    $guide = [regex]::Replace($guide, 'src="(images/[^"]+\.png)"', {
+        param($found)
+        $picture = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "docs\$($found.Groups[1].Value)")))
+        'src="data:image/png;base64,' + $picture + '"'
+    })
+    $page = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Live Delay Controller: guia de uso</title>' +
+        '<style>body{font:16px/1.6 "Segoe UI",sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1a1d24}' +
+        'img{max-width:100%;border:1px solid #ccd;border-radius:8px}table{border-collapse:collapse}' +
+        'td,th{border:1px solid #ccd;padding:.4rem .6rem;text-align:left}code{background:#eef;padding:0 .2rem}</style>' + $guide
+    Set-Content "$app\Guia-de-uso.html" $page -Encoding utf8
 
     # licenses of everything compiled into the executable
     $notices = [Collections.Generic.List[string]]::new()
@@ -57,6 +70,9 @@ try {
         $notices.Add("`n==== $name ====`n")
         foreach ($file in $licenses) { $notices.Add((Get-Content $file.FullName -Raw)) }
     }
+    # the interface icons
+    $notices.Add("`n==== Lucide icons ====`n")
+    $notices.Add((Get-Content internal\web\static\lucide.LICENSE.txt -Raw))
     Set-Content "$app\THIRD_PARTY_NOTICES.txt" $notices
 
     Compress-Archive "$app\*" "$dist\LiveDelayController-$Version-portable.zip"
@@ -67,7 +83,7 @@ try {
         "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
     ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if ($iscc) {
-        & $iscc /Qp "/DVersion=$Version" "/DSourceDir=$app" "/DOutputDir=$dist" packaging\installer.iss
+        & $iscc /Qp "/DVersion=$Version" "/DSourceDir=$app" "/DOutputDir=$dist" "/DIconFile=$work\icon.ico" packaging\installer.iss
     } elseif ($RequireInstaller) {
         throw 'Inno Setup 6 was not found'
     } else {

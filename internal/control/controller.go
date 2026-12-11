@@ -42,6 +42,7 @@ type Controller struct {
 	pipeline *app.Pipeline
 	secrets  secrets.Store
 	path     string
+	started  time.Time
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -81,6 +82,7 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		pipeline: p,
 		secrets:  store,
 		path:     path,
+		started:  time.Now(),
 		cfg:      cfg,
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
 	}
@@ -279,6 +281,31 @@ func (c *Controller) StartOutputs() {
 func (c *Controller) StopOutputs() {
 	c.setHeld(true)
 	c.pipeline.Outputs.Stop()
+}
+
+// HoldOutputs keeps the platforms from receiving anything, so the connection
+// from OBS can be tried without going on air. It is refused while a broadcast
+// runs, and releasing is refused while OBS sends video or delayed video is still
+// coming out of the buffer, because either would start publishing without the
+// user asking for it. The hold also ends by itself after
+// the incoming stream stops.
+func (c *Controller) HoldOutputs(hold bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case hold && c.pipeline.Outputs.Running():
+		return fmt.Errorf("%w: a broadcast is on air", ErrInvalid)
+	case !hold && c.held && (c.pipeline.Ingest.Status().Publishing || time.Since(c.pipeline.LastFrame()) < frameFresh):
+		return fmt.Errorf("%w: stop the stream in OBS first", ErrInvalid)
+	}
+	c.held = hold
+	return nil
+}
+
+func (c *Controller) outputsHeld() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.held
 }
 
 func (c *Controller) setHeld(held bool) {

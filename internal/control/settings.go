@@ -29,24 +29,40 @@ type Settings struct {
 	LogLevel            string `json:"logLevel"`
 }
 
+// Defaults are the initial preferences, for restoring them in the interface.
+type Defaults struct {
+	Settings   Settings          `json:"settings"`
+	Transition config.Transition `json:"transition"`
+}
+
+// DefaultPreferences returns what a new installation starts with.
+func DefaultPreferences() Defaults {
+	d := config.Default()
+	return Defaults{Settings: settingsOf(d), Transition: d.Transition}
+}
+
+func settingsOf(c config.Config) Settings {
+	return Settings{
+		DefaultDelaySeconds:    c.DefaultDelaySeconds,
+		ProtectionDelaySeconds: c.ProtectionDelaySeconds,
+		Presets:                slices.Clone(c.Presets),
+		Interface:              c.Interface,
+		Hotkeys:                slices.Clone(c.Hotkeys),
+		MaxDelaySeconds:        c.MaxDelaySeconds,
+		MaxBufferMB:            c.MaxBufferMB,
+		RetryInitialSeconds:    c.RetryInitialSeconds,
+		RetryMaxSeconds:        c.RetryMaxSeconds,
+		RetryMaxAttempts:       c.RetryMaxAttempts,
+		AutoStartOutputs:       c.AutoStartOutputs,
+		LogLevel:               c.LogLevel,
+	}
+}
+
 // Settings returns the editable preferences.
 func (c *Controller) Settings() Settings {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return Settings{
-		DefaultDelaySeconds:    c.cfg.DefaultDelaySeconds,
-		ProtectionDelaySeconds: c.cfg.ProtectionDelaySeconds,
-		Presets:                slices.Clone(c.cfg.Presets),
-		Interface:              c.cfg.Interface,
-		Hotkeys:                slices.Clone(c.cfg.Hotkeys),
-		MaxDelaySeconds:        c.cfg.MaxDelaySeconds,
-		MaxBufferMB:            c.cfg.MaxBufferMB,
-		RetryInitialSeconds:    c.cfg.RetryInitialSeconds,
-		RetryMaxSeconds:        c.cfg.RetryMaxSeconds,
-		RetryMaxAttempts:       c.cfg.RetryMaxAttempts,
-		AutoStartOutputs:       c.cfg.AutoStartOutputs,
-		LogLevel:               c.cfg.LogLevel,
-	}
+	return settingsOf(c.cfg)
 }
 
 // SetSettings validates and saves preferences. Shortcuts take effect at once.

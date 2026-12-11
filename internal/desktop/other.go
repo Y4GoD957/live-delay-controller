@@ -53,8 +53,8 @@ func (*Tray) Notify(string, string) {}
 // Run fails.
 func (*Tray) Run(context.Context) error { return errUnsupported }
 
-// RunWindow fails.
-func RunWindow(string, string, string) error { return errUnsupported }
+// Run fails.
+func (Window) Run() error { return errUnsupported }
 
 // FocusWindow reports false.
 func FocusWindow(string) bool { return false }
@@ -64,3 +64,6 @@ func CloseWindow(string) {}
 
 // Focus is not implemented outside Windows.
 func Focus() (title, screen string) { return "", "" }
+
+// FindOBS finds nothing here.
+func FindOBS() string { return "" }

@@ -35,8 +35,13 @@ type Autostart interface {
 // Extras are the parts of the API provided by the application around the
 // pipeline. Any of them may be left empty.
 type Extras struct {
-	Version   string
-	Logs      func() []logring.Entry
+	Version string
+	Logs    func() []logring.Entry
+	// Quit asks the application to exit; it confirms with the user first when
+	// that would cut a broadcast.
+	Quit func()
+	// FindOBS returns where OBS Studio is installed, or "".
+	FindOBS   func() string
 	Autostart Autostart
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
@@ -61,6 +66,16 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/protection/enable", s.protect)
 	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
 	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
+		if extras.Quit == nil {
+			writeError(w, http.StatusBadRequest, "quitting is not supported here")
+			return
+		}
+		// answered first: the confirmation may wait for the user
+		go extras.Quit()
+		w.WriteHeader(http.StatusAccepted)
+	})
+	api.HandleFunc("GET /api/defaults", s.get(func() any { return control.DefaultPreferences() }))
 	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
 	api.HandleFunc("PUT /api/transition", s.setTransition)
 	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
@@ -83,11 +98,19 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
 	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
 	api.HandleFunc("PUT /api/obs", s.setOBS)
+	api.HandleFunc("GET /api/obs/install", s.get(func() any {
+		path := ""
+		if extras.FindOBS != nil {
+			path = extras.FindOBS()
+		}
+		return map[string]any{"found": path != "", "path": path}
+	}))
 	api.HandleFunc("POST /api/platforms", s.createPlatform)
 	api.HandleFunc("PUT /api/platforms/{id}", s.updatePlatform)
 	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
 	api.HandleFunc("POST /api/outputs/start", s.startOutputs)
 	api.HandleFunc("POST /api/outputs/stop", s.stopOutputs)
+	api.HandleFunc("POST /api/outputs/hold", s.holdOutputs)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
@@ -386,6 +409,20 @@ func (s *server) deletePlatform(w http.ResponseWriter, r *http.Request) {
 func (s *server) startOutputs(w http.ResponseWriter, _ *http.Request) {
 	s.control.StartOutputs()
 	writeJSON(w, http.StatusOK, map[string]bool{"running": true})
+}
+
+func (s *server) holdOutputs(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Hold bool `json:"hold"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := s.control.HoldOutputs(body.Hold); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"held": body.Hold})
 }
 
 // stopOutputs ends the broadcast on every platform, so it demands confirmation.

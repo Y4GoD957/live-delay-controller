@@ -1,37 +1,79 @@
 name: Soak
 
 # Long runs on demand, for when no local computer can spare the memory. Push a
-# branch named soak/... to run steps A, B and C of docs/stability.md. It takes
-# about 55 minutes of Windows runner time, so it does not run on ordinary pushes.
+# branch named soak/... to run steps A, B and C of docs/stability.md, or start
+# the workflow by hand and choose a plan. Windows runner minutes are billed for
+# private repositories: see the estimates in docs/stability.md.
 on:
   workflow_dispatch:
+    inputs:
+      plan:
+        description: Steps to run
+        type: choice
+        default: ABC
+        options: [ABC, A, D, E]
+      application:
+        description: Tag or commit of the application to test
+        default: v0.1.0-alpha.1
   push:
     branches: ['soak/**']
 
 permissions:
   contents: read
 
+concurrency:
+  group: soak-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   soak:
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: ${{ inputs.plan == 'E' && 200 || 80 }}
+    env:
+      PLAN: ${{ inputs.plan || 'ABC' }}
+      APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.1' }}
     steps:
+      # the test harness is this checkout; the application comes from its own
+      # ref, so a release can be tested with a newer harness
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.APPLICATION }}
+          path: application
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Install FFmpeg
         run: choco install ffmpeg --no-progress -y
       - name: Build
+        shell: pwsh
         run: |
-          go build -o bin/ldc-soak.exe ./cmd/ldc
-          go build -o bin/soak.exe ./tests/soak
-      - name: A - 5 minutes
-        run: ./bin/soak.exe -bin bin/ldc-soak.exe -duration 5m -delays 5,15 -out soak-A
-      - name: B - 15 minutes
-        run: ./bin/soak.exe -bin bin/ldc-soak.exe -duration 15m -delays 30,60 -out soak-B
-      - name: C - 30 minutes
-        run: ./bin/soak.exe -bin bin/ldc-soak.exe -duration 30m -out soak-C
+          # the harness first: the application checkout would mark this one as
+          # modified
+          Move-Item application $env:RUNNER_TEMP/application
+          go build -o $env:RUNNER_TEMP/soak.exe ./tests/soak
+          Push-Location $env:RUNNER_TEMP/application
+          $version = $env:APPLICATION.TrimStart('v')
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$version" -o $env:RUNNER_TEMP/ldc-soak.exe ./cmd/ldc
+          Pop-Location
+          Copy-Item $env:RUNNER_TEMP/soak.exe, $env:RUNNER_TEMP/ldc-soak.exe -Destination (New-Item -ItemType Directory -Force bin)
+      - name: Run
+        shell: pwsh
+        run: |
+          $steps = [ordered]@{
+            A = '-duration','5m','-delays','5,15','-step','20s'
+            B = '-duration','15m','-delays','30,60','-step','30s'
+            C = '-duration','30m','-step','45s'
+            D = '-duration','1h','-delays','30,60,120,300'
+            E = '-duration','3h','-delays','60,300,600'
+          }
+          # each step runs only if the previous one passed
+          foreach ($name in $steps.Keys) {
+            if (-not $env:PLAN.Contains($name)) { continue }
+            $options = $steps[$name]
+            ./bin/soak.exe -bin bin/ldc-soak.exe @options -out "soak-$name"
+            if ($LASTEXITCODE -ne 0) { throw "step $name did not pass" }
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -40,6 +82,6 @@ jobs:
             soak-*/summary.*
             soak-*/events.log
             soak-*/samples.csv
-            soak-*/*.pprof
+            soak-*/decoder.log
             soak-*/*.pb.gz
           retention-days: 30

@@ -5,24 +5,17 @@ Windows 11).
 
 ## Get the files
 
-The repository is private: sign in to GitHub with an account that has access and
-open **Releases**, or run:
-
-```powershell
-gh release download v0.1.0-alpha.1 --repo Y4GoD957/live-delay-controller --dir ldc
-```
-
-A draft release is visible only to people with write access.
+No account is needed. Download from the
+[release page](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2):
+the installer (`...-setup.exe`) or the portable ZIP. The *Source code* archives
+are not the application.
 
 ## Check them
 
-```powershell
-Get-FileHash ldc\LiveDelayController-* -Algorithm SHA256
-Get-Content ldc\SHA256SUMS.txt
-```
-
-The hashes must match. They show the download is intact; they do not replace a
-signature.
+Optional. `SHA256SUMS.txt` lists the expected SHA-256 of each file. Windows does
+not show it in its own windows; the free [7-Zip](https://www.7-zip.org/) does:
+right click the file > *7-Zip* > *CRC SHA* > *SHA-256*. A matching hash shows the
+download is intact; it does not replace a signature.
 
 ## Windows warning
 
@@ -44,7 +37,8 @@ Windows Credential Manager.
 ## Update and remove
 
 Stop streaming and choose *Exit* in the tray first; then run the new installer,
-or replace the portable files. Uninstalling keeps settings and keys unless you
+or replace the portable files. Updating from `0.1.0-alpha.1` keeps settings,
+destinations and stored keys. Uninstalling keeps settings and keys unless you
 choose to delete them. For a portable copy,
 `LiveDelayController.exe -remove-data` deletes them.
 

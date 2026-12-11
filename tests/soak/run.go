@@ -29,6 +29,7 @@ const (
 	stallLimit     = 20 * time.Second
 	publisherGrace = 30 * time.Second // after (re)starting, before expecting media
 	maxSkewMS      = 1500
+	maxDriftMS     = 2000
 	// credentials created by a run, so they can be removed even if it is killed
 	credentialFile = "credentials.txt"
 )
@@ -62,6 +63,8 @@ type run struct {
 	stopReason     string
 	taken          []sample
 	cycles         int
+	evidence       evidence
+	decoder        *decoder
 	lastProgress   map[string]progress
 	stalled        map[string]bool
 }
@@ -136,6 +139,9 @@ func removeLeftovers(dir string) error {
 
 func (r *run) file(name string) string { return filepath.Join(r.o.Out, name) }
 
+// maxBufferMB is the byte limit configured for the application's buffer.
+func (r *run) maxBufferMB() int { return min(max(int(r.expected.BufferMB*1.5), 256), 8192) }
+
 func (r *run) setup() error {
 	var err error
 	_ = os.Remove(r.file("stop"))
@@ -156,7 +162,7 @@ func (r *run) setup() error {
 	}
 	cfg := map[string]any{
 		"ingestAddress": r.ingest, "apiAddress": r.api, "hotkeys": []any{},
-		"maxDelaySeconds": r.o.MaxDelay, "maxBufferMB": min(max(int(r.expected.BufferMB*1.5), 256), 8192),
+		"maxDelaySeconds": r.o.MaxDelay, "maxBufferMB": r.maxBufferMB(),
 		"defaultDelaySeconds": min(30, r.o.MaxDelay), "protectionDelaySeconds": min(30, r.o.MaxDelay),
 	}
 	data, err := json.Marshal(cfg)
@@ -178,7 +184,7 @@ func (r *run) setup() error {
 		if r.o.Faults && i == 2 {
 			d.name, d.healthy = "network", false
 		}
-		if d.server, err = startSink(d.name, "127.0.0.1:0"); err != nil {
+		if d.server, err = startSink(d.name, "127.0.0.1:0", time.Second/time.Duration(r.o.FPS)); err != nil {
 			return err
 		}
 		addr := d.server.addr
@@ -195,6 +201,11 @@ func (r *run) setup() error {
 		r.destinations = append(r.destinations, d)
 		if err := r.addPlatform(d.name, "rtmp://"+addr+"/live"); err != nil {
 			return err
+		}
+	}
+	if r.o.Decode {
+		if err := r.startDecoder(); err != nil {
+			return fmt.Errorf("start the decoder destination: %w", err)
 		}
 	}
 	r.start = time.Now()
@@ -291,6 +302,7 @@ func (r *run) stopPublisher() {
 // results.
 func (r *run) teardown() {
 	r.stopPublisher()
+	r.decoder.kill()
 	for id := range r.platforms {
 		if err := r.call("DELETE", "platforms/"+id, nil, nil); err != nil {
 			fmt.Fprintf(os.Stderr, "soak: removing platform: %v\n", err)
@@ -415,6 +427,10 @@ func (r *run) drive(parent context.Context) (string, error) {
 	r.profile("heap", "heap-late.pb.gz")
 	r.profile("goroutine", "goroutine-late.pb.gz")
 	r.checkDestinations()
+	r.finishDecoder()
+	if r.stopReason == "" && r.cycles == 0 {
+		r.violate("no complete scenario cycle: the run is too short for its step length")
+	}
 	if r.o.Restart && r.stopReason == "" {
 		r.restartEngine()
 	}
@@ -447,20 +463,25 @@ func (r *run) scenario(ctx context.Context) {
 		steps := []func() bool{
 			func() bool {
 				r.event("delay %d s", d)
-				r.post("delay/set", map[string]int{"seconds": d})
-				return wait(max(step, long))
+				r.change("delay/set", d)
+				ok := wait(max(step, long))
+				if ok {
+					r.confirm(d)
+				}
+				return ok
 			},
 		}
 		if r.o.Faults {
 			steps = append(steps,
 				func() bool {
 					r.event("destination goes down for %v", short)
+					before := r.flaky.stats()
 					r.flaky.down()
 					ok := wait(short)
 					if err := r.flaky.up(); err != nil {
 						r.violate("test server restart: %v", err)
 					}
-					return ok && wait(step)
+					return ok && wait(step) && r.recovered(ctx, r.flaky, before)
 				},
 				func() bool {
 					r.event("network latency 300 ms")
@@ -482,45 +503,63 @@ func (r *run) scenario(ctx context.Context) {
 				},
 				func() bool {
 					r.event("connection reset")
+					before := r.behind.stats()
 					r.network.reset()
-					return wait(step)
+					return wait(step) && r.recovered(ctx, r.behind, before)
 				},
 			)
 		}
 		steps = append(steps,
 			func() bool {
-				r.event("lower delay: %d s", max(d/2, 1))
-				r.post("delay/set", map[string]int{"seconds": max(d/2, 1)})
-				return wait(step)
+				r.event("rapid changes")
+				for _, s := range []int{1, d, max(d/3, 1), d, 0, d} {
+					if s == 0 {
+						r.change("delay/disable", 0)
+					} else {
+						r.change("delay/set", s)
+					}
+					if !wait(time.Second) {
+						return false
+					}
+				}
+				ok := wait(long)
+				if ok {
+					r.confirm(d)
+				}
+				return ok
+			},
+			func() bool {
+				lower := max(d/2, 1)
+				r.event("lower delay: %d s", lower)
+				r.change("delay/set", lower)
+				ok := wait(step)
+				if ok {
+					r.confirm(lower)
+				}
+				return ok
 			},
 			func() bool {
 				r.event("protection %d s", d)
-				r.post("protection/enable", map[string]int{"seconds": d})
-				return wait(long)
-			},
-			func() bool {
-				r.event("publisher disconnects for 10 s")
-				r.stopPublisher()
-				ok := wait(10 * time.Second)
-				var st status
-				if err := r.call("GET", "status", nil, &st); err != nil {
-					r.violate("status after the publisher stopped: %v", err)
-				} else if ok && st.Ingest.Publishing {
-					r.violate("the publisher did not disconnect: the scenario was not exercised")
+				r.change("protection/enable", d)
+				ok := wait(long)
+				if ok {
+					r.confirm(d)
 				}
-				if err := r.startPublisher(); err != nil {
-					r.violate("publisher restart: %v", err)
-				}
-				return ok && wait(max(step, long))
+				return ok
 			},
+			func() bool { return r.dropPublisher(ctx, max(step, long), d) },
 			func() bool {
 				r.event("delay beyond the maximum is refused")
 				if err := r.call("POST", "delay/set", map[string]int{"seconds": 100000}, nil); err == nil {
 					r.violate("a delay above the maximum was accepted")
 				}
 				r.event("return to live")
-				r.post("delay/disable", nil)
-				return wait(step)
+				r.change("delay/disable", 0)
+				ok := wait(step)
+				if ok {
+					r.confirm(0)
+				}
+				return ok
 			},
 		)
 		for _, s := range steps {
@@ -613,7 +652,9 @@ func (r *run) sampleOnce() {
 		Requested: st.Delay.RequestedSeconds, Applied: st.Delay.AppliedSeconds,
 		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs,
 	}
+	var dropped uint64
 	for _, p := range st.Platforms {
+		dropped += p.Dropped
 		s.Reconnects += max(p.Connections-1, 0)
 		if strings.HasPrefix(r.platforms[p.ID], "healthy") {
 			s.QueuedMax = max(s.QueuedMax, p.Queued)
@@ -626,6 +667,7 @@ func (r *run) sampleOnce() {
 	r.checkProgress(since)
 
 	r.mu.Lock()
+	r.evidence.AllDropped = max(r.evidence.AllDropped, dropped)
 	r.taken = append(r.taken, s)
 	fmt.Fprintln(r.samples, s.csv())
 	r.mu.Unlock()
@@ -677,6 +719,12 @@ func (r *run) checkDestinations() {
 		if d.healthy && s.Sessions > 1 {
 			r.violate("%s reconnected: %d sessions, want 1", d.name, s.Sessions)
 		}
+		if s.OffGrid > 0 {
+			r.violate("%s: %d video timestamp steps off the frame grid", d.name, s.OffGrid)
+		}
+		if d.healthy && s.DriftMS > maxDriftMS {
+			r.violate("%s: media %d ms away from real time", d.name, s.DriftMS)
+		}
 		if d.healthy && s.MaxSkewMS > maxSkewMS {
 			r.violate("%s: audio and video %d ms apart", d.name, s.MaxSkewMS)
 		}
@@ -725,13 +773,23 @@ func (r *run) summary(finished bool) summary {
 		Planned:    r.o.Duration.String(),
 		Settings:   r.o, Machine: r.machine, Expected: r.expected,
 		SteadyAfter: r.steadyAfter(), Trends: map[string]trend{},
-		Sinks: sinks, Cycles: r.cycles,
+		Sinks: sinks, Cycles: r.cycles, Evidence: r.evidence, Commit: revision(r.o.Bin),
+		Version: version(r.o.Bin), Harness: harnessRevision(), Host: host(), MaxBufferMB: r.maxBufferMB(),
 		Violations: append([]string{}, r.violations...),
 	}
 	if n := len(r.taken); n > 0 {
 		last := r.taken[n-1]
 		s.Sampled = (time.Duration(last.Seconds) * time.Second).String()
 		s.Clamps, s.Resyncs = last.Clamps, last.Resyncs
+		s.Evidence.HealthyDropped = last.Dropped
+		s.PrivateMB = span{First: r.taken[0].PrivateMB, Last: last.PrivateMB}
+		for _, x := range r.taken {
+			s.PrivateMB.Peak = max(s.PrivateMB.Peak, x.PrivateMB)
+			s.CPU.Peak = max(s.CPU.Peak, x.CPU)
+			s.CPU.Mean += x.CPU / float64(n)
+			s.BufferPeakMB = max(s.BufferPeakMB, x.BufferMB)
+			s.QueuedPeak = max(s.QueuedPeak, x.QueuedMax)
+		}
 		part := steady(r.taken, s.SteadyAfter)
 		for _, f := range figures {
 			s.Trends[f.name] = trendOf(part, f.value)

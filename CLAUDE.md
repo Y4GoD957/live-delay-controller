@@ -6,6 +6,23 @@ multistream RTMP/RTMPS outputs. Windows first; keep platform code isolated.
 Talk to the maintainer in Brazilian Portuguese. Write code, identifiers, docs,
 filenames and commit messages in English.
 
+## Distribution requirements
+
+Decided by the maintainer on 2026-12-11; permanent until they say otherwise.
+
+- The GitHub repository is **public** on purpose. Publishing is not blocked by
+  that; do not change the visibility.
+- Anyone can download the Windows installer without a GitHub account.
+- Standalone desktop application, fully graphical: no terminal, no development
+  tools, no editing files, no GitHub access while using it.
+- Professional UI/UX, local media processing, dynamic livestream delay,
+  multiplatform broadcasting, strict stream sniping protection.
+- No mandatory subscription or paid service, and no actions that generate
+  charges.
+- No open source license is added without the maintainer's authorization.
+- Public means everything is visible: check commits, packages, screenshots and
+  release text for secrets and personal data before publishing.
+
 ## Architectural principles
 
 - Packet-level relay of compressed media. No transcoding in the runtime path.

@@ -88,3 +88,23 @@ func TestOlderTransitionSettingsKeepWorking(t *testing.T) {
 		}
 	}
 }
+
+// A file written by 0.1.0-alpha.1 has none of the newer interface settings.
+func TestAlpha1InterfaceSettingsKeepWorking(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	old := `{"interface":{"language":"en","startMinimized":true,"notifications":false}}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := c.Interface
+	if i.Language != "en" || !i.StartMinimized || i.Notifications {
+		t.Errorf("preferences lost: %+v", i)
+	}
+	if i.Theme != "dark" || !i.CloseToTray || i.MinimizeToTray || i.SetupDone {
+		t.Errorf("new settings did not take their defaults: %+v", i)
+	}
+}

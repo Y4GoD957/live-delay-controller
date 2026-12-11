@@ -149,12 +149,46 @@ func runWindow(configPath, page string) error {
 	if err != nil {
 		return fmt.Errorf("API token: %w", err)
 	}
+	state := filepath.Join(dir, "window.json")
+	if page == "" && desktop.LoadWindowState(state).Compact {
+		page = "compact"
+	}
 	address := dashboardURL(cfg.APIAddress, token, page)
-	err = desktop.RunWindow(appName, address, filepath.Join(dir, "webview2"))
+	// read again at the time of use: the settings may change while it is open
+	preference := func(read func(config.Interface) bool) bool {
+		current, err := config.Load(configPath)
+		return err == nil && read(current.Interface)
+	}
+	err = desktop.Window{
+		Title:          appName,
+		URL:            address,
+		DataDir:        filepath.Join(dir, "webview2"),
+		StateFile:      state,
+		MinimizeToTray: func() bool { return preference(func(i config.Interface) bool { return i.MinimizeToTray }) },
+		Closed: func() {
+			if preference(func(i config.Interface) bool { return !i.CloseToTray }) {
+				requestQuit(cfg.APIAddress, token)
+			}
+		},
+	}.Run()
 	if errors.Is(err, desktop.ErrNoWebView) {
 		return openBrowser(address)
 	}
 	return err
+}
+
+// requestQuit asks the running engine to exit. If it is already gone there is
+// nothing to do.
+func requestQuit(address, token string) {
+	req, err := http.NewRequest(http.MethodPost, "http://"+address+"/api/app/quit", nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+	if err == nil {
+		res.Body.Close()
+	}
 }
 
 // openWindow starts the window process, or brings an open window forward.
@@ -261,7 +295,7 @@ func run(o options) error {
 	go controller.RunOBS(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
-	extras := api.Extras{Version: version, Logs: ring.Entries, Profiling: o.profiling}
+	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling}
 	if o.profiling {
 		runtime.SetMutexProfileFraction(100)
 		runtime.SetBlockProfileRate(int(time.Millisecond))
@@ -269,6 +303,15 @@ func run(o options) error {
 	}
 	if runtime.GOOS == "windows" {
 		extras.Autostart = autostart
+	}
+	var tray *tray
+	if !o.noTray {
+		tray = newTray(controller, o.config, stop, log)
+		extras.Quit = func() {
+			if ctx.Err() == nil {
+				tray.exit()
+			}
+		}
 	}
 	server := newHTTPServer(api.Handler(controller, token, ui, extras), log)
 	serveErr := make(chan error, 1)
@@ -292,7 +335,6 @@ func run(o options) error {
 		fmt.Printf("\nOBS server:  rtmp://%s/%s   (any stream key)\nDashboard:   %s\nSettings:    %s\nPress Ctrl+C to stop. This ends the broadcast.\n\n",
 			cfg.IngestAddress, cfg.IngestApp, dashboardURL(apiListener.Addr().String(), token, ""), o.config)
 	} else {
-		tray := newTray(controller, o.config, stop, log)
 		ring.OnEntry(tray.logged)
 		go tray.watch(ctx)
 		go func() {

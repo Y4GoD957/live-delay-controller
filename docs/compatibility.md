@@ -10,11 +10,25 @@ A local RTMP test never validates a platform.
 AAC 160 kbps stereo, keyframe interval 2 s, CBR, Radeon RX 7600, 2026-12-10. Run
 with `scripts/obs-validation.ps1`.
 
+All rows below were repeated or first run with the application code of
+v0.1.0-alpha.1 (`b8ccfbb`), after the fix that keeps delay changes on the frame
+grid.
+
 | Video               | Encoder            | B-frames | Status             |
 |---------------------|--------------------|----------|--------------------|
 | 1080p60, 6000 kbps  | x264, AMD AMF      | 2        | REAL OBS VALIDATED |
 | 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
 | 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
+
+### Packaged v0.1.0-alpha.2
+
+720p60, 2500 kbps, x264, 2 B-frames, 2026-12-11. OBS published to the packaged
+executable, which was controlled only through its API (`TestPackagedBroadcast`).
+REAL OBS VALIDATED: OBS WebSocket connected with a password; protection with 40 s
+and the transition screen; delay of 30, 60, 120, 30 and 0 s, measured per packet
+within 50 ms of the request; the window opened and ended twice on air; one
+destination session; audio and video aligned; the recording decodes without
+errors. The encoder matrix above was not repeated.
 
 | Not covered                     | Status        |
 |---------------------------------|---------------|

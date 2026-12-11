@@ -458,3 +458,54 @@ func TestPublisherRestartWhileProtected(t *testing.T) {
 	s.checkContinuity()
 	s.checkSync()
 }
+
+// The two failures together: the buffer overflows under protection, then the
+// publisher leaves and returns. Every audio and video packet of gameplay is
+// measured, from the first failure until protection holds again.
+func TestProtectedAgeThroughOverflowAndPublisherRecovery(t *testing.T) {
+	const protected = 10 * time.Second
+	for _, outage := range []time.Duration{500 * time.Millisecond, 3 * time.Second, 25 * time.Second} {
+		t.Run(outage.String(), func(t *testing.T) {
+			s := newSim(t, buffer.Limits{MaxAge: 11 * time.Minute, MaxBytes: 40_000})
+			s.config = &media.Config{}
+			s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) { return &fakeCover{}, nil }, true)
+			s.size = 10
+			s.run(20 * time.Second)
+			s.protect(protected)
+			s.run(15 * time.Second)
+
+			start := len(s.sent)
+			s.size = 400 // overflow: only a few seconds fit
+			s.run(20 * time.Second)
+			s.ingest = false
+			s.run(outage)
+			s.ingest, s.session, s.dts, s.size = true, 2, 0, 10
+			s.run(5 * time.Second)
+			s.protect(protected)
+			s.run(40 * time.Second)
+
+			s.assertAge(start, protected)
+			gameplay, screen := s.since(start)
+			var video, audio int
+			for _, f := range gameplay {
+				// only what arrived after the publisher returned counts as recovery
+				if f.Packet.Session != 2 {
+					continue
+				}
+				if f.Packet.Kind == media.KindVideo {
+					video++
+				} else {
+					audio++
+				}
+			}
+			if video == 0 || audio == 0 || len(screen) == 0 {
+				t.Fatalf("after recovery: %d video and %d audio packets, %d screen packets", video, audio, len(screen))
+			}
+			if st := s.status(); st.Protection != ProtectionProtected || st.Exposed {
+				t.Errorf("status = %+v", st)
+			}
+			s.checkContinuity()
+			s.checkSync()
+		})
+	}
+}

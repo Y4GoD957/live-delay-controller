@@ -1,8 +1,11 @@
-// Command mkicon writes the application icon at the sizes Windows uses, so no
-// image files need to be kept in the repository.
+// Command mkicon writes the application icon at the sizes Windows uses, as PNG
+// files and as one icon.ico for the installer, so no image files need to be kept
+// in the repository.
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"flag"
 	"fmt"
 	"image/color"
@@ -13,12 +16,16 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/desktop"
 )
 
+// sizes cover the display scales from 100% to 200%.
+var sizes = []int{16, 20, 24, 32, 40, 48, 64, 256}
+
 func main() {
 	dir := flag.String("dir", ".", "output directory")
 	flag.Parse()
 
-	accent := color.RGBA{R: 75, G: 109, B: 217, A: 255}
-	for _, size := range []int{16, 32, 48, 256} {
+	accent := color.RGBA{R: 84, G: 87, B: 230, A: 255}
+	var images [][]byte
+	for _, size := range sizes {
 		data, err := desktop.Icon(size, accent)
 		if err != nil {
 			log.Fatal(err)
@@ -26,5 +33,31 @@ func main() {
 		if err := os.WriteFile(filepath.Join(*dir, fmt.Sprintf("icon%d.png", size)), data, 0o644); err != nil {
 			log.Fatal(err)
 		}
+		images = append(images, data)
 	}
+	if err := os.WriteFile(filepath.Join(*dir, "icon.ico"), ico(images), 0o644); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// ico packs PNG images in the Windows icon format.
+func ico(images [][]byte) []byte {
+	var out bytes.Buffer
+	write := func(values ...any) {
+		for _, v := range values {
+			// writing to a buffer cannot fail
+			_ = binary.Write(&out, binary.LittleEndian, v)
+		}
+	}
+	write(uint16(0), uint16(1), uint16(len(images)))
+	offset := 6 + 16*len(images)
+	for i, data := range images {
+		side := uint8(sizes[i]) // 256 is stored as 0
+		write(side, side, uint8(0), uint8(0), uint16(1), uint16(32), uint32(len(data)), uint32(offset))
+		offset += len(data)
+	}
+	for _, data := range images {
+		out.Write(data)
+	}
+	return out.Bytes()
 }

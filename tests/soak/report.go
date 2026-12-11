@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -128,6 +129,19 @@ type summary struct {
 	Clamps      uint64               `json:"timelineClamps"`
 	Resyncs     uint64               `json:"bufferResyncs"`
 	Violations  []string             `json:"violations"`
+
+	// Commit is the source revision recorded in the tested executable.
+	Commit       string   `json:"testedCommit"`
+	Evidence     evidence `json:"evidence"`
+	PrivateMB    span     `json:"privateMB"` // whole run
+	CPU          load     `json:"cpuPercentOfOneProcessor"`
+	BufferPeakMB float64  `json:"bufferPeakMB"`
+	QueuedPeak   int      `json:"healthyQueuePeak"`
+
+	Version     string      `json:"testedVersion"`
+	Harness     string      `json:"harnessCommit"`
+	Host        environment `json:"environment"`
+	MaxBufferMB int         `json:"configuredBufferLimitMB"`
 }
 
 var figures = []struct {
@@ -182,8 +196,16 @@ func (s summary) markdown() string {
 		s.Sampled, s.Planned, o.Size, o.FPS, o.Bitrate, o.Destinations, o.Delays, o.MaxDelay, o.Step, o.Faults,
 		s.Cycles, s.Clamps, s.Resyncs, s.Machine.TotalMB, s.Machine.AvailableMB, s.Machine.CommitHeadroomMB,
 		s.Expected.BufferMB, s.Expected.EngineMB)
+	e := s.Evidence
+	fmt.Fprintf(&md, "- Tested commit: %s\n- Delay commands: %d, of which %d checked and confirmed applied\n- Publisher: %d disconnections confirmed, %d reconnections confirmed\n- Injected destination failures: %d, recovered: %d\n- Unexpected reconnections of healthy destinations: %d; packets they lost: %d\n- Decoder: %d frames decoded, %d error lines\n- Application private memory: %.1f MB first, %.1f MB last, %.1f MB peak; buffer peak %.1f MB\n- Application CPU: %.1f %% mean, %.1f %% peak of one processor; healthy queue peak %d\n",
+		s.Commit, e.DelayCommands, e.Confirmed, e.PublisherDisconnects, e.PublisherReconnects, e.Failures, e.Recoveries,
+		e.UnexpectedReconnects, e.HealthyDropped, e.DecodedFrames, e.DecoderErrors,
+		s.PrivateMB.First, s.PrivateMB.Last, s.PrivateMB.Peak, s.BufferPeakMB, s.CPU.Mean, s.CPU.Peak, s.QueuedPeak)
 
-	md.WriteString("\n| Destination | Sessions | Packets | DTS violations | Worst A/V gap |\n|---|---|---|---|---|\n")
+	fmt.Fprintf(&md, "- Tested version: %s; harness commit: %s\n- Environment: %s, %d logical processors, GitHub runner image: %s\n- Buffer limit: %d MB; packets dropped on all destinations: %d\n- Protection held again after the publisher returned: %d times\n",
+		s.Version, s.Harness, s.Host.OS, s.Host.Processors, cmp.Or(s.Host.Runner, "none (not a runner)"), s.MaxBufferMB, e.AllDropped, e.ProtectionRecovered)
+
+	md.WriteString("\n| Destination | Sessions | Packets | DTS violations | Off frame grid | Worst A/V gap | Pacing drift |\n|---|---|---|---|---|---|---|\n")
 	names := make([]string, 0, len(s.Sinks))
 	for name := range s.Sinks {
 		names = append(names, name)
@@ -191,7 +213,7 @@ func (s summary) markdown() string {
 	slices.Sort(names)
 	for _, name := range names {
 		k := s.Sinks[name]
-		fmt.Fprintf(&md, "| %s | %d | %d | %d | %d ms |\n", name, k.Sessions, k.Packets, k.Backwards, k.MaxSkewMS)
+		fmt.Fprintf(&md, "| %s | %d | %d | %d | %d | %d ms | %d ms |\n", name, k.Sessions, k.Packets, k.Backwards, k.OffGrid, k.MaxSkewMS, k.DriftMS)
 	}
 
 	fmt.Fprintf(&md, "\nFigures after %.0f s (buffer filled):\n\n| Figure | First quarter | Last quarter | Peak | Slope per hour |\n|---|---|---|---|---|\n", s.SteadyAfter)

@@ -29,22 +29,28 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 | Soak tool with failure injection and resource limits  | Local    |
 | Transition images, text styling and sound             | Local    |
 | Event notifications and hotkey test mode              | Local    |
+| Redesigned interface, setup assistant, compact mode   | Local    |
+| Automated interface tests (browser and native window) | Local    |
+| Installer to exit as a new user; tray menu, file dialog | Local  |
+| Packaged alpha.2 with OBS: delays up to 120 s         | Real OBS |
 
 ## Partly validated
 
-- Interface: flows checked with a scripted browser session, no automated UI tests
-  in the repository.
+- Interface: not tried with a screen reader, nor on the native window at display
+  scales above 100%; the interface tests do not run in CI.
 - Hotkeys: not tried inside a game.
 - Stream Deck and Streamer.bot: script tested, not with the products.
 - Windows notifications and start with Windows after a real sign-in: not observed.
 
 ## Next
 
+- Find the cause of the application once not exiting
+  ([#24](https://github.com/Y4GoD957/live-delay-controller/issues/24))
 - Verify against the real platforms; needs the maintainer's accounts
   ([checklist](docs/platform-validation.md), #2)
-- Long-duration runs of 1 to 24 hours (30 minutes passed on a CI runner)
+- 15 and 30 minute soak of the published `v0.1.0-alpha.1` executable with the
+  current harness, then runs of 1 to 24 hours, locally to avoid runner charges
   ([status](docs/stability.md), #4)
-- Publish the reviewed `v0.1.0-alpha.1` draft (#5)
 
 ## Later
 

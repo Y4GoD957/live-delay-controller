@@ -75,7 +75,8 @@ type Metrics struct {
 	OutgoingBps    float64 `json:"outgoingBps"`
 	TimelineClamps uint64  `json:"timelineClamps"`
 	BufferResyncs  uint64  `json:"bufferResyncs"`
-	Goroutines     int     `json:"goroutines"` // for leak monitoring
+	Goroutines     int     `json:"goroutines"`    // for leak monitoring
+	UptimeSeconds  float64 `json:"uptimeSeconds"` // of the engine
 
 	// MemoryBytes above is the working set.
 	PeakMemoryBytes     uint64           `json:"peakMemoryBytes"`
@@ -91,6 +92,7 @@ type Status struct {
 	Buffer         BufferStatus     `json:"buffer"`
 	Ingest         IngestStatus     `json:"ingest"`
 	OutputsRunning bool             `json:"outputsRunning"`
+	OutputsHeld    bool             `json:"outputsHeld"` // stopped on purpose
 	Platforms      []PlatformStatus `json:"platforms"`
 	Metrics        Metrics          `json:"metrics"`
 	OBS            obs.Status       `json:"obs"`
@@ -205,6 +207,7 @@ func (c *Controller) Metrics() Metrics {
 		TimelineClamps: engine.Clamps,
 		BufferResyncs:  engine.Resyncs,
 		Goroutines:     runtime.NumGoroutine(),
+		UptimeSeconds:  time.Since(c.started).Seconds(),
 
 		PeakMemoryBytes:     c.stats.memory.PeakWorkingSet,
 		PrivateBytes:        c.stats.memory.Private,
@@ -238,6 +241,7 @@ func (c *Controller) Status() Status {
 		Buffer:         c.Buffer(),
 		Ingest:         is,
 		OutputsRunning: c.pipeline.Outputs.Running(),
+		OutputsHeld:    c.outputsHeld(),
 		Platforms:      c.PlatformStatuses(),
 		Metrics:        metrics,
 		OBS:            c.obs.Status(),

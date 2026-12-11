@@ -110,3 +110,49 @@ func TestSkewIgnoresPausesButNotLostSync(t *testing.T) {
 		t.Errorf("audio two seconds behind measured as %v", m.worst)
 	}
 }
+
+func TestOffGridStepsAreFound(t *testing.T) {
+	frame := time.Second / 60
+	for _, step := range []time.Duration{16 * time.Millisecond, 17 * time.Millisecond, 33 * time.Millisecond, 5 * time.Second} {
+		if offGrid(step, frame) {
+			t.Errorf("%v reported as off the grid", step)
+		}
+	}
+	for _, step := range []time.Duration{8 * time.Millisecond, 25 * time.Millisecond, 5008 * time.Millisecond} {
+		if !offGrid(step, frame) {
+			t.Errorf("%v accepted as whole frames", step)
+		}
+	}
+}
+
+func TestDecoderProgressIsRead(t *testing.T) {
+	if got := lastFrame("frame=10\nfps=60\nprogress=continue\nframe=250\nprogress=end\n"); got != 250 {
+		t.Errorf("frames = %d", got)
+	}
+}
+
+func TestOnlyTheClosingDecoderLineIsExpected(t *testing.T) {
+	during := "[h264] corrupt\n"
+	closing := "[in#0/flv] Error during demuxing: I/O error\n"
+	if got := decoderErrors(closing, 0); len(got) != 0 {
+		t.Errorf("closing line counted: %v", got)
+	}
+	if got := decoderErrors(during+closing+"[null] non monotonically increasing dts\n", len(during)); len(got) != 2 {
+		t.Errorf("want 2 errors, got %v", got)
+	}
+	if got := decoderErrors(closing, -1); len(got) != 1 {
+		t.Errorf("an I/O error before any removal was ignored: %v", got)
+	}
+}
+
+func TestPacingDriftSeesABurst(t *testing.T) {
+	var p pacer
+	start := time.Now()
+	p.drift(0, start)
+	if d := p.drift(time.Second, start.Add(time.Second)); d != 0 {
+		t.Errorf("real time measured as %v of drift", d)
+	}
+	if d := p.drift(6*time.Second, start.Add(2*time.Second)); d != 4*time.Second {
+		t.Errorf("drift of a burst = %v", d)
+	}
+}

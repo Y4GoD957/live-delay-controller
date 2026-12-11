@@ -18,7 +18,8 @@ screen. Record the version, the date and the result of each line.
 
 - [ ] Closing the window keeps the broadcast and the tray icon.
 - [ ] Starting the application twice opens the window and no second engine.
-- [ ] Exit while broadcasting asks for confirmation.
+- [ ] Reopening the window shows the same state; the broadcast was not touched.
+- [ ] Exit while broadcasting asks for confirmation; cancelling keeps streaming.
 - [ ] After Exit, no `ldc.exe` process remains.
 - [ ] Suspend and resume the computer: OBS and destinations reconnect.
 
@@ -32,3 +33,12 @@ disturb" on. Check with it off.
 - [ ] A destination server stopped, then started again.
 - [ ] OBS stops streaming.
 - [ ] Unchecking each group silences it.
+
+## Hotkeys and controllers
+
+Use the test mode on the *Hotkeys* page, which does not change the delay.
+
+- [ ] Each shortcut registers inside a game in exclusive full screen.
+- [ ] The same in borderless window.
+- [ ] Stream Deck and Streamer.bot buttons ([integrations](integrations.md)):
+      the delay changes and the stream does not reconnect.

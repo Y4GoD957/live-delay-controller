@@ -35,9 +35,10 @@ type estimate struct {
 	EngineMB    float64 `json:"engineMB"`
 	PublisherMB float64 `json:"publisherMB"`
 	ToolMB      float64 `json:"toolMB"`
+	DecoderMB   float64 `json:"decoderMB"`
 }
 
-func (e estimate) total() float64 { return e.EngineMB + e.PublisherMB + e.ToolMB }
+func (e estimate) total() float64 { return e.EngineMB + e.PublisherMB + e.ToolMB + e.DecoderMB }
 
 // parseBitrate reads values such as "6M", "800k" or "6000000".
 func parseBitrate(s string) (float64, error) {
@@ -67,6 +68,7 @@ func estimateMemory(videoBps float64, width, height int, maxDelay time.Duration)
 		EngineMB:    buffer*1.35 + 120,
 		PublisherMB: 150 + float64(width*height)/(1920*1080)*250,
 		ToolMB:      60,
+		DecoderMB:   80 + float64(width*height)/(1920*1080)*200,
 	}
 }
 

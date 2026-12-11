@@ -48,6 +48,17 @@ localhost are refused.
 | GET    | `/api/about`            |                                        |
 | POST   | `/api/outputs/start`    |                                        |
 | POST   | `/api/outputs/stop`     | `{"confirm": true}` (ends broadcast)   |
+| POST   | `/api/outputs/hold`     | `{"hold": true}`, see below            |
+| GET    | `/api/obs/install`      | whether OBS Studio was found           |
+| GET    | `/api/defaults`         | default settings and transition screen |
+| POST   | `/api/app/quit`         | exits; asks the user first when on air |
+
+Holding keeps the platforms from receiving anything while the OBS connection is
+tried, and `status.outputsHeld` reports it. It is refused while a broadcast runs.
+Releasing is refused while video is arriving or still draining from the buffer,
+because that would start publishing. The hold also ends 30 s after the incoming
+stream stops, or with `/api/outputs/start`. `/api/app/quit` answers `202` and is
+refused when the application runs without a tray.
 
 Platform body:
 
@@ -63,7 +74,7 @@ Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 ## Metrics and profiling
 
 `/api/metrics` includes CPU (100 is one logical processor), working set
-(`memoryBytes`), `peakMemoryBytes`, `privateBytes`, goroutines, allocation rates
+(`memoryBytes`), `peakMemoryBytes`, `privateBytes`, goroutines, `uptimeSeconds`, allocation rates
 and, under `runtime`, the Go heap (live, retained, released, total), allocation
 counters, GC cycles and the longest GC pause.
 
