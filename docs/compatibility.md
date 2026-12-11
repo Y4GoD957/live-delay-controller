@@ -32,6 +32,9 @@ REAL OBS VALIDATED:
   within 70 ms of the request, one destination session, the window opened and
   ended twice on air, audio and video aligned.
 
+The published files (built by GitHub Actions from `5808644`) were then tested the
+same way with OBS: within 50 ms, one destination session. REAL OBS VALIDATED.
+
 ### Packaged v0.1.0-alpha.2
 
 720p60, 2500 kbps, x264, 2 B-frames, 2026-12-11. OBS published to the packaged
