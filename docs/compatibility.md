@@ -20,6 +20,16 @@ grid.
 | 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
 | 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
 
+### Packaged v0.1.0-alpha.2
+
+720p60, 2500 kbps, x264, 2 B-frames, 2026-12-11. OBS published to the packaged
+executable, which was controlled only through its API (`TestPackagedBroadcast`).
+REAL OBS VALIDATED: OBS WebSocket connected with a password; protection with 40 s
+and the transition screen; delay of 30, 60, 120, 30 and 0 s, measured per packet
+within 50 ms of the request; the window opened and ended twice on air; one
+destination session; audio and video aligned; the recording decodes without
+errors. The encoder matrix above was not repeated.
+
 | Not covered                     | Status        |
 |---------------------------------|---------------|
 | NVIDIA NVENC H.264              | NOT TESTED (no NVIDIA GPU) |

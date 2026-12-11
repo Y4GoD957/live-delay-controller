@@ -31,6 +31,8 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 | Event notifications and hotkey test mode              | Local    |
 | Redesigned interface, setup assistant, compact mode   | Local    |
 | Automated interface tests (browser and native window) | Local    |
+| Installer to exit as a new user; tray menu, file dialog | Local  |
+| Packaged alpha.2 with OBS: delays up to 120 s         | Real OBS |
 
 ## Partly validated
 

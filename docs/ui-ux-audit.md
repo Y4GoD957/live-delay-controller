@@ -155,40 +155,50 @@ every destination is local.
 | Contrast, accessible names, clipping at 100% to 200% sizes, both themes and languages | `TestInterfaceIsLegibleAndNamed` |
 | Native window, compact, pin, remembered placement, minimize to tray | `TestNativeWindow` |
 | Closing the window quits only after the answer when on air | `TestClosingTheWindowCanQuit` |
+| Notification button: grouped, counted once, leads to the logs | `TestNotificationsReportProblems` |
+| Every control reachable with Tab, with visible focus | `TestKeyboardReachesEveryControl` |
+| Tray menu: open, enable delay, return to live, exit | `TestTrayMenu` |
+| System file dialog: cancel and choose | `TestFileDialog` |
+| New user with the real installer, from Explorer to exit | `TestInstalledApplication` |
 
 The tests found and led to fixing three defects introduced by the redesign: a
 confirmation could be handed to a previously cancelled question, "always on top"
 was lost on reopening, and the settings page was empty.
 
 **Not checked:** a screen reader; real display scaling above 100% on the native
-window (sizes were emulated in the browser); the tray menu by clicking; the file
-picker; Windows 10; hotkeys inside games.
+window (sizes were emulated in the browser); Windows 10; a clean machine;
+hotkeys inside games. The tray menu was driven by window messages, not by a
+mouse.
 
 ### Cost of the interface
 
-**These figures were taken under load.** A game was found to have been running on
-the machine during most of the measurements, so they are only a rough indication
-and the comparison between versions has to be repeated on an idle computer.
-
-Measured on the development machine, same phases for both versions, synthetic
-640x360 stream at 1.5 Mbps. CPU is a percentage of **one** logical processor;
-memory is private bytes. "Window" is the window process plus the WebView2
-processes. One 30 s sample per phase (`TestInterfaceCost`).
+Ryzen 5 5600 (12 logical processors), Windows 11, synthetic 640x360 stream at
+1.5 Mbps, one local destination, 2026-12-11. Everyday programs stayed open and
+the machine used 11 to 27% of its processor before each run; no game. Two runs
+of each version, alternating, one 30 s sample per phase (60 s while the delay
+changed every 6 s). CPU is a percentage of **one** logical processor; memory is
+private bytes. "Window" is the window process plus the WebView2 processes.
+Figures are run 1 / run 2 (`TestInterfaceCost`).
 
 | Phase | alpha.1 engine | alpha.2 engine | alpha.1 window | alpha.2 window |
 |---|---|---|---|---|
-| Idle, no window | 0.00% 51 MB | 0.00% 52 MB | – | – |
-| Idle, window open | 0.16% 52 MB | 0.31% 52 MB | 3.2% 217 MB | 4.0% 223 MB |
-| Broadcasting, dashboard | 0.99% 62 MB | 1.66% 62 MB | 3.8% 215 MB | 3.9% 241 MB |
-| Broadcasting, minimized | 0.78% 72 MB | 1.98% 72 MB | 2.2% 194 MB | 1.8% 207 MB |
-| Broadcasting, tray only | 0.83% 81 MB | 2.08% 81 MB | – | – |
+| Idle, tray only | 0.05 / 0.21%, 52 MB | 0.05 / 0.21%, 52 MB | none | none |
+| Idle, window open | 0.31 / 0.21%, 53 MB | 0.05 / 0.05%, 53 MB | 2.3 / 2.6%, 220 MB | 7.2 / 2.1%, 207-280 MB |
+| Broadcasting, dashboard | 2.91 / 1.72%, 63 MB | 1.61 / 2.55%, 63 MB | 4.2 / 3.5%, 218 MB | 6.3 / 4.1%, 204-216 MB |
+| Broadcasting, minimized | 2.19 / 2.81%, 72 MB | 0.36 / 0.73%, 72 MB | 0.6 / 0.8%, 197 MB | 0.4 / 0.2%, 205-215 MB |
+| Broadcasting, tray only | 0.47 / 1.15%, 81 MB | 4.63 / 3.23%, 81 MB | none | none |
+| Delay changing, tray only | discarded / 0.81%, 99 MB | 2.16 / 1.51%, 97 MB | none | none |
 
-The engine figures vary a lot between runs. Three alternating one-minute runs of
-the engine alone, broadcasting, gave 1.09, 0.99 and 1.80% for alpha.1 and 1.07,
-2.13 and 1.95% for alpha.2, with the same memory. The ranges overlap and the
-media path did not change, so this is **inconclusive**: no difference is shown,
-and none is ruled out.
+One alpha.1 sample was discarded: a window was opened from the test instance's
+tray icon during it and was counted with the engine.
 
-The window costs about 200 to 240 MB while open. Minimizing to the tray (a
-setting) or closing the window releases all of it.
+The engine stayed below 5% of one processor in every sample. Its figures move
+too much between runs to rank the versions: alpha.2 was higher with only the
+tray in both runs and lower with the window minimized in both, although the
+engine does the same work in the two phases. Memory is the same.
 
+The window costs about 200 to 280 MB while open. Closing it, or minimizing to
+the tray when that setting is on, releases all of it.
+
+With real OBS at 720p60 and 2500 kbps, buffering up to 120 s, the engine used 106
+MB of private memory at the end of the run.
