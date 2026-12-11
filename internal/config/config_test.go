@@ -108,3 +108,19 @@ func TestAlpha1InterfaceSettingsKeepWorking(t *testing.T) {
 		t.Errorf("new settings did not take their defaults: %+v", i)
 	}
 }
+
+func TestProtectionHotkeyActions(t *testing.T) {
+	c := Default()
+	for _, action := range []string{"protectOn", "protectOff"} {
+		c.Hotkeys = []Hotkey{{Keys: "Ctrl+Alt+F9", Action: action, Seconds: 30}}
+		if err := c.Validate(); err != nil {
+			t.Errorf("%s: %v", action, err)
+		}
+	}
+	// leaving protection removes the guarantee, so it must be a deliberate choice
+	for _, h := range Default().Hotkeys {
+		if h.Action == "protectOff" {
+			t.Errorf("protectOff is bound by default to %s", h.Keys)
+		}
+	}
+}

@@ -33,7 +33,11 @@ type Hotkey struct {
 }
 
 // HotkeyActions are the actions a shortcut can run.
-var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "increase", "decrease"}
+//
+// "protect" toggles protection. "protectOn" only arms it. "protectOff" only leaves
+// it: it removes the guarantee, so it is never in the default set and the
+// interface warns about it.
+var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease"}
 
 // Interface holds desktop application preferences.
 type Interface struct {

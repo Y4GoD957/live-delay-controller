@@ -77,6 +77,12 @@ the standard Stream Deck hotkey action. Decisions already fixed by the request:
   device; simulated events are reported as simulated.
 - Order: after #48 and #24; ship in a later experimental release, not alpha.5.
 
+**Implemented (branch `feature/hotkey-actions`, unit and browser tests only):**
+hotkey actions `protectOn` (arm, with seconds) and `protectOff` (leave protection;
+not in the defaults, warned in the interface). Not tested in the packaged window,
+nor with a real key press. Still missing from the hotkey list: window show/hide,
+compact, always-on-top, diagnostics, notifications, presets, profiles, scope.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
