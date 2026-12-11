@@ -115,9 +115,6 @@ const MESSAGES = {
     "For 5 minutes the shortcuts only play a sound and show up here, without changing the delay. Turn it on, go to your game, press them and come back. While you are broadcasting they act as usual."],
   "hotkey.testStart": ["Iniciar teste", "Start test"],
   "hotkey.testStop": ["Encerrar teste", "End test"],
-  "hotkey.hint": [
-    "Clique no campo e pressione a combinação. O Windows entrega a combinação somente a este aplicativo: o jogo não a recebe. Letras e números exigem Ctrl, Alt ou Win.",
-    "Click the field and press the combination. Windows delivers it only to this application: the game does not receive it. Letters and digits need Ctrl, Alt or Win."],
   "action.name.enable": ["Ativar delay", "Enable delay"],
   "action.name.disable": ["Voltar ao vivo", "Return to live"],
   "action.name.toggle": ["Alternar delay", "Toggle delay"],
@@ -352,6 +349,15 @@ const MESSAGES = {
   "action.browse": ["Escolher…", "Browse…"],
   "action.clear": ["Limpar", "Clear"],
   "action.reset": ["Restaurar padrão", "Restore defaults"],
+  "hotkey.none": ["Nenhum atalho configurado. Adicione um ou restaure o padrão.", "No shortcuts configured. Add one or restore the defaults."],
+  "hotkey.press": ["Pressione as teclas", "Press the keys"],
+  "hotkey.change": ["Selecione e pressione a nova combinação", "Select and press the new combination"],
+  "hotkey.action": ["Ação", "Action"],
+  "hotkey.secondsHelp": ["Segundos de delay; 0 usa o padrão", "Delay in seconds; 0 uses the default"],
+  "hotkey.conflict": ["Há atalhos ativos com as mesmas teclas. Mude um deles para salvar.", "Active shortcuts use the same keys. Change one of them to save."],
+  "hotkey.problems": ["O Windows não registrou estes atalhos (outro programa pode usá-los):", "Windows did not register these shortcuts (another program may be using them):"],
+  "hotkey.missing": ["Há um atalho sem teclas. Defina-as ou remova a linha.", "A shortcut has no keys. Set them or remove the row."],
+  "hotkey.hint": ["Selecione o campo de teclas e pressione a combinação. O Windows a entrega somente a este aplicativo: o jogo não a recebe. Letras e números exigem Ctrl, Alt ou Win. A compatibilidade com jogos específicos não foi testada.", "Select the keys field and press the combination. Windows delivers it only to this application: the game does not receive it. Letters and digits need Ctrl, Alt or Win. Compatibility with specific games has not been tested."],
 };
 
 let language = "pt-BR";

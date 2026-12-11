@@ -297,27 +297,33 @@
 
     <!-- Hotkeys -->
     <section class="page" data-name="hotkeys">
-      <div class="panel wide">
-        <form id="hotkey-form">
+      <article class="card">
+        <form class="stack" id="hotkey-form">
+          <p class="muted" id="hotkey-empty" data-i18n="hotkey.none" hidden></p>
           <div id="hotkey-rows"></div>
-          <ul class="list error" id="hotkey-problems"></ul>
-          <div class="row">
-            <button type="button" id="hotkey-add" data-i18n="hotkey.add"></button>
-            <span class="spacer"></span>
-            <button type="submit" class="primary" data-i18n="action.save"></button>
+          <p class="alert" data-tone="bad" id="hotkey-conflict" role="alert" data-i18n="hotkey.conflict" hidden></p>
+          <div class="alert" data-tone="warn" id="hotkey-problems" hidden>
+            <span class="icon-host" data-icon="triangle-alert"></span>
+            <div><p data-i18n="hotkey.problems"></p><ul class="small" id="hotkey-problem-list"></ul></div>
           </div>
-          <p class="hint" data-i18n="hotkey.hint"></p>
+          <div class="row">
+            <button type="button" id="hotkey-add"><span class="icon-host" data-icon="plus"></span><span data-i18n="hotkey.add"></span></button>
+            <button type="button" id="hotkey-defaults"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+            <span class="spacer"></span>
+            <button type="submit" class="primary" id="hotkey-save" data-i18n="action.save"></button>
+          </div>
+          <p class="muted small" data-i18n="hotkey.hint"></p>
         </form>
-      </div>
-      <div class="panel wide">
+      </article>
+      <article class="card">
         <h2 data-i18n="hotkey.test"></h2>
-        <p class="hint" data-i18n="hotkey.testHint"></p>
+        <p class="muted small" data-i18n="hotkey.testHint"></p>
         <div class="row">
-          <button type="button" id="hotkey-test"></button>
-          <span class="hint" id="hotkey-test-left"></span>
+          <button type="button" id="hotkey-test" aria-pressed="false"><span class="icon-host" data-icon="keyboard"></span><span></span></button>
+          <span class="muted" id="hotkey-test-left"></span>
         </div>
-        <ul class="list" id="hotkey-presses"></ul>
-      </div>
+        <ul class="rows" id="hotkey-presses" aria-live="polite"></ul>
+      </article>
     </section>
 
     <!-- Performance -->
