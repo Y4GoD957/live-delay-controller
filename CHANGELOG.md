@@ -5,6 +5,12 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- The log records who asked the application to exit, whether that was cancelled
+  and how long closing took. If closing stalls for 10 s, where every task was is
+  written to `logs/shutdown-stacks.txt` (#24).
+
 ## [0.1.0-alpha.3] - 2026-12-11
 
 Security release. No change to the interface or the media path. Still
