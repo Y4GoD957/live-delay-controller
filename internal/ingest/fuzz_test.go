@@ -85,7 +85,7 @@ func session(tb testing.TB) []byte {
 		PPS: []byte{0x68, 0xce, 0x3c, 0x80},
 	}}
 	audio := &gortmplib.Track{Codec: &codecs.MPEG4Audio{Config: &mpeg4audio.AudioSpecificConfig{
-		Type: mpeg4audio.ObjectTypeAACLC, SampleRate: 48000, ChannelConfig: 2, ChannelCount: 2,
+		Type: mpeg4audio.ObjectTypeAACLC, SampleRate: 48000, ChannelConfig: 2,
 	}}}
 	w := &gortmplib.Writer{Conn: client, Tracks: []*gortmplib.Track{video, audio}}
 	if err := w.Initialize(); err != nil {
