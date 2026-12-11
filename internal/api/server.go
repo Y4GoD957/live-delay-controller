@@ -90,6 +90,8 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
 	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
 	s.updateRoutes(api)
+	api.HandleFunc("GET /api/backup", s.exportSettings)
+	api.HandleFunc("POST /api/backup", s.importSettings)
 	api.HandleFunc("GET /api/logs", s.get(func() any {
 		if extras.Logs == nil {
 			return []logring.Entry{}

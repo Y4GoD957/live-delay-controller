@@ -479,6 +479,18 @@ const MESSAGES = {
   "alerts.times": ["{count} vezes", "{count} times"],
   "alerts.all": ["Ver todos os registros", "See all logs"],
 
+  "backup.title": ["Backup das configurações", "Settings backup"],
+  "backup.text": ["Salve suas preferências em um arquivo ou restaure-as. O arquivo não leva chaves de transmissão, senha do OBS nem caminhos de arquivos deste computador. Os endereços dos servidores vão como você os digitou.", "Save your preferences to a file or restore them. The file carries no stream keys, OBS password or paths of files on this computer. Server addresses go as you typed them."],
+  "backup.export": ["Exportar", "Export"],
+  "backup.import": ["Importar…", "Import…"],
+  "backup.exported": ["Arquivo exportado para a pasta de downloads.", "File exported to your downloads folder."],
+  "backup.confirm": ["Importar {file}? As preferências atuais serão substituídas pelas do arquivo, depois de uma cópia de segurança. Nenhum destino é removido.", "Import {file}? Current preferences are replaced by those in the file, after a safety copy. No destination is removed."],
+  "backup.imported": ["Configurações importadas.", "Settings imported."],
+  "backup.needKey": ["Importado. Estes destinos entraram desativados, sem chave: {names}. Confira o endereço, informe a chave e ative.", "Imported. These destinations arrived disabled, without a key: {names}. Check the address, enter the key and enable them."],
+  "backup.invalid": ["Este arquivo não é um backup do Live Delay Controller.", "This file is not a Live Delay Controller backup."],
+  "backup.busy": ["Não é possível importar com vídeo do OBS, transmissão ou proteção ativa.", "Importing is not possible while OBS sends video, a broadcast is on or protection is armed."],
+  "backup.refused": ["Nada foi alterado:", "Nothing was changed:"],
+
   "update.title": ["Atualizações", "Updates"],
   "update.channel": ["Quais versões avisar", "Which versions to offer"],
   "update.stable": ["Somente estáveis", "Stable only"],

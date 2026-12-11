@@ -73,6 +73,23 @@ func (c *Controller) SetSettings(s Settings) error {
 	defer c.mu.Unlock()
 
 	next := c.cfg
+	apply(&next, s)
+	if err := check(next); err != nil {
+		return err
+	}
+	if err := config.Save(c.path, next); err != nil {
+		return fmt.Errorf("save settings: %w", err)
+	}
+	changed := !slices.Equal(c.cfg.Hotkeys, next.Hotkeys)
+	c.cfg = next
+	if changed && c.applyHotkeys != nil {
+		c.hotkeyProblems = c.applyHotkeys(slices.Clone(next.Hotkeys))
+	}
+	return nil
+}
+
+// apply puts the preferences into next.
+func apply(next *config.Config, s Settings) {
 	next.DefaultDelaySeconds = s.DefaultDelaySeconds
 	next.ProtectionDelaySeconds = s.ProtectionDelaySeconds
 	next.Presets = s.Presets
@@ -86,20 +103,15 @@ func (c *Controller) SetSettings(s Settings) error {
 	next.RetryMaxAttempts = s.RetryMaxAttempts
 	next.AutoStartOutputs = s.AutoStartOutputs
 	next.LogLevel = strings.ToLower(s.LogLevel)
+}
 
+// check rejects a configuration that must not be saved.
+func check(next config.Config) error {
 	if err := next.Validate(); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	if !slices.Contains([]string{"debug", "info", "warn", "error"}, next.LogLevel) {
 		return fmt.Errorf("%w: logLevel must be debug, info, warn or error", ErrInvalid)
-	}
-	if err := config.Save(c.path, next); err != nil {
-		return fmt.Errorf("save settings: %w", err)
-	}
-	changed := !slices.Equal(c.cfg.Hotkeys, next.Hotkeys)
-	c.cfg = next
-	if changed && c.applyHotkeys != nil {
-		c.hotkeyProblems = c.applyHotkeys(slices.Clone(next.Hotkeys))
 	}
 	return nil
 }

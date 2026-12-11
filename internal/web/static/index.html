@@ -478,6 +478,16 @@
           <button type="submit" class="primary" data-i18n="action.save"></button>
         </div>
       </form>
+      <article class="card">
+        <h2 data-i18n="backup.title"></h2>
+        <p data-i18n="backup.text"></p>
+        <p class="row">
+          <button type="button" id="backup-export"><span data-i18n="backup.export"></span></button>
+          <button type="button" id="backup-import"><span data-i18n="backup.import"></span></button>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden>
+        </p>
+        <p class="alert" data-tone="info" id="backup-result" role="status" hidden></p>
+      </article>
     </section>
 
     <!-- About -->
