@@ -12,6 +12,7 @@
   <script src="js/events.js" defer></script>
   <script src="js/control.js" defer></script>
   <script src="js/dashboard.js" defer></script>
+  <script src="js/protection.js" defer></script>
   <script src="js/platforms.js" defer></script>
   <script src="js/obs.js" defer></script>
   <script src="js/transition.js" defer></script>
@@ -27,6 +28,7 @@
         <p class="nav-title" data-i18n="group.stream"></p>
         <button type="button" data-page="overview"><span class="icon-host" data-icon="layout-dashboard"></span><span data-i18n="nav.overview"></span></button>
         <button type="button" data-page="delay"><span class="icon-host" data-icon="timer"></span><span data-i18n="nav.delay"></span></button>
+        <button type="button" data-page="protection"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="nav.protection"></span></button>
       </div>
       <div class="nav-group" role="group">
         <p class="nav-title" data-i18n="group.setup"></p>
@@ -112,6 +114,43 @@
           <li class="alert" data-tone="info"><span class="icon-host" data-icon="arrow-right"></span><span data-i18n="delay.lower"></span></li>
           <li class="alert" data-tone="info"><span class="icon-host" data-icon="clock"></span><span data-i18n="delay.latency"></span></li>
           <li class="alert" data-tone="info"><span class="icon-host" data-icon="radio-tower"></span><span data-i18n="delay.sessions"></span></li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Stream sniping protection -->
+    <section class="page" data-name="protection">
+      <article class="card hero" data-hero></article>
+      <article class="card half">
+        <h2 data-i18n="protection.title"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="protection.minimum"></dt><dd id="pr-minimum">–</dd></div>
+          <div><dt data-i18n="protection.enforced"></dt><dd id="pr-enforced">–</dd></div>
+          <div><dt data-i18n="overview.buffered"></dt><dd id="pr-buffer">–</dd></div>
+          <div><dt data-i18n="protection.progress"></dt><dd id="pr-progress">–</dd></div>
+          <div><dt data-i18n="protection.screen"></dt><dd id="pr-screen">–</dd></div>
+        </dl>
+        <form class="stack tight" id="pr-form">
+          <label class="field"><span class="label" data-i18n="protection.seconds"></span>
+            <input id="pr-seconds" type="number" min="1" step="1" required></label>
+          <div class="row">
+            <button type="submit" class="shield large" id="pr-on"><span class="icon-host" data-icon="shield"></span><span></span></button>
+            <button type="button" class="large" id="pr-off"><span class="icon-host" data-icon="shield-off"></span><span data-i18n="action.unprotect"></span></button>
+          </div>
+        </form>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="protection.how"></h2>
+        <ul class="stack tight">
+          <li class="alert" data-tone="shield"><span class="icon-host" data-icon="timer"></span><span data-i18n="protection.delayed"></span></li>
+          <li class="alert" data-tone="shield"><span class="icon-host" data-icon="image"></span><span data-i18n="protection.replaced"></span></li>
+          <li class="alert" data-tone="shield"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="protection.keeps"></span></li>
+        </ul>
+        <h3 data-i18n="protection.limits"></h3>
+        <ul class="stack tight">
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="protection.sent"></span></li>
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="protection.platform"></span></li>
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="protection.guarantee"></span></li>
         </ul>
       </article>
     </section>
