@@ -9,6 +9,8 @@
   <script src="i18n.js" defer></script>
   <script src="js/icons.js" defer></script>
   <script src="js/core.js" defer></script>
+  <script src="js/events.js" defer></script>
+  <script src="js/control.js" defer></script>
   <script src="js/dashboard.js" defer></script>
   <script src="js/platforms.js" defer></script>
   <script src="js/obs.js" defer></script>
@@ -58,65 +60,39 @@
 
     <!-- Overview -->
     <section class="page" data-name="overview">
-      <div class="panel wide">
-        <div class="mode" id="mode" data-state="idle"></div>
-        <div class="big"><span id="applied">–</span><small data-i18n="overview.enforced"></small></div>
-        <dl class="figures">
-          <div><dt data-i18n="overview.requested"></dt><dd id="requested">–</dd></div>
-          <div><dt data-i18n="overview.buffered"></dt><dd id="buffered">–</dd></div>
-          <div><dt data-i18n="overview.remaining"></dt><dd id="remaining">–</dd></div>
-          <div><dt data-i18n="overview.onAir"></dt><dd id="on-air">–</dd></div>
-          <div><dt data-i18n="overview.exposed"></dt><dd id="exposed">–</dd></div>
-          <div><dt data-i18n="overview.receiving"></dt><dd id="receiving">–</dd></div>
-        </dl>
-        <div class="bar" id="progress"><div id="progress-bar"></div></div>
-        <div class="row">
-          <button class="protect" data-post="protection/enable" data-i18n="action.protect"></button>
-          <button data-post="protection/disable" id="unprotect" data-i18n="action.unprotect"></button>
-          <span class="spacer"></span>
-          <button class="primary" data-post="delay/enable" data-i18n="action.enable"></button>
-          <button data-post="delay/decrease" data-i18n="action.decrease"></button>
-          <button data-post="delay/increase" data-i18n="action.increase"></button>
-          <button data-post="delay/toggle" data-i18n="action.toggle"></button>
-          <button class="live" data-post="delay/disable" data-i18n="action.live"></button>
-        </div>
-        <div class="row presets" data-presets></div>
-        <p class="hint" data-i18n="overview.localOnly"></p>
-      </div>
-      <div class="panel">
+      <article class="card hero" data-hero></article>
+      <article class="card two-thirds">
+        <h2 data-i18n="overview.controls"></h2>
+        <div class="stack" data-controls></div>
+        <p class="muted small" data-i18n="overview.localOnly"></p>
+      </article>
+      <article class="card third">
         <h2 data-i18n="nav.platforms"></h2>
-        <ul class="list" id="overview-platforms"></ul>
-      </div>
-      <div class="panel">
+        <ul class="rows" id="overview-platforms"></ul>
+      </article>
+      <article class="card half">
         <h2 data-i18n="overview.stream"></h2>
-        <dl class="figures">
+        <dl class="stats">
           <div><dt data-i18n="overview.uptime"></dt><dd id="uptime">–</dd></div>
           <div><dt data-i18n="perf.in"></dt><dd id="in">–</dd></div>
           <div><dt data-i18n="perf.out"></dt><dd id="out">–</dd></div>
           <div><dt data-i18n="perf.cpu"></dt><dd id="cpu">–</dd></div>
           <div><dt data-i18n="perf.memory"></dt><dd id="memory">–</dd></div>
-          <div><dt data-i18n="overview.active"></dt><dd id="active">–</dd></div>
         </dl>
+      </article>
+      <article class="card half">
         <h2 data-i18n="overview.events"></h2>
-        <ul class="list events" id="events"></ul>
-      </div>
+        <ul class="rows small" id="events"></ul>
+      </article>
     </section>
 
     <!-- Delay -->
     <section class="page" data-name="delay">
-      <div class="panel wide">
-        <h2 data-i18n="delay.title"></h2>
-        <div class="row presets" data-presets></div>
-        <form class="row" id="custom-form">
-          <label for="custom" data-i18n="delay.custom"></label>
-          <input id="custom" type="number" min="1" step="1" required>
-          <button type="submit" data-i18n="delay.apply"></button>
-          <button type="button" class="protect" id="custom-protect" data-i18n="delay.applyProtected"></button>
-        </form>
-        <p class="hint" data-i18n="delay.rewind"></p>
-        <p class="hint" data-i18n="delay.protection"></p>
-        <p class="hint" data-i18n="delay.published"></p>
-      </div>
+      <article class="card hero" data-hero></article>
+      <article class="card">
+        <h2 data-i18n="overview.controls"></h2>
+        <div class="stack" data-controls></div>
+      </article>
     </section>
 
     <!-- Platforms -->
@@ -296,6 +272,41 @@
     </footer>
   </div>
   <p class="alert" id="toast" role="status" data-tone="info" hidden></p>
+
+  <template id="tpl-hero">
+    <div>
+      <p class="state" role="status"><span class="icon-host" data-role="icon"></span><span data-role="mode"></span></p>
+      <p class="muted" data-role="description"></p>
+    </div>
+    <p class="figure"><strong data-role="applied">–</strong><span data-i18n="overview.enforced"></span></p>
+    <div class="wide meter" data-role="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-i18n-aria="overview.progress" hidden><div></div></div>
+    <dl class="wide stats">
+      <div><dt data-i18n="overview.requested"></dt><dd data-role="requested">–</dd></div>
+      <div><dt data-i18n="overview.onAir"></dt><dd data-role="air">–</dd></div>
+      <div><dt data-i18n="overview.protection"></dt><dd data-role="protection">–</dd></div>
+      <div><dt data-i18n="overview.receiving"></dt><dd data-role="receiving">–</dd></div>
+      <div><dt data-i18n="overview.buffered"></dt><dd data-role="buffer">–</dd></div>
+    </dl>
+  </template>
+
+  <template id="tpl-controls">
+    <div class="actions">
+      <button type="button" class="large primary" data-role="enable"><span class="icon-host" data-icon="timer"></span><span></span></button>
+      <button type="button" class="large shield" data-role="protect"><span class="icon-host"></span><span></span></button>
+      <button type="button" class="large caution" data-role="live" data-i18n-title="hint.live"><span class="icon-host" data-icon="radio"></span><span data-i18n="action.live"></span></button>
+    </div>
+    <div class="chips" data-role="presets" role="group" data-i18n-aria="delay.presets"></div>
+    <p class="muted small" data-role="limit" hidden></p>
+    <div class="row">
+      <button type="button" data-role="lower"><span class="icon-host" data-icon="minus"></span><span></span></button>
+      <button type="button" data-role="raise"><span class="icon-host" data-icon="plus"></span><span></span></button>
+      <span class="spacer"></span>
+      <form class="input-group" data-role="custom">
+        <input name="seconds" type="number" min="1" step="1" required data-i18n-aria="delay.custom" data-i18n-placeholder="delay.seconds">
+        <button type="submit" data-i18n="action.apply"></button>
+      </form>
+    </div>
+  </template>
 
   <dialog id="platform-dialog">
     <form id="platform-form" method="dialog">

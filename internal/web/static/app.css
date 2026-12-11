@@ -398,10 +398,6 @@ details + details { border-top: 1px solid var(--border); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); min-width: 0; }
 .panel > * + *, .panel form > * + * { margin-top: var(--space-2); }
 .panel label:not(.check) { display: block; }
-.pill, .mode { padding: 2px var(--space-2); border-radius: 999px; background: var(--elevated); }
-.mode { text-align: center; font-size: 20px; font-weight: 700; }
-.big { text-align: center; font-size: 48px; font-weight: 700; }
-.big small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
 .figures dt, .hint { color: var(--muted); font-size: 12px; }
 .bar { height: 8px; background: var(--elevated); }

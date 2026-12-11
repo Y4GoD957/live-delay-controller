@@ -148,6 +148,7 @@ function showPage(name) {
   $("page-title").textContent = t("nav." + name);
   $("main").scrollTop = 0;
   const page = PAGES[name] || {};
+  renderShared(status);
   if (status && page.render) page.render(status);
   if (page.load) page.load().catch((error) => toast(error.message));
 }
@@ -195,9 +196,13 @@ async function refresh() {
     if (!settings) await loadPreferences();
     status = await request("GET", "status");
     renderShell();
+    renderShared(status);
     const page = PAGES[currentPage];
     if (page && page.render) page.render(status);
   } catch (error) {
+    // never keep showing a state the engine no longer confirms
+    status = null;
+    renderShared(null);
     $("banner").textContent = `${t("unreachable")} (${error.message})`;
     $("banner").hidden = false;
     barItem("bar-engine", "circle-x", t("bar.engineLost"));
