@@ -25,6 +25,7 @@ type instance struct {
 	ingest, api, token string
 	dir                string
 	platforms          []string
+	kill               func() // ends the application at once
 }
 
 // executable returns the application to test: LDC_UI_BIN, or a build of this
@@ -72,13 +73,19 @@ func startApp(t *testing.T, settings map[string]any) *instance {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	var once sync.Once
+	a.kill = func() {
+		once.Do(func() {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		})
+	}
 	t.Cleanup(func() {
 		// also removes the fake keys from the credential store
 		for _, id := range a.platformIDs() {
 			a.call("DELETE", "platforms/"+id, nil, nil)
 		}
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
+		a.kill()
 	})
 	waitUntil(t, 15*time.Second, "the application", func() bool {
 		token, err := os.ReadFile(filepath.Join(a.dir, "api-token"))
