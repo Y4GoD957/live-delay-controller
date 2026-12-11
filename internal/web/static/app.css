@@ -248,7 +248,7 @@ dialog form, dialog .body { display: flex; flex-direction: column; gap: var(--sp
 }
 .topbar h1 { margin-right: auto; }
 
-main { grid-area: main; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4); }
+main { grid-area: main; position: relative; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4); }
 main > .alert { max-width: 1120px; margin: 0 auto var(--space-3); }
 
 .statusbar {
@@ -259,11 +259,12 @@ main > .alert { max-width: 1120px; margin: 0 auto var(--space-3); }
 .statusbar > span { display: inline-flex; align-items: center; gap: var(--space-1); }
 .statusbar .icon { width: 12px; height: 12px; }
 
-.page { display: grid; gap: var(--space-3); grid-template-columns: repeat(12, minmax(0, 1fr)); align-content: start; max-width: 1120px; margin: 0 auto; }
-.page > * { grid-column: 1 / -1; }
-.page > .half { grid-column: span 6; }
-.page > .third { grid-column: span 4; }
-.page > .two-thirds { grid-column: span 8; }
+.page, .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(12, minmax(0, 1fr)); align-content: start; }
+.page { max-width: 1120px; margin: 0 auto; }
+:is(.page, .grid) > * { grid-column: 1 / -1; }
+:is(.page, .grid) > .half { grid-column: span 6; }
+:is(.page, .grid) > .third { grid-column: span 4; }
+:is(.page, .grid) > .two-thirds { grid-column: span 8; }
 
 /* ---- dashboard and delay ---- */
 
@@ -348,6 +349,8 @@ details + details { border-top: 1px solid var(--border); }
 
 /* ---- settings ---- */
 
+fieldset { border: 1px solid var(--border); margin: 0; }
+
 .savebar {
   position: sticky; bottom: calc(-1 * var(--space-4)); z-index: 1;
   display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;
@@ -378,7 +381,7 @@ details + details { border-top: 1px solid var(--border); }
 /* ---- narrow and scaled windows ---- */
 
 @media (max-width: 960px) {
-  .page > .half, .page > .third, .page > .two-thirds { grid-column: 1 / -1; }
+  :is(.page, .grid) > .half, :is(.page, .grid) > .third, :is(.page, .grid) > .two-thirds { grid-column: 1 / -1; }
   .preview-card { position: static; }
 }
 @media (max-width: 720px) {

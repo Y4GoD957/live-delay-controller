@@ -20,7 +20,7 @@
   <script src="js/obs.js" defer></script>
   <script src="js/transition.js" defer></script>
   <script src="js/hotkeys.js" defer></script>
-  <script src="js/system.js" defer></script>
+  <script src="js/settings.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -408,31 +408,73 @@
 
     <!-- Settings -->
     <section class="page" data-name="settings">
-      <div class="panel">
-        <form id="settings-form">
-          <label><span data-i18n="settings.language"></span>
+      <form class="grid" id="settings-form" novalidate>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.general"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.general"></h2>
+          <label class="field"><span class="label" data-i18n="settings.language"></span>
             <select id="s-language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option></select></label>
+          <label class="field"><span class="label" data-i18n="settings.theme"></span>
+            <select id="s-theme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select></label>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.startup"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.startup"></h2>
           <label class="check" id="s-autostart-row"><input id="s-autostart" type="checkbox"> <span data-i18n="settings.autostart"></span></label>
           <label class="check"><input id="s-minimized" type="checkbox"> <span data-i18n="settings.minimized"></span></label>
+          <label class="check"><input id="s-minimize-tray" type="checkbox"> <span data-i18n="settings.minimizeToTray"></span></label>
+          <label class="check"><input id="s-close-tray" type="checkbox"> <span data-i18n="settings.closeToTray"></span></label>
+          <p class="muted small" data-i18n="settings.closeHelp"></p>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.notificationsGroup"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.notificationsGroup"></h2>
           <label class="check"><input id="s-notifications" type="checkbox"> <span data-i18n="settings.notifications"></span></label>
           <label class="check"><input id="s-notify-delay" type="checkbox"> <span data-i18n="settings.notifyDelay"></span></label>
           <label class="check"><input id="s-notify-connections" type="checkbox"> <span data-i18n="settings.notifyConnections"></span></label>
           <label class="check"><input id="s-sounds" type="checkbox"> <span data-i18n="settings.sounds"></span></label>
-          <label><span data-i18n="settings.defaultDelay"></span><input id="s-default" type="number" min="1" required></label>
-          <label><span data-i18n="settings.protectionDelay"></span><input id="s-protection" type="number" min="1" required></label>
-          <label><span data-i18n="settings.presets"></span><input id="s-presets" required></label>
-          <h2 data-i18n="settings.restart"></h2>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.streaming"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.streaming"></h2>
+          <label class="field"><span class="label"><span data-i18n="settings.defaultDelay"></span></span><input id="s-default" type="number" min="1" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.protectionDelay"></span></span><input id="s-protection" type="number" min="1" required></label>
+          <label class="field"><span class="label" data-i18n="settings.presets"></span><input id="s-presets" required><span class="help" data-i18n="settings.presetsHelp"></span></label>
           <label class="check"><input id="s-autooutputs" type="checkbox"> <span data-i18n="settings.autoOutputs"></span></label>
-          <label><span data-i18n="settings.maxDelay"></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
-          <label><span data-i18n="settings.maxMemory"></span><input id="s-maxmemory" type="number" min="32" max="8192" required></label>
-          <label><span data-i18n="settings.retryInitial"></span><input id="s-retry-initial" type="number" min="1" required></label>
-          <label><span data-i18n="settings.retryMax"></span><input id="s-retry-max" type="number" min="1" required></label>
-          <label><span data-i18n="settings.retryAttempts"></span><input id="s-retry-attempts" type="number" min="0" required></label>
-          <label><span data-i18n="settings.logLevel"></span>
-            <select id="s-loglevel"><option>debug</option><option>info</option><option>warn</option><option>error</option></select></label>
-          <div class="row"><span class="spacer"></span><button type="submit" class="primary" data-i18n="action.save"></button></div>
-        </form>
-      </div>
+          <p class="muted small" data-i18n="settings.autoOutputsHelp"></p>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.buffer"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.buffer"></h2>
+          <label class="field"><span class="label"><span data-i18n="settings.maxDelay"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.maxMemory"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxmemory" type="number" min="32" max="8192" required><span class="help" data-i18n="settings.maxMemoryHelp"></span></label>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.security"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.security"></h2>
+          <ul class="stack tight">
+            <li class="alert" data-tone="info"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="security.keys"></span></li>
+            <li class="alert" data-tone="info"><span class="icon-host" data-icon="hard-drive"></span><span data-i18n="security.local"></span></li>
+          </ul>
+        </fieldset>
+        <fieldset class="card ">
+          <legend class="sr-only" data-i18n="settings.advanced"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.advanced"></h2>
+          <label class="field"><span class="label"><span data-i18n="settings.retryInitial"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-retry-initial" type="number" min="1" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.retryMax"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-retry-max" type="number" min="1" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.retryAttempts"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-retry-attempts" type="number" min="0" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.logLevel"></span> <span class="badge" data-i18n="settings.nextStart"></span></span>
+            <select id="s-loglevel"><option value="debug" data-i18n="level.DEBUG"></option><option value="info" data-i18n="level.INFO"></option><option value="warn" data-i18n="level.WARN"></option><option value="error" data-i18n="level.ERROR"></option></select></label>
+        </fieldset>
+        <p class="alert" data-tone="bad" id="s-error" role="alert" hidden></p>
+        <div class="savebar">
+          <button type="button" id="s-defaults"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+          <span class="spacer"></span>
+          <span class="tone-warn" id="s-dirty" data-i18n="settings.unsaved" role="status" hidden></span>
+          <button type="button" id="s-discard" data-i18n="settings.discard"></button>
+          <button type="submit" class="primary" data-i18n="action.save"></button>
+        </div>
+      </form>
     </section>
 
     <!-- About -->

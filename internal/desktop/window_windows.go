@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -210,6 +211,7 @@ func (o Window) Run() error {
 	}
 
 	done := make(chan struct{})
+	var toTray atomic.Bool
 	var watching sync.WaitGroup
 	watching.Add(1)
 	go func() {
@@ -222,6 +224,10 @@ func (o Window) Run() error {
 				return
 			case <-tick.C:
 				frame.remember()
+				minimized, _, _ := isIconic.Call(frame.handle)
+				if minimized != 0 && o.MinimizeToTray != nil && o.MinimizeToTray() && toTray.CompareAndSwap(false, true) {
+					postMessage.Call(frame.handle, wmClose, 0, 0)
+				}
 			}
 		}
 	}()
@@ -232,6 +238,9 @@ func (o Window) Run() error {
 	watching.Wait()
 	// losing the placement is harmless
 	_ = frame.snapshot().save(o.StateFile)
+	if !toTray.Load() && o.Closed != nil {
+		o.Closed()
+	}
 	return nil
 }
 

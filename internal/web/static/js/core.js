@@ -226,6 +226,7 @@ async function loop() {
 async function loadPreferences() {
   settings = await request("GET", "settings");
   language = settings.interface.language;
+  applyTheme(settings.interface.theme);
   translate();
   if (currentPage) $("page-title").textContent = t("nav." + currentPage);
 }

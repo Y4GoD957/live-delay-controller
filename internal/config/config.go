@@ -37,9 +37,16 @@ var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "increase
 
 // Interface holds desktop application preferences.
 type Interface struct {
-	Language       string `json:"language"` // "pt-BR" or "en"
-	StartMinimized bool   `json:"startMinimized"`
-	Notifications  bool   `json:"notifications"` // master switch
+	Language string `json:"language"` // "pt-BR" or "en"
+	Theme    string `json:"theme"`    // "dark", "light" or "system"
+	// SetupDone stops the first run assistant from opening by itself.
+	SetupDone      bool `json:"setupDone"`
+	MinimizeToTray bool `json:"minimizeToTray"`
+	// CloseToTray keeps the engine running when the window closes. Off, closing
+	// the window quits, after confirming if a broadcast would be cut.
+	CloseToTray    bool `json:"closeToTray"`
+	StartMinimized bool `json:"startMinimized"`
+	Notifications  bool `json:"notifications"` // master switch
 	// problems are always reported while notifications are on
 	NotifyDelay       bool `json:"notifyDelay"`
 	NotifyConnections bool `json:"notifyConnections"`
@@ -150,7 +157,7 @@ func Default() Config {
 		RetryMaxSeconds:        30,
 		AutoStartOutputs:       true,
 		LogLevel:               "info",
-		Interface:              Interface{Language: "pt-BR", Notifications: true, NotifyDelay: true, NotifyConnections: true},
+		Interface:              Interface{Language: "pt-BR", Theme: "dark", CloseToTray: true, Notifications: true, NotifyDelay: true, NotifyConnections: true},
 		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
 		Transition: Transition{
@@ -226,6 +233,9 @@ func (c Config) Validate() error {
 			errs = append(errs, fmt.Errorf("scene %q: delay exceeds maxDelaySeconds", r.Scene))
 		}
 		scenes[r.Scene] = true
+	}
+	if !slices.Contains([]string{"dark", "light", "system"}, c.Interface.Theme) {
+		errs = append(errs, errors.New(`interface.theme must be "dark", "light" or "system"`))
 	}
 	if c.Interface.Language != "pt-BR" && c.Interface.Language != "en" {
 		errs = append(errs, errors.New(`interface.language must be "pt-BR" or "en"`))

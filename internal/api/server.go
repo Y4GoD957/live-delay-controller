@@ -37,6 +37,9 @@ type Autostart interface {
 type Extras struct {
 	Version string
 	Logs    func() []logring.Entry
+	// Quit asks the application to exit; it confirms with the user first when
+	// that would cut a broadcast.
+	Quit func()
 	// FindOBS returns where OBS Studio is installed, or "".
 	FindOBS   func() string
 	Autostart Autostart
@@ -63,6 +66,15 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/protection/enable", s.protect)
 	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
 	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
+		if extras.Quit == nil {
+			writeError(w, http.StatusBadRequest, "quitting is not supported here")
+			return
+		}
+		// answered first: the confirmation may wait for the user
+		go extras.Quit()
+		w.WriteHeader(http.StatusAccepted)
+	})
 	api.HandleFunc("GET /api/defaults", s.get(func() any { return control.DefaultPreferences() }))
 	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
 	api.HandleFunc("PUT /api/transition", s.setTransition)

@@ -43,6 +43,13 @@ func TestScreenshots(t *testing.T) {
 		b.click("#nav [data-page=" + page + "]")
 		time.Sleep(1500 * time.Millisecond)
 		b.screenshot(page)
+		if !b.is("document.querySelector('.page:not([hidden])').offsetHeight > 100") {
+			t.Errorf("page %s shows nothing", page)
+		}
+		// only the page itself may scroll
+		if !b.is("document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth") {
+			t.Errorf("page %s overflows the window", page)
+		}
 	}
 
 	b.click("#nav [data-page=platforms]")

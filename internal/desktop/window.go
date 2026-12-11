@@ -12,6 +12,11 @@ type Window struct {
 	DataDir string // browser data of the WebView2 runtime
 	// StateFile remembers size, position and compact mode between runs.
 	StateFile string
+	// MinimizeToTray reports whether minimizing should close the window; the
+	// application stays in the tray.
+	MinimizeToTray func() bool
+	// Closed runs after the user closed the window, not after a minimize.
+	Closed func()
 }
 
 // Rect is a window rectangle in screen pixels.
