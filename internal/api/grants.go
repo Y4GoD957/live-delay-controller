@@ -3,12 +3,18 @@ package api
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
 )
@@ -26,26 +32,145 @@ const (
 
 var allScopes = []string{ScopeRead, ScopeDelay, ScopeProtect, ScopeWindow, ScopeSensitive}
 
+// Types of integration, for display; they grant nothing by themselves.
+var integrationTypes = []string{"streamdeck", "streamerbot", "aitum", "chat", "other"}
+
+// connectedWithin is how recently a credential must have been used for the
+// integration to count as connected rather than merely authorized.
+const connectedWithin = 30 * time.Second
+
 // Grant is one revocable credential and what it may do.
 type Grant struct {
-	ID     string   `json:"id"`
-	Name   string   `json:"name"`
-	Scopes []string `json:"scopes"`
-	hash   [32]byte
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Type     string    `json:"type"`
+	Scopes   []string  `json:"scopes"`
+	Created  time.Time `json:"created"`
+	LastUsed time.Time `json:"lastUsed,omitzero"`
+	Hash     string    `json:"hash,omitempty"` // hex SHA-256 of the token; never the token
+}
+
+// View is a grant as an interface shows it: no hash, and a state.
+type View struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Type      string    `json:"type"`
+	Scopes    []string  `json:"scopes"`
+	Created   time.Time `json:"created"`
+	LastUsed  time.Time `json:"lastUsed,omitzero"`
+	Connected bool      `json:"connected"` // used within the last seconds
+}
+
+const grantsFormat = 1
+
+type grantsFile struct {
+	Version int      `json:"version"`
+	Grants  []*Grant `json:"grants"`
 }
 
 // Grants holds integration credentials. Only a hash of each token is kept, and
-// the token is shown once, when it is issued. They live in memory for now: no
-// plugin pairs yet, so nothing is persisted and a restart revokes them all.
+// the token is shown once, when it is issued or rotated. With a path they are
+// kept in their own file, apart from the settings, so backups and exports never
+// carry them; without one they live in memory only.
 type Grants struct {
-	mu     sync.Mutex
-	grants []*Grant
+	mu        sync.Mutex
+	grants    []*Grant
+	path      string
+	persisted time.Time // last write, to keep "last used" from writing at every request
+	clock     func() time.Time
+	// LoadErr is why the stored credentials could not be read, if they could not.
+	// They are then all refused (fail closed) and the damaged file is kept aside.
+	LoadErr error
 }
 
-// Issue creates a credential and returns its id and token.
-func (g *Grants) Issue(name string, scopes []string) (id, token string, err error) {
+func (g *Grants) now() time.Time {
+	if g.clock != nil {
+		return g.clock()
+	}
+	return time.Now()
+}
+
+// LoadGrants reads the credentials stored at path. A missing file is no
+// credentials; an unreadable or damaged one is moved aside and reported in
+// LoadErr, and no credential is accepted until new ones are issued.
+func LoadGrants(path string) *Grants {
+	g := &Grants{path: path}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return g
+	}
+	var f grantsFile
+	if err == nil {
+		err = json.Unmarshal(data, &f)
+	}
+	if err == nil && f.Version != grantsFormat {
+		err = fmt.Errorf("unsupported credential file version %d", f.Version)
+	}
+	for _, x := range f.Grants {
+		if err == nil && (x.ID == "" || len(x.Hash) != 64 || len(x.Scopes) == 0) {
+			err = errors.New("incomplete credential entry")
+		}
+		for _, sc := range x.Scopes {
+			if !slices.Contains(allScopes, sc) {
+				err = fmt.Errorf("unknown scope %q", sc)
+			}
+		}
+	}
+	if err != nil {
+		g.LoadErr = fmt.Errorf("integration credentials: %w", err)
+		_ = os.Rename(path, path+".damaged")
+		return g
+	}
+	g.grants = f.Grants
+	return g
+}
+
+// save writes the credentials atomically, with the file readable by this user
+// only. The caller holds the lock.
+func (g *Grants) save() error {
+	if g.path == "" {
+		return nil
+	}
+	data, err := json.MarshalIndent(grantsFile{Version: grantsFormat, Grants: g.grants}, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := g.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, g.path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	g.persisted = g.now()
+	return nil
+}
+
+func newToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func hashOf(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// Issue creates a credential and returns its id and token. Nothing is created if
+// it cannot be stored.
+func (g *Grants) Issue(name, kind string, scopes []string) (id, token string, err error) {
 	if name == "" || len(name) > 64 {
 		return "", "", fmt.Errorf("name must have 1 to 64 characters")
+	}
+	if kind == "" {
+		kind = "other"
+	}
+	if !slices.Contains(integrationTypes, kind) {
+		return "", "", fmt.Errorf("unknown integration type %q", kind)
 	}
 	if len(scopes) == 0 {
 		return "", "", fmt.Errorf("a credential needs at least one scope")
@@ -55,48 +180,97 @@ func (g *Grants) Issue(name string, scopes []string) (id, token string, err erro
 			return "", "", fmt.Errorf("unknown scope %q", s)
 		}
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
+	token, err = newToken()
+	if err != nil {
 		return "", "", err
 	}
 	idRaw := make([]byte, 6)
 	if _, err := rand.Read(idRaw); err != nil {
 		return "", "", err
 	}
-	token = base64.RawURLEncoding.EncodeToString(raw)
-	grant := &Grant{ID: base64.RawURLEncoding.EncodeToString(idRaw), Name: name, Scopes: slices.Clone(scopes), hash: sha256.Sum256([]byte(token))}
+	grant := &Grant{ID: base64.RawURLEncoding.EncodeToString(idRaw), Name: name, Type: kind, Scopes: slices.Compact(slices.Sorted(slices.Values(scopes))),
+		Created: g.now().UTC().Truncate(time.Second), Hash: hashOf(token)}
 	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.LoadErr = nil // a new credential starts a clean store
 	g.grants = append(g.grants, grant)
-	g.mu.Unlock()
+	if err := g.save(); err != nil {
+		g.grants = g.grants[:len(g.grants)-1]
+		return "", "", fmt.Errorf("storing the credential: %w", err)
+	}
 	return grant.ID, token, nil
 }
 
-// Revoke removes a credential; its token stops working at once.
-func (g *Grants) Revoke(id string) bool {
+// Rotate replaces a credential's token, keeping its id and scopes. The old
+// token stops working at once.
+func (g *Grants) Rotate(id string) (string, error) {
+	token, err := newToken()
+	if err != nil {
+		return "", err
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	before := len(g.grants)
-	g.grants = slices.DeleteFunc(g.grants, func(x *Grant) bool { return x.ID == id })
-	return len(g.grants) != before
+	for _, x := range g.grants {
+		if x.ID == id {
+			old := x.Hash
+			x.Hash = hashOf(token)
+			if err := g.save(); err != nil {
+				x.Hash = old
+				return "", fmt.Errorf("storing the credential: %w", err)
+			}
+			return token, nil
+		}
+	}
+	return "", errNoGrant
 }
 
-// List returns the credentials without their tokens.
-func (g *Grants) List() []Grant {
+var errNoGrant = errors.New("no such integration")
+
+// Revoke removes a credential; its token stops working at once, and stays
+// revoked after a restart. It is refused for good only if the removal could not
+// be stored, in which case the credential stays active and the error says so.
+func (g *Grants) Revoke(id string) (bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	out := make([]Grant, 0, len(g.grants))
+	i := slices.IndexFunc(g.grants, func(x *Grant) bool { return x.ID == id })
+	if i < 0 {
+		return false, nil
+	}
+	removed := g.grants[i]
+	g.grants = slices.Delete(slices.Clone(g.grants), i, i+1)
+	if err := g.save(); err != nil {
+		// not stored: it would come back after a restart, so keep it visible
+		g.grants = slices.Insert(g.grants, i, removed)
+		return false, fmt.Errorf("storing the revocation: %w", err)
+	}
+	return true, nil
+}
+
+// List returns the credentials without their hashes or tokens.
+func (g *Grants) List() []View {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := g.now()
+	out := make([]View, 0, len(g.grants))
 	for _, x := range g.grants {
-		out = append(out, Grant{ID: x.ID, Name: x.Name, Scopes: slices.Clone(x.Scopes)})
+		out = append(out, View{ID: x.ID, Name: x.Name, Type: x.Type, Scopes: slices.Clone(x.Scopes), Created: x.Created, LastUsed: x.LastUsed,
+			Connected: !x.LastUsed.IsZero() && now.Sub(x.LastUsed) < connectedWithin})
 	}
 	return out
 }
 
+// find returns a copy of the credential a token belongs to and notes its use.
 func (g *Grants) find(token string) *Grant {
-	sum := sha256.Sum256([]byte(token))
+	sum := hashOf(token)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, x := range g.grants {
-		if x.hash == sum { // hashes of random tokens: no secret is compared
+		if subtle.ConstantTimeCompare([]byte(x.Hash), []byte(sum)) == 1 {
+			now := g.now()
+			x.LastUsed = now.UTC().Truncate(time.Second)
+			if now.Sub(g.persisted) > time.Minute {
+				_ = g.save() // best effort: "last used" is not worth failing a request
+			}
 			c := *x
 			return &c
 		}
