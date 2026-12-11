@@ -118,7 +118,8 @@ Buffer and memory figures are what the tool estimates before starting for
 The run stops itself below 700 MB of available RAM or 2000 MB of commit
 headroom. Steps F to H use `-delays 60,300,600`.
 
-GitHub charges private repositories per Windows minute, from an amount included
+Standard runners cost nothing while the repository is public. GitHub charges
+private repositories per Windows minute, from an amount included
 in the account plan; check the remaining amount in the account's billing page
 before starting a run.
 
