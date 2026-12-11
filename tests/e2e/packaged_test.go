@@ -5,13 +5,18 @@ package e2e
 // copy of what the publisher sends, so the delay can be measured per packet.
 
 import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -159,6 +164,49 @@ func mirror(t *testing.T, application, observer string) string {
 	return ln.Addr().String()
 }
 
+// connectWebSocket enables the server of the portable OBS and points the
+// application at it with a random password, forgotten again afterwards.
+func connectWebSocket(t *testing.T, root string, app *packaged) (password string) {
+	t.Helper()
+	_, port, err := net.SplitHostPort(freeAddr(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		t.Fatal(err)
+	}
+	password = hex.EncodeToString(random[:])
+	enableWebSocket(t, root, n, password)
+	body := fmt.Sprintf(`{"enabled":true,"address":"127.0.0.1:%d","password":"%s"}`, n, password)
+	if err := app.call("PUT", "obs", body, nil); err != nil {
+		t.Fatal("configure OBS WebSocket: ", strings.ReplaceAll(err.Error(), password, "***"))
+	}
+	t.Cleanup(func() {
+		if err := app.call("PUT", "obs", `{"enabled":false,"forgetPassword":true}`, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	return password
+}
+
+func (p *packaged) logs() string {
+	p.t.Helper()
+	var entries []json.RawMessage
+	if err := p.call("GET", "logs", "", &entries); err != nil {
+		p.t.Fatal(err)
+	}
+	data, err := json.Marshal(entries)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return string(data)
+}
+
 // TestPackagedBroadcast publishes with a portable OBS when LDC_OBS_DIR is set
 // and with FFmpeg otherwise.
 func TestPackagedBroadcast(t *testing.T) {
@@ -187,7 +235,14 @@ func TestPackagedBroadcast(t *testing.T) {
 		v := videoFromEnv(t)
 		configureOBS(t, root, server, testVideo(t, v), obsEncoders["x264"], v)
 		t.Logf("OBS publishing %dx%d at %d kbps", v.width, v.height, v.kbps)
+		obsPassword := connectWebSocket(t, root, app)
 		startOBS(t, root)
+		app.wait("OBS WebSocket connected and streaming", 45*time.Second, func(s control.Status) bool {
+			return s.OBS.Connected && s.OBS.Streaming
+		})
+		if logs := app.logs(); strings.Contains(logs, obsPassword) || strings.Contains(logs, "test-key") {
+			t.Error("a secret appears in the application's log")
+		}
 	} else {
 		(&harness{t: t, rtmpURL: server + "/obs"}).publish()
 		t.Log("FFmpeg publishing")
@@ -204,15 +259,23 @@ func TestPackagedBroadcast(t *testing.T) {
 			return
 		}
 		for range 2 {
+			var output bytes.Buffer
 			cmd := exec.Command(exe, "ui", "-config", app.config)
+			cmd.Stdout, cmd.Stderr = &output, &output
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
-			time.Sleep(6 * time.Second)
-			if err := cmd.Process.Kill(); err != nil {
-				t.Errorf("the window process had already ended: %v", err)
+			exited := make(chan error, 1)
+			go func() { exited <- cmd.Wait() }()
+			select {
+			case err := <-exited:
+				t.Errorf("the window ended by itself: %v: %s", err, output.String())
+			case <-time.After(6 * time.Second):
+				if err := cmd.Process.Kill(); err != nil {
+					t.Error(err)
+				}
+				<-exited
 			}
-			_ = cmd.Wait()
 		}
 		t.Log("window process opened and ended twice during the broadcast")
 	}
@@ -223,27 +286,29 @@ func TestPackagedBroadcast(t *testing.T) {
 			state = "live"
 			app.post("delay/disable", "{}")
 		} else {
-			app.post("delay/set", `{"seconds":`+strings.TrimSuffix(d.String(), "s")+`}`)
+			app.post("delay/set", fmt.Sprintf(`{"seconds":%d}`, int(d.Seconds())))
 		}
 		app.wait(state+" "+d.String(), d+20*time.Second, func(s control.Status) bool {
 			return s.Delay.State == state && s.Delay.RequestedSeconds == d.Seconds()
 		})
 		h.expectDelay(rec, d)
 	}
-	set(5 * time.Second)
-	set(12 * time.Second)
-	window()
-	h.expectDelay(rec, 12*time.Second)
-	set(3 * time.Second)
-	set(0)
-
-	// more than has ever been buffered: the transition screen fills in
+	// first, while less has been buffered than protection asks for: the
+	// transition screen fills in
 	armed := time.Now()
 	app.post("protection/enable", `{"seconds":40}`)
 	app.wait("protected", 60*time.Second, func(s control.Status) bool { return s.Delay.Protection == "protected" })
 	time.Sleep(3 * time.Second)
 	returned := time.Now()
 	set(0)
+
+	set(30 * time.Second) // enable
+	set(60 * time.Second) // increase
+	window()
+	h.expectDelay(rec, 60*time.Second)
+	set(120 * time.Second) // increase
+	set(30 * time.Second)  // reduce
+	set(0)                 // disable
 	time.Sleep(4 * time.Second)
 
 	st := app.status()
