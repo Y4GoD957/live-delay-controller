@@ -8,9 +8,26 @@ conta como validada depois que você **assistir à reprodução** nela.
 Adicionar plataforma*. Não a cole em conversas, issues ou capturas de tela, e não
 deixe o painel da plataforma aparecer na live.
 
+Escrito para a versão **0.1.0-alpha.3**.
+
+## Baixar e instalar
+
+1. Baixe o
+   [instalador do alpha.3](https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-setup.exe).
+   Não precisa de conta.
+2. Já usa uma versão anterior? Na bandeja do sistema (perto do relógio), botão
+   direito no ícone > **Sair**. Configurações e chaves são mantidas.
+3. Dê dois cliques no instalador. Em *O Windows protegeu o computador*: *Mais
+   informações* > *Executar assim mesmo* (o programa não é assinado).
+4. *Avançar* > *Instalar* > *Concluir*. Abra pelo menu Iniciar e confira a versão
+   na página *Sobre*.
+5. Na primeira vez, siga o assistente: idioma e tema, OBS, plataformas (pode
+   deixar para depois), delay, atalhos, teste e resumo. Com ele aberto, nada é
+   enviado às plataformas.
+
 ## Antes de começar (uma vez)
 
-1. Instale o Live Delay Controller e conclua o assistente.
+1. Deixe o Live Delay Controller aberto.
 2. No OBS, crie um perfil novo (*Perfil > Novo*) e uma coleção de cenas nova
    (*Coleção de cenas > Novo*), para não alterar os seus.
 3. Monte uma cena **sem nada pessoal**: abra o app *Relógio* do Windows, inicie o
@@ -35,7 +52,9 @@ Comece pelo **YouTube**: dá para assistir sem que ninguém mais veja.
    YouTube pedir antes.
 2. Defina a visibilidade como **Não listada** ou **Privada**.
 3. Copie o **URL do servidor** e a **chave** da Sala de controle ao vivo.
-4. No aplicativo: *Adicionar plataforma > YouTube*, cole os dois e salve.
+4. No aplicativo: *Plataformas > Adicionar plataforma > YouTube*, cole os dois e
+   salve. A chave fica escondida e é guardada no Gerenciador de Credenciais do
+   Windows.
 5. Para assistir, abra o link da transmissão no outro aparelho.
 6. Saúde: indicador da própria Sala de controle ao vivo.
 
@@ -88,6 +107,17 @@ Em cada troca de delay, observe:
   plataforma: não será exatamente o delay escolhido).
 - Palmas e som chegam juntos?
 - O painel de saúde da plataforma mostrou avisos?
+
+## Encerrar com segurança
+
+1. *Parar transmissão* no OBS e espere o aplicativo deixar de mostrar
+   **Recebendo do OBS**.
+2. Na plataforma, confirme que a live terminou (no YouTube, *Encerrar
+   transmissão* na Sala de controle, se ainda estiver aberta). Se não quiser
+   guardar a gravação, apague-a.
+3. Se a chave apareceu em alguma tela ou mensagem, gere uma nova na plataforma.
+4. No aplicativo, *Sair* na bandeja, ou deixe o destino desativado para o
+   próximo teste.
 
 ## Resultado
 

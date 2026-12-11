@@ -11,15 +11,20 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
 </h3>
 
 <p align="center">
-  Versão <b>0.1.0-alpha.2</b> · 6 MB · grátis · não precisa de conta<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Versão portátil (ZIP)</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/SHA256SUMS.txt">SHA-256</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Notas da versão</a>
+  Versão <b>0.1.0-alpha.3</b> · 6 MB · grátis · não precisa de conta<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-portable.zip">Versão portátil (ZIP)</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt">SHA-256</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3">Notas da versão</a>
 </p>
+
+> [!IMPORTANT]
+> **Usa o alpha.2 ou o alpha.1? Atualize.** Esta versão corrige
+> [falhas de segurança](SECURITY.md) conhecidas: escolha *Sair* na bandeja e
+> execute o instalador novo. Configurações e chaves são mantidas.
 
 > [!WARNING]
 > **Versão experimental.** YouTube, Twitch, Kick e Facebook **não foram
@@ -63,7 +68,10 @@ recodificado.
 | macOS, Linux | não suportados |
 
 Você também precisa do OBS Studio e do Microsoft Edge WebView2, que já vem no
-Windows 11. Sem terminal e sem programas de desenvolvimento.
+Windows 11. Sem terminal e sem programas de desenvolvimento. Se o WebView2
+faltar, a interface abre no navegador; o
+[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
+gratuito, devolve a janela do programa.
 
 ## Começo rápido
 
@@ -84,7 +92,7 @@ Windows 11. Sem terminal e sem programas de desenvolvimento.
    guia completo com imagens também fica no menu Iniciar.
 
 Para conferir se o arquivo não foi alterado, compare o SHA-256 com o publicado
-nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2).
+nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3).
 O programa gratuito [7-Zip](https://www.7-zip.org/) mostra o código: botão direito
 no arquivo > *7-Zip* > *CRC SHA* > *SHA-256*.
 
@@ -154,8 +162,7 @@ e Facebook, uma de cada vez.
   de tela, atalhos dentro de jogos e execuções longas.
 - Somente H.264 e AAC. Sem aceleração ou desaceleração gradual e sem atualização
   automática.
-- Os arquivos publicados foram compilados com uma versão do Go com
-  [vulnerabilidades conhecidas](https://github.com/Y4GoD957/live-delay-controller/issues/26), já corrigidas para a próxima versão.
+- NVIDIA NVENC e Intel Quick Sync não foram testados.
 - Problema em aberto: [uma vez o aplicativo não encerrou](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 
 ## Segurança e privacidade
