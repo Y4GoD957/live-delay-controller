@@ -12,6 +12,23 @@ const MESSAGES = {
   "nav.logs": ["Logs", "Logs"],
   "nav.settings": ["Configurações", "Settings"],
   "nav.about": ["Sobre", "About"],
+  "nav.main": ["Navegação principal", "Main navigation"],
+  "nav.collapse": ["Recolher menu", "Collapse menu"],
+  "group.stream": ["Transmissão", "Stream"],
+  "group.setup": ["Configuração", "Setup"],
+  "group.system": ["Sistema", "System"],
+
+  "bar.engine": ["Motor ativo", "Engine running"],
+  "bar.engineLost": ["Motor sem resposta", "Engine not responding"],
+  "bar.video": ["Vídeo do OBS chegando", "Receiving OBS video"],
+  "bar.noVideo": ["Sem vídeo do OBS", "No OBS video"],
+  "bar.destinations": ["Destinos: {connected} de {enabled}", "Destinations: {connected} of {enabled}"],
+  "bar.delay": ["Delay local: {delay}", "Local delay: {delay}"],
+  "bar.local": ["Processamento local", "Local processing"],
+  "pill.broadcasting": ["Transmitindo", "Broadcasting"],
+  "copied": ["Copiado.", "Copied."],
+  "copyFailed": ["Não foi possível copiar.", "Could not copy."],
+  "error.command": ["O comando não foi aplicado:", "The command was not applied:"],
 
   "mode.offline": ["SEM SINAL", "NO SIGNAL"],
   "mode.normal": ["AO VIVO (SEM DELAY)", "NORMAL"],
@@ -243,7 +260,14 @@ function t(key) {
 
 function translate(root = document) {
   document.documentElement.lang = language;
-  for (const element of root.querySelectorAll("[data-i18n]")) {
-    element.textContent = t(element.dataset.i18n);
+  // each attribute sets one property of the element
+  for (const [attribute, apply] of [
+    ["i18n", (node, value) => (node.textContent = value)],
+    ["i18nAria", (node, value) => node.setAttribute("aria-label", value)],
+    ["i18nTitle", (node, value) => (node.title = value)],
+    ["i18nPlaceholder", (node, value) => (node.placeholder = value)],
+  ]) {
+    const name = "data-" + attribute.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+    for (const node of root.querySelectorAll(`[${name}]`)) apply(node, t(node.getAttribute(name)));
   }
 }

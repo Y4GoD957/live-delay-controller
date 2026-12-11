@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,37 +7,58 @@
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="app.css">
   <script src="i18n.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/dashboard.js" defer></script>
+  <script src="js/platforms.js" defer></script>
+  <script src="js/obs.js" defer></script>
+  <script src="js/transition.js" defer></script>
+  <script src="js/hotkeys.js" defer></script>
+  <script src="js/system.js" defer></script>
+  <script src="js/main.js" defer></script>
 </head>
 <body>
-  <nav id="nav">
-    <strong class="brand">Live Delay Controller</strong>
-    <button data-page="overview" data-i18n="nav.overview"></button>
-    <button data-page="delay" data-i18n="nav.delay"></button>
-    <button data-page="platforms" data-i18n="nav.platforms"></button>
-    <button data-page="obs" data-i18n="nav.obs"></button>
-    <button data-page="transition" data-i18n="nav.transition"></button>
-    <button data-page="hotkeys" data-i18n="nav.hotkeys"></button>
-    <button data-page="performance" data-i18n="nav.performance"></button>
-    <button data-page="logs" data-i18n="nav.logs"></button>
-    <button data-page="settings" data-i18n="nav.settings"></button>
-    <button data-page="about" data-i18n="nav.about"></button>
-  </nav>
-
-  <div class="content">
-    <header>
-      <span class="pill" id="ingest-pill"></span>
-      <span class="pill" id="outputs-pill"></span>
-      <span class="pill" id="obs-pill" hidden></span>
+  <div class="shell" id="shell">
+    <nav class="sidebar" id="nav" data-i18n-aria="nav.main">
+      <div class="brand"><img src="icon.svg" alt=""><strong>Live Delay Controller</strong></div>
+      <div class="nav-group" role="group">
+        <p class="nav-title" data-i18n="group.stream"></p>
+        <button type="button" data-page="overview"><span class="icon-host" data-icon="layout-dashboard"></span><span data-i18n="nav.overview"></span></button>
+        <button type="button" data-page="delay"><span class="icon-host" data-icon="timer"></span><span data-i18n="nav.delay"></span></button>
+      </div>
+      <div class="nav-group" role="group">
+        <p class="nav-title" data-i18n="group.setup"></p>
+        <button type="button" data-page="platforms"><span class="icon-host" data-icon="radio-tower"></span><span data-i18n="nav.platforms"></span></button>
+        <button type="button" data-page="obs"><span class="icon-host" data-icon="video"></span><span data-i18n="nav.obs"></span></button>
+        <button type="button" data-page="transition"><span class="icon-host" data-icon="image"></span><span data-i18n="nav.transition"></span></button>
+        <button type="button" data-page="hotkeys"><span class="icon-host" data-icon="keyboard"></span><span data-i18n="nav.hotkeys"></span></button>
+      </div>
+      <div class="nav-group" role="group">
+        <p class="nav-title" data-i18n="group.system"></p>
+        <button type="button" data-page="performance"><span class="icon-host" data-icon="gauge"></span><span data-i18n="nav.performance"></span></button>
+        <button type="button" data-page="logs"><span class="icon-host" data-icon="scroll-text"></span><span data-i18n="nav.logs"></span></button>
+        <button type="button" data-page="settings"><span class="icon-host" data-icon="settings"></span><span data-i18n="nav.settings"></span></button>
+        <button type="button" data-page="about"><span class="icon-host" data-icon="info"></span><span data-i18n="nav.about"></span></button>
+      </div>
       <span class="spacer"></span>
-      <span class="pill mini" id="mode-pill"></span>
+      <button type="button" id="collapse" aria-pressed="false"><span class="icon-host" data-icon="panel-left-close"></span><span data-i18n="nav.collapse"></span></button>
+    </nav>
+
+    <header class="topbar">
+      <h1 id="page-title"></h1>
+      <span class="badge" id="top-video"></span>
+      <span class="badge" id="top-broadcast"></span>
+      <span class="badge optional" id="top-obs" hidden></span>
+      <button type="button" class="quiet" id="alerts" hidden></button>
+      <span class="muted small optional" id="top-version"></span>
     </header>
-    <p class="banner" id="banner" role="alert" hidden></p>
-    <p class="notice" id="notice" role="status" hidden></p>
+
+    <main id="main">
+      <p class="alert" id="banner" role="alert" data-tone="bad" hidden></p>
 
     <!-- Overview -->
     <section class="page" data-name="overview">
-      <div class="panel wide status">
+      <div class="panel wide">
         <div class="mode" id="mode" data-state="idle"></div>
         <div class="big"><span id="applied">–</span><small data-i18n="overview.enforced"></small></div>
         <dl class="figures">
@@ -263,7 +284,18 @@
         <p class="hint" data-i18n="about.limits"></p>
       </div>
     </section>
+    </main>
+
+    <footer class="statusbar">
+      <span id="bar-engine"></span>
+      <span id="bar-obs"></span>
+      <span id="bar-destinations"></span>
+      <span id="bar-delay"></span>
+      <span class="spacer"></span>
+      <span><span class="icon-host" data-icon="hard-drive"></span><span data-i18n="bar.local"></span></span>
+    </footer>
   </div>
+  <p class="alert" id="toast" role="status" data-tone="info" hidden></p>
 
   <dialog id="platform-dialog">
     <form id="platform-form" method="dialog">
@@ -297,7 +329,7 @@
     <form method="dialog" class="row">
       <span class="spacer"></span>
       <button value="no" autofocus data-i18n="action.cancel"></button>
-      <button value="yes" class="danger solid" data-i18n="action.confirm"></button>
+      <button value="yes" class="danger solid" id="confirm-yes"></button>
     </form>
   </dialog>
 </body>

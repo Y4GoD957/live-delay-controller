@@ -1,0 +1,222 @@
+"use strict";
+
+// Shared plumbing: the API client, helpers, pages and the status loop.
+
+const $ = (id) => document.getElementById(id);
+
+// The token arrives in the URL fragment, which is never sent to a server.
+const fragment = new URLSearchParams(location.hash.slice(1));
+if (fragment.has("token")) sessionStorage.setItem("token", fragment.get("token"));
+if (fragment.has("page")) sessionStorage.setItem("page", fragment.get("page"));
+if (location.hash) history.replaceState(null, "", location.pathname);
+
+let status = null;
+let settings = null;
+let actionError = "";
+
+// PAGES maps a page name to { load, render }: load runs when the page is opened,
+// render on every status update while it is visible.
+const PAGES = {};
+
+// ---- API ----
+
+async function request(method, path, body) {
+  const response = await fetch("/api/" + path, {
+    method,
+    headers: { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || response.statusText);
+  }
+  if (response.status === 204) return null;
+  return response.headers.get("Content-Type") === "image/png" ? response.blob() : response.json();
+}
+
+// pending holds the commands in flight, so that repeated clicks or key repeats
+// never send the same command twice.
+const pending = new Set();
+
+// act runs a command and refreshes. It returns false when the command failed or
+// was already running.
+async function act(method, path, body) {
+  const command = method + " " + path;
+  if (pending.has(command)) return false;
+  pending.add(command);
+  const source = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+  if (source) source.dataset.busy = "";
+  try {
+    const result = await request(method, path, body);
+    actionError = "";
+    return result === null ? true : result;
+  } catch (error) {
+    actionError = error.message;
+    return false;
+  } finally {
+    await refresh();
+    pending.delete(command);
+    if (source) delete source.dataset.busy;
+  }
+}
+
+// ---- helpers ----
+
+const seconds = (value) => (value < 10 && value % 1 ? value.toFixed(1) : Math.round(value)) + " s";
+const bitrate = (bps) => (bps ? (bps / 1e6).toFixed(2) + " Mbps" : "–");
+const megabytes = (bytes) => Math.round(bytes / 1048576) + " MB";
+
+function duration(total) {
+  if (!total) return "–";
+  const pad = (n) => String(Math.floor(n)).padStart(2, "0");
+  return pad(total / 3600) + ":" + pad((total / 60) % 60) + ":" + pad(total % 60);
+}
+
+// fill replaces {name} in a translated message.
+const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+
+function element(tag, properties = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children.filter((child) => child !== null && child !== undefined && child !== false));
+  return node;
+}
+
+// button builds a button with an optional icon and a translated label.
+function button(label, iconName, onclick, className = "") {
+  return element("button", { type: "button", className, onclick },
+    iconName && icon(iconName), element("span", { textContent: label }));
+}
+
+// text changes content only when needed, so live regions and selections are not
+// disturbed by the status loop.
+function text(node, value) {
+  if (typeof node === "string") node = $(node);
+  if (node.textContent !== value) node.textContent = value;
+}
+
+// badge shows a state as icon, words and color.
+function badge(node, tone, iconName, label) {
+  if (typeof node === "string") node = $(node);
+  const key = [tone, iconName, label].join("|");
+  if (node.dataset.shown === key) return;
+  node.dataset.shown = key;
+  node.dataset.tone = tone;
+  node.replaceChildren(icon(iconName), element("span", { textContent: label }));
+}
+
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => ($("toast").hidden = true), 5000);
+}
+
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(t("copied"));
+  } catch {
+    toast(t("copyFailed"));
+  }
+}
+
+// confirmAction asks before something that cannot be undone. Cancel has the
+// focus, so Enter does not confirm by accident.
+function confirmAction(message, label = t("action.confirm")) {
+  const dialog = $("confirm-dialog");
+  $("confirm-text").textContent = message;
+  $("confirm-yes").textContent = label;
+  dialog.returnValue = "no";
+  dialog.showModal();
+  return new Promise((resolve) =>
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }));
+}
+
+// ---- pages ----
+
+let currentPage = "";
+
+function showPage(name) {
+  if (!document.querySelector(`.page[data-name="${name}"]`)) name = "overview";
+  currentPage = name;
+  sessionStorage.setItem("page", name);
+  for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.name !== name;
+  for (const item of document.querySelectorAll("#nav [data-page]")) {
+    if (item.dataset.page === name) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  }
+  $("page-title").textContent = t("nav." + name);
+  $("main").scrollTop = 0;
+  const page = PAGES[name] || {};
+  if (status && page.render) page.render(status);
+  if (page.load) page.load().catch((error) => toast(error.message));
+}
+
+// ---- shell: top bar, status bar and banner ----
+
+function renderShell() {
+  const { delay, ingest, obs, platforms, outputsRunning } = status;
+  badge("top-video", ingest.publishing ? "good" : "", ingest.publishing ? "circle-check" : "circle",
+    t(ingest.publishing ? "pill.obsReceiving" : "pill.obsWaiting"));
+  const broadcasting = outputsRunning && platforms.some((p) => p.state === "connected");
+  badge("top-broadcast", broadcasting ? "info" : "", broadcasting ? "radio" : "square",
+    t(broadcasting ? "pill.broadcasting" : outputsRunning ? "pill.outputsOn" : "pill.outputsOff"));
+  $("top-obs").hidden = !obs.enabled;
+  badge("top-obs", obs.connected ? "good" : "warn", obs.connected ? "circle-check" : "loader-circle",
+    obs.connected ? "WebSocket" : t("obs.connecting"));
+
+  const connected = platforms.filter((p) => p.state === "connected").length;
+  const enabled = platforms.filter((p) => p.enabled).length;
+  barItem("bar-engine", "circle-check", t("bar.engine"));
+  barItem("bar-obs", ingest.publishing ? "circle-check" : "circle", t(ingest.publishing ? "bar.video" : "bar.noVideo"));
+  barItem("bar-destinations", "radio-tower", fill("bar.destinations", { connected, enabled }));
+  barItem("bar-delay", "timer", fill("bar.delay", { delay: delay.covering ? "—" : seconds(delay.appliedSeconds) }));
+
+  const warning = delay.warning ? t(delay.warning) : "";
+  const message = actionError ? t("error.command") + " " + actionError : warning || ingest.lastError || "";
+  text("banner", message);
+  $("banner").hidden = !message;
+}
+
+function barItem(id, iconName, label) {
+  const node = $(id);
+  const key = iconName + label;
+  if (node.dataset.shown === key) return;
+  node.dataset.shown = key;
+  node.replaceChildren(icon(iconName), element("span", { textContent: label }));
+}
+
+// ---- status loop ----
+
+let polling = false;
+
+async function refresh() {
+  try {
+    if (!settings) await loadPreferences();
+    status = await request("GET", "status");
+    renderShell();
+    const page = PAGES[currentPage];
+    if (page && page.render) page.render(status);
+  } catch (error) {
+    $("banner").textContent = `${t("unreachable")} (${error.message})`;
+    $("banner").hidden = false;
+    barItem("bar-engine", "circle-x", t("bar.engineLost"));
+  }
+}
+
+// loop polls less often while the window is minimized or covered.
+async function loop() {
+  if (!polling) {
+    polling = true;
+    await refresh();
+    polling = false;
+  }
+  setTimeout(loop, document.hidden ? 3000 : 500);
+}
+
+async function loadPreferences() {
+  settings = await request("GET", "settings");
+  language = settings.interface.language;
+  translate();
+  if (currentPage) $("page-title").textContent = t("nav." + currentPage);
+}

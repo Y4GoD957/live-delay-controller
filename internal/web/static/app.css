@@ -223,7 +223,7 @@ dialog form, dialog .body { display: flex; flex-direction: column; gap: var(--sp
 .sidebar {
   grid-area: side; display: flex; flex-direction: column; gap: var(--space-3);
   background: var(--sidebar); border-right: 1px solid var(--border);
-  padding: var(--space-2); overflow-y: auto; overflow-x: hidden;
+  padding: var(--space-2); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
 }
 .brand { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-1); }
 .brand img { width: 28px; height: 28px; flex: none; }
@@ -395,11 +395,6 @@ details + details { border-top: 1px solid var(--border); }
 }
 /* ---- legacy: markup not yet redesigned; removed with the last page ---- */
 
-body > nav { position: fixed; inset: 0 auto 0 0; width: 180px; display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); background: var(--sidebar); overflow-y: auto; }
-body > nav button { justify-content: flex-start; background: transparent; border-color: transparent; }
-body > nav button.selected { background: var(--accent); }
-body > .content { margin-left: 180px; padding: var(--space-3); height: 100vh; overflow-y: auto; }
-header { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); min-width: 0; }
 .panel > * + *, .panel form > * + * { margin-top: var(--space-2); }
 .panel label:not(.check) { display: block; }
