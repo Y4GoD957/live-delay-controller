@@ -379,6 +379,8 @@ func run(o options) error {
 		desktop.CloseWindow(appName)
 	}
 
+	// commands still waiting for the window fail now instead of holding the exit
+	controller.CloseWindowChannel()
 	end.step("API server")
 	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

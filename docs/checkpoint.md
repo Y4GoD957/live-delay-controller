@@ -151,6 +151,21 @@ own. Tested: Go (every stored action listed once under the command it runs) and 
 (options equal the catalog, confirmation follows risk, outage state). Names/descriptions stay
 in the interface's i18n keyed by the stable identifier. Not native-tested.
 
+**Window channel hardened (branch `feature/hotkey-catalog`), related to #24 only as groundwork:**
+review of the channel found that a newer command silently replaced one nobody had picked up,
+that a command the window had taken but not confirmed was reported as "no window" (i.e. as
+if nothing happened), that the command rode on every status read and was offered again to a
+restarted window, and that shutdown waited out pending commands. Now: one command at a time,
+queued in order, total 3 s budget (a command that has not started by then never runs);
+handed out once, only to the window's own poll (`GET /api/window/status`, closed to
+credentials; ordinary `status` no longer carries it); taken but unconfirmed -> 504
+`ErrWindowUnconfirmed`; exit closes the channel (waiting commands fail with 503). Tests (unit,
+race, 5x): delivery, queue/no overwrite, expiry behind another, uncertain outcome, no re-delivery,
+late/duplicate/untaken acks, shutdown, 20 concurrent senders, validation; API: credentials
+cannot poll/ack/send, plain status hides the command, ack completes. **Still not covered:** a
+real window crash/restart (needs the native run) and the lifecycle flakiness in #24, which
+these tests do not explain.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

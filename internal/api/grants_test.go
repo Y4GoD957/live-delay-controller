@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -106,4 +108,68 @@ func TestGrantsValidationAndStorage(t *testing.T) {
 		}
 	}
 	_ = time.Second
+}
+
+// The window's channel belongs to the window: a credential can send a command
+// only through the catalog (with the window scope, once wired), and can neither
+// take a waiting command nor acknowledge one.
+func TestWindowChannelIsNotOpenToCredentials(t *testing.T) {
+	f := newFixture(t)
+	_, tok := f.credential(ScopeRead, ScopeWindow, ScopeDelay)
+	for _, c := range [][3]string{
+		{"GET", "/api/window/status", ""}, {"POST", "/api/window/ack", `{"id":1}`}, {"POST", "/api/window/command", `{"action":"navigate","page":"logs"}`},
+	} {
+		if code, _ := f.do(c[0], c[1], c[2], tok); code != http.StatusForbidden {
+			t.Errorf("%s %s: got %d, want 403", c[0], c[1], code)
+		}
+	}
+}
+
+// Only the window's own poll is handed a command, and only once; a command it
+// took but did not confirm is reported as uncertain, not as "nothing happened".
+func TestWindowCommandOverTheAPI(t *testing.T) {
+	f := newFixture(t)
+	type result struct {
+		code int
+		body string
+	}
+	send := func() <-chan result {
+		ch := make(chan result, 1)
+		go func() {
+			code, body := f.do("POST", "/api/window/command", `{"action":"navigate","page":"logs"}`, token)
+			ch <- result{code, body}
+		}()
+		return ch
+	}
+	take := func() string {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, body := f.do("GET", "/api/window/status", "", token); strings.Contains(body, `"windowCommand"`) {
+				return body
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatal("the window was never offered the command")
+		return ""
+	}
+
+	// acknowledged: 200; the ordinary status never carries the command
+	done := send()
+	body := take()
+	if _, plain := f.do("GET", "/api/status", "", token); strings.Contains(plain, "windowCommand") {
+		t.Error("the ordinary status exposes the window command")
+	}
+	if _, again := f.do("GET", "/api/window/status", "", token); strings.Contains(again, "windowCommand") {
+		t.Error("the command was handed out twice")
+	}
+	var st struct {
+		WindowCommand struct{ ID uint64 } `json:"windowCommand"`
+	}
+	if err := json.Unmarshal([]byte(body), &st); err != nil {
+		t.Fatal(err)
+	}
+	f.expect(http.StatusOK, "POST", "/api/window/ack", fmt.Sprintf(`{"id":%d}`, st.WindowCommand.ID))
+	if r := <-done; r.code != http.StatusOK {
+		t.Fatalf("acknowledged command: %d %s", r.code, r.body)
+	}
 }

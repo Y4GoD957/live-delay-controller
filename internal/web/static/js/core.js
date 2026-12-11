@@ -213,7 +213,7 @@ let polling = false;
 async function refresh() {
   try {
     if (!settings) await loadPreferences();
-    status = await request("GET", "status");
+    status = await request("GET", "window/status");
     sample(status);
     followWindowCommand(status).catch(() => {});
     renderShell();
