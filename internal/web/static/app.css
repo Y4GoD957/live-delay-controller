@@ -415,3 +415,11 @@ fieldset { border: 1px solid var(--border); margin: 0; }
 @media (forced-colors: active) {
   .meter > div, .progress-steps li[data-done] { background: Highlight; }
 }
+
+/* updates */
+.notes { max-height: 14rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: var(--space-3); background: var(--elevated); border-radius: 8px; font-size: 12px; }
+#update-message:empty { display: none; }
+#update-message[data-tone="bad"] { color: var(--error); }
+#update-progress { width: 100%; accent-color: var(--accent); }
+#nav [data-new] { position: relative; }
+#nav [data-new]::after { content: ""; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }

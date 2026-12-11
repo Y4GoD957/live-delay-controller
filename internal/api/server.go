@@ -16,6 +16,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
 	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/update"
 )
 
 const maxBody = 16 << 10
@@ -43,6 +44,7 @@ type Extras struct {
 	// FindOBS returns where OBS Studio is installed, or "".
 	FindOBS   func() string
 	Autostart Autostart
+	Updates   *update.Updater
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
 	Profiling bool
@@ -87,6 +89,7 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/hotkeys/test", s.get(func() any { return c.HotkeyTest() }))
 	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
 	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
+	s.updateRoutes(api)
 	api.HandleFunc("GET /api/logs", s.get(func() any {
 		if extras.Logs == nil {
 			return []logring.Entry{}

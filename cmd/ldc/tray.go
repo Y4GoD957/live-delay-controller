@@ -39,6 +39,7 @@ var trayText = map[string][2]string{ // pt-BR, en
 	"exit":      {"Sair", "Exit"},
 	"confirm":   {"A transmissão está no ar. Sair agora encerra a live em todas as plataformas. Sair mesmo assim?", "You are broadcasting. Exiting now ends the stream on every platform. Exit anyway?"},
 	"offline":   {"sem sinal", "no signal"},
+	"update":    {"Há uma nova versão. Veja em Sobre, na janela do aplicativo.", "A new version is available. See About in the application window."},
 	"live":      {"ao vivo", "live"},
 	"delayed":   {"delay", "delay"},
 	"pending":   {"acumulando", "buffering"},

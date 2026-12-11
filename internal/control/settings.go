@@ -17,6 +17,7 @@ type Settings struct {
 	ProtectionDelaySeconds int              `json:"protectionDelaySeconds"`
 	Presets                []int            `json:"presets"`
 	Interface              config.Interface `json:"interface"`
+	Updates                config.Updates   `json:"updates"`
 	Hotkeys                []config.Hotkey  `json:"hotkeys"`
 
 	// Applied on the next start.
@@ -47,6 +48,7 @@ func settingsOf(c config.Config) Settings {
 		ProtectionDelaySeconds: c.ProtectionDelaySeconds,
 		Presets:                slices.Clone(c.Presets),
 		Interface:              c.Interface,
+		Updates:                c.Updates,
 		Hotkeys:                slices.Clone(c.Hotkeys),
 		MaxDelaySeconds:        c.MaxDelaySeconds,
 		MaxBufferMB:            c.MaxBufferMB,
@@ -75,6 +77,7 @@ func (c *Controller) SetSettings(s Settings) error {
 	next.ProtectionDelaySeconds = s.ProtectionDelaySeconds
 	next.Presets = s.Presets
 	next.Interface = s.Interface
+	next.Updates = s.Updates
 	next.Hotkeys = s.Hotkeys
 	next.MaxDelaySeconds = s.MaxDelaySeconds
 	next.MaxBufferMB = s.MaxBufferMB
@@ -123,6 +126,12 @@ func (c *Controller) Broadcasting() bool {
 	last := c.pipeline.LastFrame()
 	return c.pipeline.Outputs.Running() && len(c.pipeline.Outputs.Destinations()) > 0 &&
 		!last.IsZero() && time.Since(last) < 5*time.Second
+}
+
+// CuttingNow reports whether closing the application now would cut something:
+// video arriving from OBS, a broadcast, or a protected delay.
+func (c *Controller) CuttingNow() bool {
+	return c.pipeline.Ingest.Status().Publishing || c.Broadcasting() || c.Protected()
 }
 
 // Protected reports whether protection is armed.

@@ -113,8 +113,6 @@ PAGES.settings = {
 
 // ---- about ----
 
-PAGES.about = {
-  async load() {
-    text("version", (await request("GET", "about")).version || "–");
-  },
-};
+async function loadVersion() {
+  text("version", (await request("GET", "about")).version || "–");
+}

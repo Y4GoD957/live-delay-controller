@@ -23,6 +23,7 @@
   <script src="js/transition.js" defer></script>
   <script src="js/hotkeys.js" defer></script>
   <script src="js/settings.js" defer></script>
+  <script src="js/update.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -494,6 +495,35 @@
           <button type="button" class="primary" data-wizard-open><span class="icon-host" data-icon="list-restart"></span><span data-i18n="wizard.open"></span></button>
           <button type="button" data-open="logs"><span class="icon-host" data-icon="info"></span><span data-i18n="help.title"></span></button>
         </p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="update.title"></h2>
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="update.channel"></span>
+            <select id="update-channel">
+              <option value="stable" data-i18n="update.stable"></option>
+              <option value="beta" data-i18n="update.beta"></option>
+              <option value="alpha" data-i18n="update.alpha"></option>
+            </select>
+          </label>
+          <label class="check"><input id="update-automatic" type="checkbox"> <span data-i18n="update.automatic"></span></label>
+        </div>
+        <p class="alert" data-tone="warn" id="update-experimental" hidden><span data-i18n="update.experimental"></span></p>
+        <p class="row">
+          <button type="button" id="update-check"><span class="icon-host" data-icon="list-restart"></span><span data-i18n="update.check"></span></button>
+          <button type="button" class="primary" id="update-download" hidden><span data-i18n="update.download"></span></button>
+          <button type="button" class="primary" id="update-install" hidden><span data-i18n="update.install"></span></button>
+        </p>
+        <p id="update-message" role="status"></p>
+        <progress id="update-progress" max="1" hidden data-i18n-aria="update.title"></progress>
+        <p class="alert" data-tone="info" id="update-portable" hidden><span data-i18n="update.portable"></span></p>
+        <div id="update-release" hidden>
+          <h3 data-i18n="update.notes"></h3>
+          <pre class="notes" id="update-notes" tabindex="0"></pre>
+          <p class="row small"><code id="update-page"></code>
+            <button type="button" id="update-copy"><span data-i18n="update.copy"></span></button></p>
+        </div>
+        <p class="muted small" data-i18n="update.trust"></p>
       </article>
       <article class="card half">
         <h2 data-i18n="about.status"></h2>
