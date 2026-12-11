@@ -93,15 +93,11 @@ const MESSAGES = {
 
   "transition.text": ["Texto", "Text"],
   "transition.color": ["Cor de fundo", "Background color"],
-  "transition.logo": ["Logo PNG (caminho do arquivo, opcional)", "PNG logo (file path, optional)"],
   "transition.countdown": ["Mostrar contagem regressiva", "Show countdown"],
   "transition.startup": ["Mostrar também ao iniciar a live já com delay", "Also show when starting a stream with delay already set"],
-  "transition.preview": ["Pré-visualizar", "Preview"],
   "transition.textColor": ["Cor do texto", "Text color"],
   "transition.textSize": ["Tamanho do texto (%)", "Text size (%)"],
   "transition.align": ["Alinhamento", "Alignment"],
-  "transition.image": ["Imagem de fundo PNG, JPEG ou WebP (caminho, opcional)", "PNG, JPEG or WebP background (path, optional)"],
-  "transition.audio": ["Som em loop, AAC .aac (caminho; vazio = mudo)", "Looping sound, AAC .aac (path; empty = muted)"],
   "align.left": ["Esquerda", "Left"],
   "align.center": ["Centro", "Center"],
   "align.right": ["Direita", "Right"],
@@ -346,6 +342,16 @@ const MESSAGES = {
   "action.copy": ["Copiar", "Copy"],
   "yes": ["Sim", "Yes"],
   "no": ["Não", "No"],
+  "transition.preview": ["Prévia", "Preview"],
+  "transition.image": ["Imagem de fundo (PNG, JPEG ou WebP, opcional)", "Background image (PNG, JPEG or WebP, optional)"],
+  "transition.logo": ["Logo (PNG, opcional)", "Logo (PNG, optional)"],
+  "transition.audio": ["Som em loop (AAC .aac; vazio = mudo)", "Looping sound (AAC .aac; empty = silent)"],
+  "transition.invalid": ["Não foi possível usar essa configuração:", "This setup cannot be used:"],
+  "transition.missingFile": ["Arquivo não encontrado. Escolha outro ou limpe o campo.", "File not found. Choose another or clear the field."],
+  "transition.resetDone": ["Padrão carregado. Salve para aplicar.", "Defaults loaded. Save to apply them."],
+  "action.browse": ["Escolher…", "Browse…"],
+  "action.clear": ["Limpar", "Clear"],
+  "action.reset": ["Restaurar padrão", "Restore defaults"],
 };
 
 let language = "pt-BR";

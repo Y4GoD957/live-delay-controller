@@ -244,28 +244,55 @@
 
     <!-- Transition screen -->
     <section class="page" data-name="transition">
-      <div class="panel">
-        <form id="transition-form">
-          <label><span data-i18n="transition.text"></span><textarea id="t-text" rows="3" maxlength="300"></textarea></label>
-          <label><span data-i18n="transition.color"></span><input id="t-color" type="color"></label>
-          <label><span data-i18n="transition.textColor"></span><input id="t-ink" type="color"></label>
-          <label><span data-i18n="transition.textSize"></span><input id="t-size" type="number" min="50" max="200" step="5" required></label>
-          <label><span data-i18n="transition.align"></span>
-            <select id="t-align"><option value="left" data-i18n="align.left"></option><option value="center" data-i18n="align.center"></option><option value="right" data-i18n="align.right"></option></select></label>
-          <label><span data-i18n="transition.image"></span><input id="t-background" placeholder="C:\caminho\fundo.png"></label>
-          <label><span data-i18n="transition.logo"></span><input id="t-logo" placeholder="C:\caminho\logo.png"></label>
-          <label><span data-i18n="transition.audio"></span><input id="t-audio" placeholder="C:\caminho\som.aac"></label>
+      <article class="card half">
+        <form class="form" id="transition-form">
+          <label class="field"><span class="label" data-i18n="transition.text"></span><textarea id="t-text" rows="3" maxlength="300"></textarea></label>
+          <div class="row">
+            <label class="field"><span class="label" data-i18n="transition.color"></span><input id="t-color" type="color"></label>
+            <label class="field"><span class="label" data-i18n="transition.textColor"></span><input id="t-ink" type="color"></label>
+            <label class="field"><span class="label" data-i18n="transition.textSize"></span><input id="t-size" type="number" min="50" max="200" step="5" required></label>
+            <label class="field"><span class="label" data-i18n="transition.align"></span>
+              <select id="t-align"><option value="left" data-i18n="align.left"></option><option value="center" data-i18n="align.center"></option><option value="right" data-i18n="align.right"></option></select></label>
+          </div>
+          <div class="field">
+            <label class="label" for="t-background" data-i18n="transition.image"></label>
+            <div class="input-group">
+              <input id="t-background" placeholder="C:\…\fundo.png" spellcheck="false">
+              <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
+              <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="t-logo" data-i18n="transition.logo"></label>
+            <div class="input-group">
+              <input id="t-logo" placeholder="C:\…\logo.png" spellcheck="false">
+              <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
+              <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="t-audio" data-i18n="transition.audio"></label>
+            <div class="input-group">
+              <input id="t-audio" placeholder="C:\…\som.aac" spellcheck="false">
+              <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
+              <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
+            </div>
+          </div>
           <label class="check"><input id="t-countdown" type="checkbox"> <span data-i18n="transition.countdown"></span></label>
           <label class="check"><input id="t-startup" type="checkbox"> <span data-i18n="transition.startup"></span></label>
           <div class="row">
-            <button type="button" id="t-preview" data-i18n="transition.preview"></button>
+            <button type="button" id="t-reset"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
             <span class="spacer"></span>
             <button type="submit" class="primary" data-i18n="action.save"></button>
           </div>
-          <p class="hint" data-i18n="transition.hint"></p>
         </form>
-      </div>
-      <div class="panel"><img id="t-image" alt="" hidden></div>
+      </article>
+      <article class="card half preview-card">
+        <h2 data-i18n="transition.preview"></h2>
+        <img id="t-image" data-i18n-aria="transition.preview" alt="" hidden>
+        <p class="alert" data-tone="bad" id="t-problem" role="alert" hidden></p>
+        <p class="muted small" data-i18n="transition.hint"></p>
+      </article>
     </section>
 
     <!-- Hotkeys -->

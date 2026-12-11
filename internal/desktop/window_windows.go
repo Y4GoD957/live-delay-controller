@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"encoding/json"
 	"errors"
 	"runtime"
 	"sync"
@@ -189,7 +190,18 @@ func (o Window) Run() error {
 	w.SetSize(int(smallest.Width), int(smallest.Height), webview2.HintMin)
 	frame.place()
 
-	// the interface can only ask for these two things
+	// the interface can only ask for these three things
+	if err := w.Bind("ldcPickFile", func(kind string) {
+		go func() {
+			path, err := json.Marshal(pickFile(frame.handle, kind))
+			if err != nil {
+				return
+			}
+			w.Dispatch(func() { w.Eval("window.ldcFilePicked(" + string(path) + ")") })
+		}()
+	}); err != nil {
+		return err
+	}
 	if err := w.Bind("ldcWindow", frame.apply); err != nil {
 		return err
 	}

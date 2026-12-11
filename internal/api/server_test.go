@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -238,4 +239,17 @@ func TestOBSInstallReport(t *testing.T) {
 			t.Errorf("%q: %s, want %s", path, got, want)
 		}
 	}
+}
+
+func TestDefaultPreferencesCanBeSavedAgain(t *testing.T) {
+	f := newFixture(t)
+	var body struct {
+		Settings   json.RawMessage `json:"settings"`
+		Transition json.RawMessage `json:"transition"`
+	}
+	if err := json.Unmarshal([]byte(f.expect(200, "GET", "/api/defaults", "")), &body); err != nil {
+		t.Fatal(err)
+	}
+	f.expect(200, "PUT", "/api/settings", string(body.Settings))
+	f.expect(200, "PUT", "/api/transition", string(body.Transition))
 }

@@ -63,6 +63,7 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/protection/enable", s.protect)
 	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
 	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("GET /api/defaults", s.get(func() any { return control.DefaultPreferences() }))
 	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
 	api.HandleFunc("PUT /api/transition", s.setTransition)
 	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
