@@ -97,6 +97,14 @@ a browser test that the page, compact mode and a refusal without a window work.
 applies in compact mode, as the window frame already does), hiding while the window
 is opening. Missing: notifications page, profiles, scopes, presets.
 
+**Command catalog (same branch):** `internal/control/commands.go`, `GET /api/commands`,
+`POST /api/commands/{id}`; ids `delay.enable|set|toggle|increase|decrease|live`,
+`protection.enable|disable|toggle`, `window.navigate|compact|onTop`, each with a risk
+class and validated parameters. Unit and API tested. **Not yet migrated:** the hotkey
+dispatcher (`cmd/ldc/hotkeys.go`) still has its own table; show/hide window and
+presets are not registered; no UI lists the catalog. Next: move the hotkey table onto
+`Execute`, then profiles, scopes, presets.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

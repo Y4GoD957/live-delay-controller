@@ -34,3 +34,17 @@ func (s *server) windowAck(w http.ResponseWriter, r *http.Request) {
 	s.control.AckWindow(body.ID)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
+
+// runCommand executes a catalog command with the same handlers as the
+// interface. The body holds the command's parameters, if it has any.
+func (s *server) runCommand(w http.ResponseWriter, r *http.Request) {
+	var args control.Args
+	if !decode(w, r, &args) {
+		return
+	}
+	if err := s.control.Execute(r.PathValue("id"), args); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.Delay())
+}

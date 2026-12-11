@@ -1,0 +1,179 @@
+package control
+
+import (
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+)
+
+// CommandsVersion is the version of the command catalog contract.
+const CommandsVersion = 1
+
+// Risk classifies what a command can cost the broadcast. Interfaces that fire
+// commands without a person looking (shortcuts, control surfaces) must not bind
+// a risky one unless the user asked for it explicitly.
+type Risk string
+
+const (
+	// RiskNone changes nothing about what viewers can see.
+	RiskNone Risk = "none"
+	// RiskDelay changes the delay; protection keeps holding.
+	RiskDelay Risk = "delay"
+	// RiskProtection can remove the protection guarantee or show newer gameplay.
+	RiskProtection Risk = "protection"
+)
+
+// Param describes one parameter a command takes.
+type Param struct {
+	Name     string  `json:"name"`
+	Kind     string  `json:"kind"` // "seconds" or "text"
+	Optional bool    `json:"optional,omitempty"`
+	Min      float64 `json:"min,omitempty"`
+	Max      float64 `json:"max,omitempty"`
+}
+
+// CommandInfo is what an interface learns about a command. Names shown to people
+// are the interface's to translate; ID is stable.
+type CommandInfo struct {
+	ID     string  `json:"id"`
+	Risk   Risk    `json:"risk"`
+	Params []Param `json:"params,omitempty"`
+}
+
+// Args are the parameters of one execution.
+type Args map[string]any
+
+// seconds reads a numeric parameter, or def when it is absent.
+func (a Args) seconds(name string, def float64) (float64, error) {
+	v, ok := a[name]
+	if !ok || v == nil {
+		return def, nil
+	}
+	f, ok := v.(float64)
+	if !ok || f != f || f < 0 || f > 1e6 {
+		return 0, fmt.Errorf("%w: parameter %q must be a number of seconds", ErrInvalid, name)
+	}
+	return f, nil
+}
+
+type command struct {
+	CommandInfo
+	run func(Args) error
+}
+
+type commandSet struct {
+	mu   sync.Mutex
+	byID map[string]command
+}
+
+// Register adds or replaces a command. The desktop process registers the ones
+// that need it (showing the window, for example).
+func (c *Controller) Register(info CommandInfo, run func(Args) error) {
+	c.commands.mu.Lock()
+	defer c.commands.mu.Unlock()
+	if c.commands.byID == nil {
+		c.commands.byID = map[string]command{}
+	}
+	c.commands.byID[info.ID] = command{CommandInfo: info, run: run}
+}
+
+// Commands lists the catalog, in a stable order.
+func (c *Controller) Commands() []CommandInfo {
+	c.registerBuiltins()
+	c.commands.mu.Lock()
+	defer c.commands.mu.Unlock()
+	out := make([]CommandInfo, 0, len(c.commands.byID))
+	for _, cmd := range c.commands.byID {
+		out = append(out, cmd.CommandInfo)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// Execute runs a command through the same handlers the interface uses. Unknown
+// parameters are refused, so a typo cannot silently do something else.
+func (c *Controller) Execute(id string, args Args) error {
+	c.registerBuiltins()
+	c.commands.mu.Lock()
+	cmd, ok := c.commands.byID[id]
+	c.commands.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("%w: unknown command %q", ErrInvalid, id)
+	}
+	known := map[string]bool{}
+	for _, p := range cmd.Params {
+		known[p.Name] = true
+	}
+	for name := range args {
+		if !known[name] {
+			return fmt.Errorf("%w: command %s has no parameter %q", ErrInvalid, id, name)
+		}
+	}
+	return cmd.run(args)
+}
+
+var seconds = []Param{{Name: "seconds", Kind: "seconds", Optional: true, Min: 0, Max: 1e6}}
+
+func (c *Controller) registerBuiltins() {
+	c.commands.mu.Lock()
+	done := c.commands.byID["delay.enable"].run != nil
+	c.commands.mu.Unlock()
+	if done {
+		return
+	}
+	d := func(a Args) (time.Duration, error) {
+		s, err := a.seconds("seconds", 0)
+		return time.Duration(s * float64(time.Second)), err
+	}
+	c.Register(CommandInfo{ID: "delay.enable", Risk: RiskDelay, Params: seconds}, func(a Args) error {
+		v, err := d(a)
+		if err != nil {
+			return err
+		}
+		return c.Enable(v)
+	})
+	c.Register(CommandInfo{ID: "delay.set", Risk: RiskDelay, Params: []Param{{Name: "seconds", Kind: "seconds", Max: 1e6}}}, func(a Args) error {
+		if _, ok := a["seconds"]; !ok {
+			return fmt.Errorf("%w: seconds is required", ErrInvalid)
+		}
+		v, err := d(a)
+		if err != nil {
+			return err
+		}
+		return c.SetDelay(v)
+	})
+	c.Register(CommandInfo{ID: "delay.toggle", Risk: RiskDelay}, func(Args) error { return c.Toggle() })
+	c.Register(CommandInfo{ID: "delay.increase", Risk: RiskDelay}, func(Args) error { return c.Step(1) })
+	c.Register(CommandInfo{ID: "delay.decrease", Risk: RiskDelay}, func(Args) error { return c.Step(-1) })
+	// going live shows current gameplay: not for a shortcut bound by default
+	c.Register(CommandInfo{ID: "delay.live", Risk: RiskProtection}, func(Args) error { return c.Disable() })
+	c.Register(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds}, func(a Args) error {
+		v, err := d(a)
+		if err != nil {
+			return err
+		}
+		return c.Protect(v)
+	})
+	c.Register(CommandInfo{ID: "protection.disable", Risk: RiskProtection}, func(Args) error { return c.Unprotect() })
+	c.Register(CommandInfo{ID: "protection.toggle", Risk: RiskProtection}, func(Args) error { return c.ToggleProtection() })
+	page := []Param{{Name: "page", Kind: "text"}}
+	c.Register(CommandInfo{ID: "window.navigate", Risk: RiskNone, Params: page}, func(a Args) error {
+		p, _ := a["page"].(string)
+		return c.SendWindow(WindowCommand{Action: "navigate", Page: p})
+	})
+	c.Register(CommandInfo{ID: "window.compact", Risk: RiskNone, Params: []Param{{Name: "mode", Kind: "text", Optional: true}}}, func(a Args) error {
+		m, _ := a["mode"].(string)
+		if m == "" {
+			m = "toggle"
+		}
+		return c.SendWindow(WindowCommand{Action: "compact", Mode: m})
+	})
+	c.Register(CommandInfo{ID: "window.onTop", Risk: RiskNone, Params: []Param{{Name: "mode", Kind: "text", Optional: true}}}, func(a Args) error {
+		m, _ := a["mode"].(string)
+		if m == "" {
+			m = "toggle"
+		}
+		return c.SendWindow(WindowCommand{Action: "onTop", Mode: m})
+	})
+}
