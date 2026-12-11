@@ -40,7 +40,7 @@ Stop streaming and choose *Exit* in the tray first; then run the new installer,
 or replace the portable files. Updating from `0.1.0-alpha.1` or `0.1.0-alpha.2`
 keeps settings, destinations and stored keys.
 
-Versions after `0.1.0-alpha.3` can also do this from *About > Updates*: choose the
+Since `0.1.0-alpha.4` this can also be done from *About > Updates*: choose the
 channel (experimental versions are opt-in), check, download and install. The
 download is verified against the published SHA-256, and installing is refused
 while OBS sends video, a broadcast is on or protection is armed. A portable copy

@@ -5,6 +5,12 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-11
+
+Maturity release: updates, diagnostics and recovery. Still experimental; no real
+platform has been verified. See
+[release notes](docs/releases/v0.1.0-alpha.4.md).
+
 ### Added
 
 - The diagnostic page points out when OBS's own *Stream Delay* is on, which

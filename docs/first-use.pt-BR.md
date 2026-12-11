@@ -1,6 +1,6 @@
 # Live Delay Controller: guia de uso
 
-Versão **0.1.0-alpha.3**, experimental. YouTube, Twitch, Kick e Facebook ainda
+Versão **0.1.0-alpha.4**, experimental. YouTube, Twitch, Kick e Facebook ainda
 **não foram testados** com este aplicativo: não o use pela primeira vez numa
 transmissão importante.
 
@@ -19,7 +19,7 @@ destinos locais.
 
 ## 1. Baixar o instalador
 
-Baixe `LiveDelayController-0.1.0-alpha.3-setup.exe` somente da página
+Baixe `LiveDelayController-0.1.0-alpha.4-setup.exe` somente da página
 *Releases* do projeto, ou use o arquivo que o responsável pelo projeto lhe
 entregou. Existe também a versão portátil (`...-portable.zip`), que não precisa
 de instalação: extraia e dê dois cliques em `LiveDelayController.exe`.
@@ -168,7 +168,7 @@ Escolha *Sair* na bandeja e execute o instalador novo. Configurações, destinos
 chaves são mantidos. O instalador se recusa a continuar com o aplicativo aberto,
 para nunca derrubar uma live.
 
-Nas versões posteriores à `0.1.0-alpha.3` há também *Sobre > Atualizações*:
+Há também *Sobre > Atualizações*:
 escolha o canal (versões experimentais só se você marcar), verifique, baixe e
 instale. O arquivo é conferido pelo SHA-256 publicado, e a instalação é recusada
 com o OBS enviando vídeo, transmissão no ar ou proteção ativa. Nada é instalado
@@ -179,7 +179,7 @@ deve apagar também configurações e chaves.
 
 ### Backup das configurações
 
-Nas versões posteriores à `0.1.0-alpha.3`, *Configurações > Backup* exporta suas
+*Configurações > Backup das configurações* exporta suas
 preferências para um arquivo e as importa de volta. O arquivo não leva chaves,
 senha do OBS nem caminhos de arquivos. Destinos novos ou com outro endereço
 entram desativados e pedem a chave. Se o arquivo de configuração se corromper, o
