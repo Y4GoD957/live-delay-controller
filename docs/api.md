@@ -52,6 +52,10 @@ localhost are refused.
 | GET    | `/api/obs/install`      | whether OBS Studio was found           |
 | GET    | `/api/defaults`         | default settings and transition screen |
 | POST   | `/api/app/quit`         | exits; asks the user first when on air |
+| GET    | `/api/update`           | installed and available version, state |
+| POST   | `/api/update/check`     | asks GitHub for the channel's newest   |
+| POST   | `/api/update/download`  | downloads and verifies it              |
+| POST   | `/api/update/install`   | `409 busy` while on air or protected   |
 
 Holding keeps the platforms from receiving anything while the OBS connection is
 tried, and `status.outputsHeld` reports it. It is refused while a broadcast runs.

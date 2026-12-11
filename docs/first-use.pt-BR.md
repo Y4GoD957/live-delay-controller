@@ -166,7 +166,13 @@ da janela encerrar o aplicativo.
 
 Escolha *Sair* na bandeja e execute o instalador novo. Configurações, destinos e
 chaves são mantidos. O instalador se recusa a continuar com o aplicativo aberto,
-para nunca derrubar uma live. Não há atualização automática.
+para nunca derrubar uma live.
+
+Nas versões posteriores à `0.1.0-alpha.3` há também *Sobre > Atualizações*:
+escolha o canal (versões experimentais só se você marcar), verifique, baixe e
+instale. O arquivo é conferido pelo SHA-256 publicado, e a instalação é recusada
+com o OBS enviando vídeo, transmissão no ar ou proteção ativa. Nada é instalado
+sem você confirmar.
 
 Para desinstalar, use *Configurações do Windows* > *Aplicativos*. Ele pergunta se
 deve apagar também configurações e chaves.
