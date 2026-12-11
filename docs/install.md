@@ -6,7 +6,7 @@ Windows 11).
 ## Get the files
 
 No account is needed. Download from the
-[release page](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2):
+[release page](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3):
 the installer (`...-setup.exe`) or the portable ZIP. The *Source code* archives
 are not the application.
 
@@ -37,8 +37,8 @@ Windows Credential Manager.
 ## Update and remove
 
 Stop streaming and choose *Exit* in the tray first; then run the new installer,
-or replace the portable files. Updating from `0.1.0-alpha.1` keeps settings,
-destinations and stored keys. Uninstalling keeps settings and keys unless you
+or replace the portable files. Updating from `0.1.0-alpha.1` or `0.1.0-alpha.2`
+keeps settings, destinations and stored keys. Uninstalling keeps settings and keys unless you
 choose to delete them. For a portable copy,
 `LiveDelayController.exe -remove-data` deletes them.
 

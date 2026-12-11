@@ -11,15 +11,20 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
 </h3>
 
 <p align="center">
-  Version <b>0.1.0-alpha.2</b> · 6 MB · free · no account needed<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Portable ZIP</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/SHA256SUMS.txt">Checksums</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Release notes</a>
+  Version <b>0.1.0-alpha.3</b> · 6 MB · free · no account needed<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-portable.zip">Portable ZIP</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt">Checksums</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3">Release notes</a>
 </p>
+
+> [!IMPORTANT]
+> **Using alpha.2 or alpha.1? Update.** This version fixes known
+> [security vulnerabilities](SECURITY.md): choose *Exit* in the tray, then run
+> the new installer. Settings and stream keys are kept.
 
 > [!WARNING]
 > **Experimental pre-release.** YouTube, Twitch, Kick and Facebook have **not**
@@ -62,7 +67,10 @@ ask. Nothing is re-encoded.
 | macOS, Linux | not supported |
 
 You also need OBS Studio and the Microsoft Edge WebView2 runtime, which is part
-of Windows 11. No terminal, no development tools.
+of Windows 11. No terminal, no development tools. If WebView2 is missing, the
+interface opens in your browser; the free
+[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) gives
+you the application window.
 
 ## Quick start
 
@@ -141,8 +149,7 @@ installer; settings and keys stay. Remove it in *Windows Settings > Apps*.
 - Not tested: a clean computer, Windows 10, display scaling above 100%, screen
   readers, hotkeys inside games, long stability runs.
 - H.264 and AAC only. No gradual speed-up or slow-down, no automatic updates.
-- The published files were built with a Go version that has
-  [known vulnerabilities](https://github.com/Y4GoD957/live-delay-controller/issues/26), fixed for the next version.
+- NVIDIA NVENC and Intel Quick Sync have not been tested.
 - Open problem: [the application once did not exit](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 
 ## Security and privacy
