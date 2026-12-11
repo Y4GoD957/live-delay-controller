@@ -47,6 +47,29 @@ Screen`, per frame including the once-a-second countdown change:
 616 s (599 MB) buffered, CPU 7.0 % of one core, working set 415 MB when sampled
 with a peak of 698 MB, no drops or reconnections.
 
+## Baseline of the published v0.1.0-alpha.3 (2026-12-11)
+
+`TestInterfaceCost` with `LDC_UI_PERF` set and `LDC_UI_BIN` pointing to the
+published executable. Synthetic 640x360 stream at 1.5 Mbps, one local
+destination, everyday programs open (21 % processor load afterwards), one run,
+30 s per phase (60 s for the last two). CPU is a percentage of one logical
+processor; memory is private bytes; "window" includes the WebView2 processes.
+
+| Phase                      | Engine CPU, memory | Window CPU, memory   | Page work                    |
+|----------------------------|--------------------|----------------------|------------------------------|
+| Idle, no window            | 0.05 %, 51 MB      | none                 |                              |
+| Idle, window open          | 0.05 %, 52 MB      | 1.2 %, 221 MB        | 4.3 ms/s, 2.2 layouts/s      |
+| Broadcasting, dashboard    | 5.4 %, 63 MB       | 3.6 %, 256 MB        | 5.2 ms/s, 2.3 layouts/s      |
+| Broadcasting, minimized    | 3.4 %, 72 MB       | 1.9 %, 206 MB        | 0.5 ms/s, 0 layouts/s        |
+| Broadcasting, tray only    | 2.0 %, 82 MB       | none                 |                              |
+| Delay changing, tray only  | 1.2 %, 98 MB       | none                 |                              |
+
+"Page work" is the time the interface's own thread was busy: about 0.5 % of one
+processor with the window visible, following the status poll every 500 ms. No
+change was made: polling and rendering are not a demonstrated cost. The window's
+memory is the WebView2 runtime; closing the window releases it. A single run does
+not separate differences of a few percent of CPU.
+
 ## Limits of these numbers
 
 - The 30 s cases buffered only about 76 s. Memory grows with the buffered
