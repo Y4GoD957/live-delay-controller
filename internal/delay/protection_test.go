@@ -339,7 +339,7 @@ func TestProtectionInvariantUnderRandomUse(t *testing.T) {
 
 		for range 60 {
 			d := delays[r.Intn(len(delays))] * time.Second
-			switch r.Intn(6) {
+			switch r.Intn(9) {
 			case 0:
 				if d > 0 {
 					s.protect(d)
@@ -363,6 +363,14 @@ func TestProtectionInvariantUnderRandomUse(t *testing.T) {
 				if small {
 					s.size = []int{10, 40, 200, 600}[r.Intn(4)]
 				}
+			case 6: // the encoder changes its parameters during the broadcast
+				s.config = &media.Config{}
+			case 7: // the screen is edited while on air
+				s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) { return &fakeCover{}, nil }, r.Intn(2) == 0)
+			case 8: // a screen that cannot be built: nothing may take its place
+				s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) {
+					return nil, errors.New("unsupported source")
+				}, true)
 			}
 			n := len(s.sent)
 			s.run(time.Duration(r.Intn(8000)) * time.Millisecond)
