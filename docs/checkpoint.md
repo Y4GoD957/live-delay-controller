@@ -37,6 +37,13 @@ decoder error). So the short FLV path does not reproduce it. A second test, `Tes
 the soak's decoder reads the live RTMP stream, at 720p60 6 Mbit/s with B-frames
 unknown, and a 60 s screen at the real frame rate.
 
+## Running now
+- Alpha.4 progressive soak, run 48862203035 (branch `test/protect-from-delay`, harness
+  with the copy-mode output): short A to C, then D (1 h), E (3 h), L (5 h 30 min) as
+  separate jobs. Read with `gh run view 48862203035`.
+- Alpha.3 step L, run 48812946457, ends about 21:50 UTC.
+- PR #50 (tests, checkpoint, harness change) waits for CI.
+
 ## Next actions
 1. Run the same arming scenario at 720p60 against a live FFmpeg RTMP decoder like
    the soak's (`-listen 1 ... -map 0 -f null -`), with a 30 s delay then protection
