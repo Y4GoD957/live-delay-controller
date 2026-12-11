@@ -42,9 +42,10 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 
 - Verify against the real platforms; needs the maintainer's accounts
   ([checklist](docs/platform-validation.md), #2)
-- Long-duration runs of 1 to 24 hours (30 minutes passed on a CI runner)
+- 15 and 30 minute soak of the published `v0.1.0-alpha.1` executable with the
+  current harness, then runs of 1 to 24 hours, locally to avoid runner charges
   ([status](docs/stability.md), #4)
-- Publish the reviewed `v0.1.0-alpha.1` draft (#5)
+- Merge `test/soak-evidence` once its checks can run without possible charges
 
 ## Later
 
