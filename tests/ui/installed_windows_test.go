@@ -164,8 +164,10 @@ func TestInstalledApplication(t *testing.T) {
 	}
 
 	healthy := &instance{t: t, ingest: "127.0.0.1:1935", api: "127.0.0.1:8750", dir: data}
+	exits := 0
 	exitFromTray := func(confirm bool) {
 		t.Helper()
+		exits++
 		var engine int
 		var tray windows.HWND
 		waitUntil(t, 15*time.Second, "the tray", func() bool {
@@ -185,7 +187,15 @@ func TestInstalledApplication(t *testing.T) {
 			})
 			postMessageW.Call(uintptr(question), wmCommand, idYes, 0)
 		}
-		waitUntil(t, 20*time.Second, "the application to exit", func() bool { return len(running()) == 0 })
+		for deadline := time.Now().Add(20 * time.Second); len(running()) != 0; time.Sleep(200 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				for _, pid := range running() {
+					t.Logf("still running: pid %d, engine %v, tray %v, window %v, menu %v", pid, pid == engine,
+						topWindow("LiveDelayControllerTray", false, pid) != 0, windowOf(pid, "") != 0, topWindow("#32768", true, pid) != 0)
+				}
+				t.Fatalf("exit %d: the application did not exit", exits)
+			}
+		}
 	}
 	windowShown := func() (h windows.HWND) {
 		for _, pid := range running() {
