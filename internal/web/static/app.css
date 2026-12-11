@@ -289,6 +289,7 @@ main > .alert { max-width: 1120px; margin: 0 auto var(--space-3); }
 
 .platform-list { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(344px, 1fr)); }
 .url { overflow-wrap: anywhere; }
+.platform-list:empty { display: none; }
 
 /* ---- OBS ---- */
 

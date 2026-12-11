@@ -174,23 +174,21 @@
 
     <!-- Platforms -->
     <section class="page" data-name="platforms">
-      <div class="panel wide">
-        <table>
-          <thead><tr>
-            <th data-i18n="platform.name"></th><th data-i18n="platform.server"></th><th data-i18n="platform.status"></th>
-            <th data-i18n="platform.bitrate"></th><th data-i18n="overview.uptime"></th><th data-i18n="platform.dropped"></th><th></th>
-          </tr></thead>
-          <tbody id="platforms"></tbody>
-        </table>
+      <article class="card">
         <div class="row">
-          <button id="add-platform" data-i18n="platform.add"></button>
+          <button type="button" class="primary" id="add-platform"><span class="icon-host" data-icon="plus"></span><span data-i18n="platform.add"></span></button>
           <span class="spacer"></span>
-          <button id="start-outputs" data-i18n="platform.start"></button>
-          <button class="danger" id="stop-outputs" data-i18n="platform.stop"></button>
-          <button class="danger solid" id="emergency" data-i18n="platform.emergency"></button>
+          <button type="button" id="start-outputs"><span class="icon-host" data-icon="play"></span><span data-i18n="platform.start"></span></button>
+          <button type="button" class="danger" id="stop-outputs"><span class="icon-host" data-icon="square"></span><span data-i18n="platform.stop"></span></button>
         </div>
-        <p class="hint" data-i18n="platform.testHint"></p>
+        <p class="muted small" data-i18n="platform.testHint"></p>
+      </article>
+      <div class="empty-state" id="no-platforms" hidden>
+        <h2 data-i18n="platform.none"></h2>
+        <p class="muted" data-i18n="platform.noneHelp"></p>
+        <button type="button" id="add-first-platform"><span class="icon-host" data-icon="plus"></span><span data-i18n="platform.add"></span></button>
       </div>
+      <div class="platform-list" id="platforms"></div>
     </section>
 
     <!-- OBS -->
@@ -385,25 +383,26 @@
     </div>
   </template>
 
-  <dialog id="platform-dialog">
+  <dialog id="platform-dialog" aria-labelledby="dialog-title">
     <form id="platform-form" method="dialog">
       <h2 id="dialog-title"></h2>
-      <label><span data-i18n="platform.preset"></span>
-        <select id="preset">
-          <option value="" data-i18n="platform.custom"></option>
-          <option value="rtmps://a.rtmps.youtube.com/live2" data-name="YouTube">YouTube Live</option>
-          <option value="rtmps://ingest.global-contribute.live-video.net/app" data-name="Twitch">Twitch</option>
-          <option value="rtmps://live-api-s.facebook.com:443/rtmp" data-name="Facebook">Facebook Live</option>
-          <option value="" data-name="Kick">Kick</option>
-        </select>
-      </label>
-      <label><span data-i18n="platform.name"></span><input id="p-name" required maxlength="60"></label>
-      <label><span data-i18n="platform.url"></span><input id="p-url" required placeholder="rtmps://host/app" autocomplete="off"></label>
-      <label><span data-i18n="platform.key"></span><input id="p-key" type="password" autocomplete="off" spellcheck="false"></label>
-      <label class="check"><input id="p-reveal" type="checkbox"> <span data-i18n="platform.reveal"></span></label>
+      <div class="field" id="services-field">
+        <span class="label" data-i18n="platform.preset"></span>
+        <div class="chips" id="services" role="group" data-i18n-aria="platform.preset"></div>
+      </div>
+      <p class="alert small" data-tone="info"><span class="icon-host" data-icon="info"></span><span id="service-help"></span></p>
+      <label class="field"><span class="label" data-i18n="platform.name"></span><input id="p-name" required maxlength="60"></label>
+      <label class="field"><span class="label" data-i18n="platform.url"></span><input id="p-url" required placeholder="rtmps://servidor/app" autocomplete="off" spellcheck="false"></label>
+      <div class="field">
+        <label class="label" for="p-key" data-i18n="platform.key"></label>
+        <div class="input-group">
+          <input id="p-key" type="password" autocomplete="off" spellcheck="false">
+          <button type="button" class="icon-only" id="p-reveal" aria-pressed="false"><span class="icon-host" data-icon="eye"></span></button>
+        </div>
+        <span class="help" data-i18n="platform.hint"></span>
+      </div>
       <label class="check"><input id="p-enabled" type="checkbox" checked> <span data-i18n="platform.enabled"></span></label>
-      <p class="hint" data-i18n="platform.hint"></p>
-      <p class="error" id="p-error" hidden></p>
+      <p class="alert" data-tone="bad" id="p-error" role="alert" hidden></p>
       <div class="row">
         <span class="spacer"></span>
         <button type="button" id="p-cancel" data-i18n="action.cancel"></button>
