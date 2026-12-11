@@ -44,14 +44,13 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 
 ## Next
 
-- Merge `feature/professional-ui-ux` once its checks can run without possible
-  charges
+- Find the cause of the application once not exiting
+  ([#24](https://github.com/Y4GoD957/live-delay-controller/issues/24))
 - Verify against the real platforms; needs the maintainer's accounts
   ([checklist](docs/platform-validation.md), #2)
 - 15 and 30 minute soak of the published `v0.1.0-alpha.1` executable with the
   current harness, then runs of 1 to 24 hours, locally to avoid runner charges
   ([status](docs/stability.md), #4)
-- Merge `test/soak-evidence` once its checks can run without possible charges
 
 ## Later
 
