@@ -51,6 +51,15 @@ func TestScreenshots(t *testing.T) {
 	b.screenshot("add-platform")
 	b.eval("document.querySelector('#platform-dialog').close()", nil)
 
+	if b.is("document.querySelector('#compact')") {
+		b.click("#compact")
+		b.viewport(400, 560, 1)
+		time.Sleep(time.Second)
+		b.screenshot("compact")
+		b.click("#c-expand")
+		b.viewport(1180, 780, 1)
+	}
+
 	// a small window, as at a high display scale
 	b.click("#nav [data-page=overview]")
 	b.viewport(620, 420, 2)

@@ -149,8 +149,12 @@ func runWindow(configPath, page string) error {
 	if err != nil {
 		return fmt.Errorf("API token: %w", err)
 	}
+	state := filepath.Join(dir, "window.json")
+	if page == "" && desktop.LoadWindowState(state).Compact {
+		page = "compact"
+	}
 	address := dashboardURL(cfg.APIAddress, token, page)
-	err = desktop.RunWindow(appName, address, filepath.Join(dir, "webview2"))
+	err = desktop.Window{Title: appName, URL: address, DataDir: filepath.Join(dir, "webview2"), StateFile: state}.Run()
 	if errors.Is(err, desktop.ErrNoWebView) {
 		return openBrowser(address)
 	}

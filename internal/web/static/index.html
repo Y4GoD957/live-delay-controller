@@ -13,6 +13,7 @@
   <script src="js/control.js" defer></script>
   <script src="js/dashboard.js" defer></script>
   <script src="js/protection.js" defer></script>
+  <script src="js/compact.js" defer></script>
   <script src="js/platforms.js" defer></script>
   <script src="js/obs.js" defer></script>
   <script src="js/transition.js" defer></script>
@@ -54,6 +55,7 @@
       <span class="badge" id="top-broadcast"></span>
       <span class="badge optional" id="top-obs" hidden></span>
       <button type="button" class="quiet" id="alerts" hidden></button>
+      <button type="button" class="icon-only" id="compact" data-i18n-aria="nav.compact" data-i18n-title="nav.compact"><span class="icon-host" data-icon="picture-in-picture-2"></span></button>
       <span class="muted small optional" id="top-version"></span>
     </header>
 
@@ -86,6 +88,21 @@
         <h2 data-i18n="overview.events"></h2>
         <ul class="rows small" id="events"></ul>
       </article>
+    </section>
+
+    <!-- Compact mode -->
+    <section class="page" data-name="compact">
+      <article class="card hero" data-hero></article>
+      <article class="card">
+        <div class="stack tight" data-controls></div>
+      </article>
+      <div class="row">
+        <span class="badge" id="c-protection"></span>
+        <span class="badge" id="c-destinations"></span>
+        <span class="spacer"></span>
+        <button type="button" class="icon-only" id="c-pin" aria-pressed="false" hidden data-i18n-aria="compact.pin" data-i18n-title="compact.pin"><span class="icon-host" data-icon="pin"></span></button>
+        <button type="button" class="icon-only" id="c-expand" data-i18n-aria="compact.expand" data-i18n-title="compact.expand"><span class="icon-host" data-icon="maximize-2"></span></button>
+      </div>
     </section>
 
     <!-- Delay -->

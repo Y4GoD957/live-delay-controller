@@ -147,6 +147,9 @@ function showPage(name) {
   }
   $("page-title").textContent = t("nav." + name);
   $("main").scrollTop = 0;
+  document.body.classList.toggle("compact", name === "compact");
+  if (name !== "compact") sessionStorage.setItem("fullPage", name);
+  applyWindow();
   const page = PAGES[name] || {};
   renderShared(status);
   if (status && page.render) page.render(status);

@@ -319,6 +319,9 @@ const MESSAGES = {
   "protection.sent": ["O que já foi enviado antes de ativar não pode ser recolhido.", "What was sent before activating cannot be taken back."],
   "protection.platform": ["Plataformas e players têm buffers próprios, que este aplicativo não controla.", "Platforms and players have buffers of their own, which this application does not control."],
   "protection.guarantee": ["É uma redução de risco, não uma garantia absoluta contra stream sniping.", "It reduces risk; it is not an absolute guarantee against stream sniping."],
+  "nav.compact": ["Modo compacto", "Compact mode"],
+  "compact.pin": ["Manter sempre visível", "Keep on top"],
+  "compact.expand": ["Voltar à janela completa", "Back to the full window"],
 };
 
 let language = "pt-BR";
