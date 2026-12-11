@@ -27,6 +27,12 @@ jobs:
       - name: Package
         shell: pwsh
         run: ./scripts/package.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v', '') -RequireInstaller
+      - name: Record the build and scan the packaged executable
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          go version -m build/app/LiveDelayController.exe
+          go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary build/app/LiveDelayController.exe
       - name: Create draft pre-release
         shell: pwsh
         env:
