@@ -1,5 +1,8 @@
 # Roteiro de validação manual (pt-BR)
 
+Para o primeiro teste em uma plataforma, use o
+[roteiro simplificado](platform-test.pt-BR.md). Este documento é mais completo.
+
 O que só uma pessoa pode conferir. Detalhes em inglês:
 [plataformas](platform-validation.md), [Windows](lifecycle-checklist.md),
 [matriz de compatibilidade](compatibility.md).
