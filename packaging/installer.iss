@@ -34,6 +34,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 ptbr.Startup=Iniciar com o Windows (minimizado na bandeja)
 en.Startup=Start with Windows (minimized to the tray)
+ptbr.Guide=Guia de uso do Live Delay Controller
+en.Guide=Live Delay Controller user guide (Portuguese)
 ptbr.RemoveData=Apagar também as configurações, os logs e as chaves de transmissão salvas?
 en.RemoveData=Also delete the settings, logs and stored stream keys?
 
@@ -46,6 +48,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\Live Delay Controller"; Filename: "{app}\LiveDelayController.exe"
+Name: "{group}\{cm:Guide}"; Filename: "{app}\Guia-de-uso.html"
 Name: "{autodesktop}\Live Delay Controller"; Filename: "{app}\LiveDelayController.exe"; Tasks: desktopicon
 
 [Registry]

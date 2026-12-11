@@ -1,93 +1,131 @@
-# Primeiro uso (pt-BR)
+# Live Delay Controller: guia de uso
 
-Versão alfa, para testes controlados. Nenhuma plataforma real foi testada: não
-use numa transmissão importante.
+Versão **0.1.0-alpha.2**, experimental. YouTube, Twitch, Kick e Facebook ainda
+**não foram testados** com este aplicativo: não o use pela primeira vez numa
+transmissão importante.
 
-As imagens são capturas do executável `0.1.0-alpha.2` em uma instância de teste,
-com vídeo sintético e destinos locais de teste.
+Você não precisa de terminal, programas de desenvolvimento nem arquivos de
+configuração. Tudo é feito pela janela do aplicativo.
 
-## 1. Baixar
+**Requisitos:** Windows 10 ou 11 de 64 bits e OBS Studio. A janela usa o
+Microsoft Edge WebView2, que já vem no Windows 11. Se ele faltar (pode acontecer
+no Windows 10), o aplicativo foi feito para abrir a mesma interface no seu
+navegador; essa alternativa ainda não foi testada.
 
-Entre no GitHub com a sua conta e abra
-<https://github.com/Y4GoD957/live-delay-controller/releases>. Baixe:
+As imagens são do aplicativo em uma instância de teste, com vídeo sintético e
+destinos locais.
 
-- `LiveDelayController-0.1.0-alpha.2-setup.exe` (recomendado) **ou**
-  `...-portable.zip` (sem instalação);
-- `SHA256SUMS.txt`.
+## 1. Baixar o instalador
+
+Baixe `LiveDelayController-0.1.0-alpha.2-setup.exe` somente da página
+*Releases* do projeto, ou use o arquivo que o responsável pelo projeto lhe
+entregou. Existe também a versão portátil (`...-portable.zip`), que não precisa
+de instalação: extraia e dê dois cliques em `LiveDelayController.exe`.
 
 ## 2. Conferir o arquivo
 
-No PowerShell, na pasta do download:
+O programa **não é assinado digitalmente**. Por isso o Windows não consegue
+confirmar quem o publicou, e nenhum passo abaixo substitui isso.
 
-```powershell
-Get-FileHash .\LiveDelayController-0.1.0-alpha.2-setup.exe -Algorithm SHA256
-Get-Content .\SHA256SUMS.txt
-```
-
-Os dois códigos precisam ser iguais (maiúsculas ou minúsculas tanto faz). Se
-forem diferentes, não execute.
+- Baixe apenas da origem oficial e não aceite cópias reenviadas por terceiros.
+- Clique com o botão direito no arquivo e escolha *Analisar com o Microsoft
+  Defender*.
+- Para conferir se o arquivo não foi alterado, compare o código **SHA-256**. O
+  Windows não mostra esse código pela janela; o programa gratuito
+  [7-Zip](https://www.7-zip.org/) mostra: botão direito no arquivo > *7-Zip* >
+  *CRC SHA* > *SHA-256*. Compare com o arquivo `SHA256SUMS.txt` (abra no Bloco de
+  Notas). Se for diferente, não execute.
 
 ## 3. Instalar
 
-Execute o instalador. O programa não é assinado, então o Windows mostra *O
-Windows protegeu o computador*: depois de conferir o código, clique em *Mais
-informações > Executar assim mesmo*. Não precisa de administrador. Se um
-antivírus bloquear, não o desative: anote a detecção.
+Dê dois cliques no instalador. Na tela azul *O Windows protegeu o computador*,
+clique em *Mais informações* > *Executar assim mesmo* (somente depois do passo
+2). Siga o assistente com *Avançar*. Não precisa de administrador. Se um
+antivírus bloquear o arquivo, não o desative: anote o nome da detecção.
 
-Na versão portátil, extraia o ZIP e execute `LiveDelayController.exe`.
+![Instalador](images/after/installer.png)
 
 ## 4. Abrir
 
-Pelo menu Iniciar, *Live Delay Controller*. Aparece um ícone na bandeja (perto do
-relógio) e a janela. Na primeira vez abre um **assistente** que leva pelos passos
-abaixo e testa a conexão do OBS sem enviar nada às plataformas. Ele pode ser
-reaberto na página *Sobre*.
+Menu Iniciar > **Live Delay Controller**. A janela abre e um ícone aparece na
+bandeja, perto do relógio. Este guia também fica no menu Iniciar.
 
-![Visão geral](images/after/overview.png)
+## 5. Assistente inicial
 
-## 5 e 6. Configurar o OBS
+Na primeira vez abre um assistente de sete passos: idioma e tema, OBS,
+plataformas, delay, atalhos, teste e resumo. Enquanto ele está aberto, **nada é
+enviado às plataformas**, então o teste com o OBS é seguro. Para abri-lo de
+novo, vá em *Sobre*.
 
-Para não mexer no que já funciona, crie antes um perfil novo no OBS.
+![Assistente](images/after/wizard.png)
 
-1. *Configurações > Transmissão*: serviço **Personalizado**.
-2. **Servidor:** `rtmp://127.0.0.1:1935/live`
-3. **Chave:** qualquer texto, por exemplo `obs`. (Não é a chave da plataforma.)
+## 6. Configurar o OBS
+
+Para não mexer no que já funciona, crie antes um perfil novo no OBS (menu
+*Perfil* > *Novo*).
+
+1. *Configurações* > *Transmissão*: serviço **Personalizado**.
+2. **Servidor:** copie pelo botão *Copiar* do aplicativo
+   (`rtmp://127.0.0.1:1935/live`).
+3. **Chave:** qualquer texto, por exemplo `obs`. Não é a chave da plataforma.
 4. *Saída* (modo avançado): H.264, **CBR**, **intervalo de keyframe 2 s**, áudio
-   AAC. Com Twitch, no máximo 6000 kbps. HEVC e AV1 não funcionam.
+   AAC. Para a Twitch, no máximo 6000 kbps. HEVC e AV1 não funcionam.
 5. *Áudio*: 48 kHz, estéreo.
-6. *Avançado > Atraso da transmissão*: **desligado**.
+6. *Avançado* > *Atraso da transmissão*: **desligado**. Quem atrasa é este
+   aplicativo.
+
+Depois clique em *Iniciar transmissão* no OBS e confira **Recebendo do OBS** no
+aplicativo.
 
 ![Página OBS](images/after/obs.png)
 
-## 7 e 8. Adicionar destinos e chaves
+## 7. Adicionar destinos
 
-*Plataformas > Adicionar plataforma*. Escolha o modelo, confira a **URL do
-servidor** no painel da própria plataforma e cole a **chave de transmissão**
-somente nesta tela. A chave vai para o Gerenciador de Credenciais do Windows e não
-volta a ser mostrada. Nunca a envie em conversas ou capturas de tela.
+Em *Plataformas* > *Adicionar plataforma*, escolha o serviço. O endereço do
+servidor vem preenchido apenas para a Twitch; para as demais, copie do painel da
+própria plataforma.
 
 ![Adicionar plataforma](images/after/add-platform.png)
 
-*Testar rede* confere se o servidor responde; não confere a chave.
+## 8. Informar a chave de transmissão
+
+Cole a chave **somente** nessa tela. Ela fica escondida (o botão do olho mostra
+enquanto você digita), é guardada no Gerenciador de Credenciais do Windows e não
+volta a ser exibida. Nunca a envie em conversas nem a mostre na live.
+
+*Testar rede* confere se o servidor responde, sem publicar nada; não confere a
+chave. Salvar um destino com as saídas paradas não começa a transmitir.
+
+Com *Iniciar saídas quando o OBS transmitir* ligado (padrão), clicar em *Iniciar
+transmissão* no OBS já envia para os destinos ativados.
+
+![Plataformas](images/after/platforms.png)
 
 ## 9. Ajustar os delays
 
-*Configurações*: delay padrão (30 s), delay da proteção (120 s), os botões de
-delay e o **delay máximo** (300 s). Para usar o botão de 600 s, aumente o máximo
-e reinicie o aplicativo.
+Em *Configurações* > *Transmissão*: delay padrão (30 s), delay da proteção
+(120 s) e os botões de delay. O **delay máximo** (300 s) fica em *Buffer* e vale
+na próxima inicialização; aumente-o para usar o botão de 600 s.
 
 ![Configurações](images/after/settings.png)
 
-Depois clique em *Iniciar transmissão* no OBS. As saídas começam sozinhas.
+## 10. Ativar a proteção contra stream sniping
 
-## 10. Proteção anti stream sniping
+Clique em **Proteger com 120 s** (ou `Ctrl+Alt+F11`). Nada do jogo mais novo que
+esse delay é enviado; enquanto o buffer enche, o público vê a tela de transição.
 
-Clique em **Proteger com 120 s** (ou `Ctrl+Alt+F11`). Nada do
-jogo mais novo que o delay é enviado; enquanto não há conteúdo suficiente, o
-público vê a tela de transição. O que já foi transmitido antes não pode ser
-recolhido. Aparece *PROTEÇÃO ATIVA* quando está valendo.
+- **Preparando proteção:** ainda não está completa.
+- **Proteção ativa:** o delay está valendo neste computador.
+- **Proteção degradada:** o delay vale, mas algum destino não está recebendo.
 
-## 11. Ativar delay durante o jogo
+O que já foi transmitido antes não pode ser recolhido, e cada plataforma ainda
+soma a própria latência.
+
+![Proteção ativa](images/after/overview-protected.png)
+
+## 11. Ligar o delay durante a live
+
+Use **Ativar delay**, os botões de segundos ou os atalhos:
 
 | Atalho | Ação |
 |---|---|
@@ -96,46 +134,56 @@ recolhido. Aparece *PROTEÇÃO ATIVA* quando está valendo.
 | `Ctrl+Alt+F10` | alternar |
 | `Ctrl+Alt+F11` | proteção |
 
-Ou use os botões da janela ou o menu da bandeja. Teste os atalhos antes no jogo
-pelo *modo de teste* da página *Atalhos*.
+Teste os atalhos antes no jogo em *Atalhos* > *Iniciar teste*. Aumentar o delay
+repete o que o público já viu; sem proteção, enquanto acumula, ele ainda assiste
+sem o delay novo.
 
-![Controle de delay](images/after/delay.png)
+![Visão geral](images/after/overview.png)
 
-Aumentar o delay repete o que o público já viu; sem proteção, enquanto acumula,
-ele ainda vê sem o delay novo.
+O botão no canto superior direito abre o **modo compacto**, que pode ficar sempre
+no topo.
+
+![Modo compacto](images/after/compact.png)
 
 ## 12. Voltar ao normal
 
-**Voltar ao vivo** (`Ctrl+Alt+F9`). O trecho guardado é pulado. Desligar só a
-proteção mantém o delay.
+Clique em **Voltar ao vivo** (`Ctrl+Alt+F9`). O trecho guardado é pulado.
+*Desligar proteção* mantém o delay.
 
-## 13. Bandeja
+## 13. Bandeja e encerramento
 
-Fechar a janela **não** encerra a transmissão: o aplicativo continua na bandeja
-(em *Configurações* é possível mudar; aí ele pergunta antes se houver live no ar).
-Para começar sem janela, marque *Iniciar minimizado na bandeja*. Para encerrar de
-verdade, *Sair* no menu da bandeja; durante uma transmissão ele pede
-confirmação.
+Fechar a janela **não** encerra a transmissão: o aplicativo continua na bandeja,
+e o menu do ícone abre a janela, muda o delay e encerra. Para encerrar de
+verdade, *Sair* nesse menu; com live no ar ele pede confirmação.
 
-## 14. Logs
+Em *Configurações* > *Inicialização e bandeja* você escolhe iniciar com o
+Windows, iniciar minimizado, ocultar na bandeja ao minimizar ou fazer o fechar
+da janela encerrar o aplicativo.
 
-Página *Registros* (com busca, exportação e solução de problemas), ou o arquivo
-`%APPDATA%\LiveDelayController\logs\ldc.log`. Não contêm chaves, mas leia antes
-de compartilhar.
+## 14. Atualizar
 
-## 15. Se não conectar
+Escolha *Sair* na bandeja e execute o instalador novo. Configurações, destinos e
+chaves são mantidos. O instalador se recusa a continuar com o aplicativo aberto,
+para nunca derrubar uma live. Não há atualização automática.
+
+Para desinstalar, use *Configurações do Windows* > *Aplicativos*. Ele pergunta se
+deve apagar também configurações e chaves.
+
+## 15. Problemas comuns
+
+O botão de avisos no topo e a página *Registros* explicam o que aconteceu e o que
+fazer.
 
 | Sintoma | O que conferir |
 |---|---|
-| O aplicativo não abre | outro programa usando a porta 1935 ou 8750 |
-| OBS: falha ao conectar | aplicativo aberto; servidor exatamente `rtmp://127.0.0.1:1935/live` |
-| Destino fica *reconectando* | chave, URL, *Testar rede* e sua velocidade de upload; o erro aparece ao lado do destino |
-| Mudança de delay demora | intervalo de keyframe deve ser 2 s |
-| Atalho não funciona no jogo | modo de teste na página *Atalhos* |
+| O aplicativo não abre | outro programa usando a porta 1935 ou 8750, ou outra cópia aberta |
+| O OBS não conecta | aplicativo aberto; servidor igual ao mostrado na página *OBS* |
+| Destino fica *reconectando* | chave, endereço, *Testar rede* e sua velocidade de upload |
+| A mudança de delay demora | no OBS, intervalo de keyframe de 2 s |
+| O delay não completa | em *Configurações* > *Buffer*, aumente o limite de memória |
+| Imagem ou som da tela de transição recusados | use imagem com áreas lisas e som AAC com a mesma taxa e canais da live |
+| Atalho não funciona no jogo | *Atalhos* > *Iniciar teste*; jogo como administrador pode reter a tecla |
+| Sem notificações do Windows | ative em *Configurações* e desligue o *Não incomodar* |
 
-## Atualizar do alpha.1
-
-*Sair* na bandeja e execute o instalador novo. Configurações, destinos e chaves
-são mantidos.
-
-Próximo passo: [validar nas plataformas](manual-validation.pt-BR.md).
+Ao relatar um problema, informe a versão (*Sobre*), o que fez e exporte os
+registros. Nunca inclua a chave de transmissão.

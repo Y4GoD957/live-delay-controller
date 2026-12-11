@@ -20,10 +20,13 @@ Interface release. Still experimental; no real platform has been verified. See
 - Bit rate and memory history and per destination figures.
 - File picker for the transition screen and restore defaults.
 - New application icon and About page.
+- Notification button with grouped warnings and suggested actions.
+- User guide in Portuguese installed with the application, in the Start menu.
 - Interface tests in a real browser and in the native window.
 
 ### Changed
 
+- The packages no longer include developer documents.
 - Redesigned navigation and every page; grouped sidebar, top bar and status bar.
 - Server addresses are prefilled only where the service documents one (Twitch).
   YouTube and Facebook addresses must be copied from their dashboards.

@@ -22,6 +22,9 @@ Get-Content ldc\SHA256SUMS.txt
 The hashes must match. They show the download is intact; they do not replace a
 signature.
 
+Without a terminal, follow the Portuguese [user guide](first-use.pt-BR.md),
+installed with the application.
+
 ## Windows warning
 
 The files are not code signed, so SmartScreen shows *Windows protected your PC*

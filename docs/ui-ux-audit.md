@@ -166,6 +166,10 @@ picker; Windows 10; hotkeys inside games.
 
 ### Cost of the interface
 
+**These figures were taken under load.** A game was found to have been running on
+the machine during most of the measurements, so they are only a rough indication
+and the comparison between versions has to be repeated on an idle computer.
+
 Measured on the development machine, same phases for both versions, synthetic
 640x360 stream at 1.5 Mbps. CPU is a percentage of **one** logical processor;
 memory is private bytes. "Window" is the window process plus the WebView2
