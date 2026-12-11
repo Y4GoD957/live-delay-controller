@@ -122,6 +122,16 @@ Tests: unit, API, import, browser hotkey page. Gaps: `delay.live` (the `disable`
 is not gated; no scoped integration permission yet; the editor still has its own action
 list; native packaged validation not done.
 
+**Return-to-live gate (branch `feature/command-safety`):** `Engine.SetDelayKeepingProtection`
+refuses, under the engine lock, a delay below the one strict protection holds (including 0).
+Catalog commands `delay.set|enable|toggle|live` use it unless the caller is a shortcut the user
+confirmed (`ExecuteAllowing`); the flag cannot be passed in parameters. Ordinary changes
+without protection are unaffected. Tests: control (refused, still works unprotected, longer
+delay accepted, confirmed allowed), race detector. **Known gap, not closed:** the interface's
+own endpoints (`/api/delay/disable`, `/api/protection/disable|toggle`, `/api/delay/set`)
+are what the window uses with the same token, so anything holding the token can still use
+them; closing that needs per-integration scoped credentials (next milestone).
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

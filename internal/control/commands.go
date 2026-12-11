@@ -3,6 +3,7 @@ package control
 import (
 	"errors"
 	"fmt"
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"sort"
 	"sync"
 	"time"
@@ -101,6 +102,58 @@ func (c *Controller) Commands() []CommandInfo {
 // ErrForbidden is returned when a caller may not run a command.
 var ErrForbidden = errors.New("not permitted")
 
+// allowKey carries, inside the command, whether the caller may weaken
+// protection. It is added here after the parameters are checked, so no caller can
+// pass it, and it is not a declared parameter.
+const allowKey = "\x00allowWeaken"
+
+// ExecuteAllowing runs a command for an unattended caller (a shortcut). allow is
+// the user's stored confirmation for that caller; without it a command that would
+// weaken protection is refused when it runs, judged on the engine's state at that
+// moment.
+func (c *Controller) ExecuteAllowing(id string, args Args, allow bool) error {
+	c.registerBuiltins()
+	c.commands.mu.Lock()
+	cmd, ok := c.commands.byID[id]
+	c.commands.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("%w: unknown command %q", ErrInvalid, id)
+	}
+	known := map[string]bool{}
+	for _, p := range cmd.Params {
+		known[p.Name] = true
+	}
+	next := Args{allowKey: allow}
+	for name, v := range args {
+		if !known[name] {
+			return fmt.Errorf("%w: command %s has no parameter %q", ErrInvalid, id, name)
+		}
+		next[name] = v
+	}
+	return cmd.run(next)
+}
+
+func allowed(a Args) bool { v, _ := a[allowKey].(bool); return v }
+
+// delayChange applies a delay for an unattended caller.
+func (c *Controller) delayChange(d time.Duration, a Args) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if allowed(a) {
+		return c.setDelay(d)
+	}
+	if err := c.pipeline.Engine.SetDelayKeepingProtection(d, time.Now()); err != nil {
+		if errors.Is(err, delay.ErrWouldWeaken) {
+			return fmt.Errorf("%w: %v", ErrForbidden, err)
+		}
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if d > 0 {
+		c.last = d
+	}
+	return nil
+}
+
 // ExecuteExternal runs a command for a caller that is not the user at the
 // interface: the local API and, later, control surfaces and automation. A token
 // proves who is asking, not that the user agreed to let it remove protection, so
@@ -114,7 +167,7 @@ func (c *Controller) ExecuteExternal(id string, args Args) error {
 	if ok && cmd.Risk == RiskProtection {
 		return fmt.Errorf("%w: %s can remove protection and has no permission for this caller", ErrForbidden, id)
 	}
-	return c.Execute(id, args)
+	return c.ExecuteAllowing(id, args, false)
 }
 
 // Execute runs a command through the same handlers the interface uses. Unknown
@@ -153,7 +206,12 @@ func (c *Controller) addBuiltins() {
 		if err != nil {
 			return err
 		}
-		return c.Enable(v)
+		if v == 0 {
+			c.mu.Lock()
+			v = time.Duration(c.cfg.DefaultDelaySeconds) * time.Second
+			c.mu.Unlock()
+		}
+		return c.delayChange(v, a)
 	})
 	c.add(CommandInfo{ID: "delay.set", Risk: RiskDelay, Params: []Param{{Name: "seconds", Kind: "seconds", Max: 1e6}}}, func(a Args) error {
 		if _, ok := a["seconds"]; !ok {
@@ -163,13 +221,22 @@ func (c *Controller) addBuiltins() {
 		if err != nil {
 			return err
 		}
-		return c.SetDelay(v)
+		return c.delayChange(v, a)
 	})
-	c.add(CommandInfo{ID: "delay.toggle", Risk: RiskDelay}, func(Args) error { return c.Toggle() })
+	c.add(CommandInfo{ID: "delay.toggle", Risk: RiskDelay}, func(a Args) error {
+		c.mu.Lock()
+		live := c.pipeline.Engine.Status(time.Now()).Requested == 0
+		last := c.last
+		c.mu.Unlock()
+		if live {
+			return c.delayChange(last, a)
+		}
+		return c.delayChange(0, a)
+	})
 	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay}, func(Args) error { return c.Step(1) })
 	c.add(CommandInfo{ID: "delay.decrease", Risk: RiskDelay}, func(Args) error { return c.Step(-1) })
 	// going live shows current gameplay: not for a shortcut bound by default
-	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection}, func(Args) error { return c.Disable() })
+	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection}, func(a Args) error { return c.delayChange(0, a) })
 	c.add(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds}, func(a Args) error {
 		v, err := d(a)
 		if err != nil {

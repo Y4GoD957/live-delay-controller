@@ -182,7 +182,7 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			if id == "protection.disable" && !h.Confirmed {
 				return fmt.Errorf("%w: confirm this shortcut in the settings to let it remove protection", control.ErrForbidden)
 			}
-			return c.Execute(id, args)
+			return c.ExecuteAllowing(id, args, h.Confirmed)
 		}
 
 		var last time.Time
