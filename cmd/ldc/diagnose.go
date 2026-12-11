@@ -32,6 +32,7 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 			OBSConnected:        status.OBS.Connected,
 			OBSVersion:          status.OBS.Version,
 			OBSError:            status.OBS.LastError,
+			OBSStreamDelay:      status.OBS.StreamDelay,
 			Publishing:          status.Ingest.Publishing,
 			IngestAddress:       status.Ingest.Server,
 			IngestError:         status.Ingest.LastError,

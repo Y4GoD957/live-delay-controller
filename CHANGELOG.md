@@ -7,6 +7,9 @@ All notable changes are recorded here, following
 
 ### Added
 
+- The diagnostic page points out when OBS's own *Stream Delay* is on, which
+  adds to the controller's delay.
+- A taken port is explained in plain words instead of a network error.
 - A *Diagnostics* page with an explanation and a fix for each check, including
   the keyframe interval measured on what OBS sends, and a report that can be
   copied or saved with private data removed.

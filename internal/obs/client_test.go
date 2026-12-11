@@ -66,9 +66,10 @@ func fakeOBS(t *testing.T, requests chan<- string, scene <-chan string) string {
 			}
 			requests <- m.Data.Type
 			response := map[string]any{
-				"GetVersion":      map[string]any{"obsVersion": "32.0.4"},
-				"GetStreamStatus": map[string]any{"outputActive": true},
-				"GetRecordStatus": map[string]any{"outputActive": false},
+				"GetVersion":          map[string]any{"obsVersion": "32.0.4"},
+				"GetStreamStatus":     map[string]any{"outputActive": true},
+				"GetProfileParameter": map[string]any{"parameterValue": "true"},
+				"GetRecordStatus":     map[string]any{"outputActive": false},
 				"GetSceneList": map[string]any{"currentProgramSceneName": "Chat",
 					"scenes": []any{map[string]string{"sceneName": "Game"}, map[string]string{"sceneName": "Chat"}}},
 			}[m.Data.Type]
