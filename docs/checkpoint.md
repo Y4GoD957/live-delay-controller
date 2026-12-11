@@ -80,8 +80,10 @@ the standard Stream Deck hotkey action. Decisions already fixed by the request:
 **Implemented (branch `feature/hotkey-actions`, unit and browser tests only):**
 hotkey actions `protectOn` (arm, with seconds) and `protectOff` (leave protection;
 not in the defaults, warned in the interface). Not tested in the packaged window,
-nor with a real key press. Still missing from the hotkey list: window show/hide,
-compact, always-on-top, diagnostics, notifications, presets, profiles, scope.
+nor with a real key press. Also `openWindow`, `openSettings`, `openDiagnostics` (start the
+window, or only focus it when already open: it is a separate process and is not
+moved to the page). Still missing: compact and always-on-top (state lives in the window
+process, needs a channel from the engine), notifications, presets, profiles, scope.
 
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API

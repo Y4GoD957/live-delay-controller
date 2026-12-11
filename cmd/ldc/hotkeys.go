@@ -19,6 +19,8 @@ type shortcuts struct {
 	ctx        context.Context
 	controller *control.Controller
 	log        *slog.Logger
+	// configPath lets the shortcuts that open the window start it
+	configPath string
 
 	cancel   context.CancelFunc
 	listener *hotkeys.Listener
@@ -69,8 +71,13 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			"protect":    c.ToggleProtection,
 			"protectOn":  func() error { return c.Protect(d) },
 			"protectOff": c.Unprotect,
-			"increase":   func() error { return c.Step(1) },
-			"decrease":   func() error { return c.Step(-1) },
+			// bring the window forward; an open window is only focused, not moved
+			// to the page
+			"openWindow":      func() error { return openWindow(s.configPath, "") },
+			"openSettings":    func() error { return openWindow(s.configPath, "settings") },
+			"openDiagnostics": func() error { return openWindow(s.configPath, "diagnostics") },
+			"increase":        func() error { return c.Step(1) },
+			"decrease":        func() error { return c.Step(-1) },
 		}[h.Action]
 		if action == nil {
 			continue // rejected by settings validation

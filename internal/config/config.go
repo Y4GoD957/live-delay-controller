@@ -37,7 +37,8 @@ type Hotkey struct {
 // "protect" toggles protection. "protectOn" only arms it. "protectOff" only leaves
 // it: it removes the guarantee, so it is never in the default set and the
 // interface warns about it.
-var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease"}
+var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease",
+	"openWindow", "openSettings", "openDiagnostics"}
 
 // Interface holds desktop application preferences.
 type Interface struct {

@@ -111,7 +111,7 @@ func TestAlpha1InterfaceSettingsKeepWorking(t *testing.T) {
 
 func TestProtectionHotkeyActions(t *testing.T) {
 	c := Default()
-	for _, action := range []string{"protectOn", "protectOff"} {
+	for _, action := range []string{"protectOn", "protectOff", "openWindow", "openSettings", "openDiagnostics"} {
 		c.Hotkeys = []Hotkey{{Keys: "Ctrl+Alt+F9", Action: action, Seconds: 30}}
 		if err := c.Validate(); err != nil {
 			t.Errorf("%s: %v", action, err)

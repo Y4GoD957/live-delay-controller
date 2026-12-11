@@ -1,7 +1,8 @@
 "use strict";
 
 const KEY_NAMES = { PageUp: "PageUp", PageDown: "PageDown", End: "End", Home: "Home", Insert: "Insert", Delete: "Delete", Pause: "Pause" };
-const HOTKEY_ACTIONS = ["enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease"];
+const HOTKEY_ACTIONS = ["enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease",
+  "openWindow", "openSettings", "openDiagnostics"];
 // actions that remove a guarantee: shown with a warning
 const RISKY = ["protectOff"];
 // actions that take a number of seconds
