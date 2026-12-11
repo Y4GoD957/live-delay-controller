@@ -80,6 +80,20 @@ func children(parent int) (pids []int) {
 	return pids
 }
 
+// chooseFromTray opens the menu and picks the entry reached by pressing a key a
+// number of times.
+func chooseFromTray(t *testing.T, tray windows.HWND, pid int, key uintptr, presses int) {
+	t.Helper()
+	postMessageW.Call(uintptr(tray), trayCallback, 0, wmRButtonUp)
+	waitUntil(t, 10*time.Second, "the menu", func() bool { return topWindow("#32768", true, pid) != 0 })
+	for range presses {
+		postMessageW.Call(uintptr(tray), wmKeyDown, key, 0)
+		time.Sleep(100 * time.Millisecond)
+	}
+	postMessageW.Call(uintptr(tray), wmKeyDown, vkReturn, 0)
+	waitUntil(t, 10*time.Second, "the menu to close", func() bool { return topWindow("#32768", true, pid) == 0 })
+}
+
 func TestTrayMenu(t *testing.T) {
 	bin := nativeBinary(t)
 	dir := t.TempDir()
@@ -115,21 +129,9 @@ func TestTrayMenu(t *testing.T) {
 		}
 		return d.RequestedSeconds
 	}
-	// choose picks the entry reached by pressing a key a number of times
 	choose := func(key uintptr, presses int) {
 		t.Helper()
-		postMessageW.Call(uintptr(tray), trayCallback, 0, wmRButtonUp)
-		waitUntil(t, 10*time.Second, "the menu", func() bool {
-			return topWindow("#32768", true, engine.cmd.Process.Pid) != 0
-		})
-		for range presses {
-			postMessageW.Call(uintptr(tray), wmKeyDown, key, 0)
-			time.Sleep(100 * time.Millisecond)
-		}
-		postMessageW.Call(uintptr(tray), wmKeyDown, vkReturn, 0)
-		waitUntil(t, 10*time.Second, "the menu to close", func() bool {
-			return topWindow("#32768", true, engine.cmd.Process.Pid) == 0
-		})
+		chooseFromTray(t, tray, engine.cmd.Process.Pid, key, presses)
 	}
 	// open, status (disabled, still highlighted), enable, return to live
 	choose(vkDown, 3)
