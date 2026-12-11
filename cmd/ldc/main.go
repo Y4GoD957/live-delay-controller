@@ -282,12 +282,12 @@ func run(o options) error {
 
 	ingestListener, err := net.Listen("tcp", cfg.IngestAddress)
 	if err != nil {
-		return fmt.Errorf("ingest %s (is another RTMP server running?): %w", cfg.IngestAddress, err)
+		return portError(cfg.Interface.Language, "ingest", cfg.IngestAddress, err)
 	}
 	apiListener, err := net.Listen("tcp", cfg.APIAddress)
 	if err != nil {
 		ingestListener.Close()
-		return fmt.Errorf("API %s: %w", cfg.APIAddress, err)
+		return portError(cfg.Interface.Language, "API", cfg.APIAddress, err)
 	}
 	ui, err := web.Files()
 	if err != nil {
