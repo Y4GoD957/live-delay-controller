@@ -92,6 +92,10 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 		return map[string]any{"version": control.CommandsVersion, "commands": c.Commands()}
 	}))
 	api.HandleFunc("POST /api/commands/{id}", s.runCommand)
+	api.HandleFunc("GET /api/integrations", s.listIntegrations)
+	api.HandleFunc("POST /api/integrations", s.createIntegration)
+	api.HandleFunc("POST /api/integrations/{id}/rotate", s.rotateIntegration)
+	api.HandleFunc("DELETE /api/integrations/{id}", s.revokeIntegration)
 	api.HandleFunc("POST /api/window/command", s.windowCommand)
 	api.HandleFunc("POST /api/window/ack", s.windowAck)
 	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
