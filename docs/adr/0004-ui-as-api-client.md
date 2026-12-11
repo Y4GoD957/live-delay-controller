@@ -21,7 +21,8 @@ One executable, two processes:
   starts it on demand and it exits when closed.
 
 The window process reads the API token from the token file, so the token is never
-on a command line. Without WebView2 the interface opens in the default browser.
+on a command line. Without WebView2 the user can open the interface in the
+browser instead.
 
 ## Alternatives
 

@@ -53,6 +53,14 @@ type Interface struct {
 	HotkeySounds      bool `json:"hotkeySounds"`
 }
 
+// Updates says which releases to hear about.
+type Updates struct {
+	// Channel is "stable", "beta" or "alpha"; experimental ones are opt-in.
+	Channel string `json:"channel"`
+	// Automatic checks once a day. Off, nothing is contacted unless asked.
+	Automatic bool `json:"automatic"`
+}
+
 // Transition is the screen shown instead of gameplay while a delay accumulates.
 type Transition struct {
 	BackgroundColor string `json:"backgroundColor"` // "#rrggbb"
@@ -136,6 +144,7 @@ type Config struct {
 	LogLevel               string     `json:"logLevel"`
 	Transition             Transition `json:"transition"`
 	Interface              Interface  `json:"interface"`
+	Updates                Updates    `json:"updates"`
 	OBS                    OBS        `json:"obs"`
 	Presets                []int      `json:"presets"` // delays in seconds offered as buttons
 	Hotkeys                []Hotkey   `json:"hotkeys"`
@@ -157,6 +166,7 @@ func Default() Config {
 		RetryMaxSeconds:        30,
 		AutoStartOutputs:       true,
 		LogLevel:               "info",
+		Updates:                Updates{Channel: "stable"},
 		Interface:              Interface{Language: "pt-BR", Theme: "dark", CloseToTray: true, Notifications: true, NotifyDelay: true, NotifyConnections: true},
 		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
@@ -233,6 +243,9 @@ func (c Config) Validate() error {
 			errs = append(errs, fmt.Errorf("scene %q: delay exceeds maxDelaySeconds", r.Scene))
 		}
 		scenes[r.Scene] = true
+	}
+	if !slices.Contains([]string{"stable", "beta", "alpha"}, c.Updates.Channel) {
+		errs = append(errs, errors.New(`updates.channel must be "stable", "beta" or "alpha"`))
 	}
 	if !slices.Contains([]string{"dark", "light", "system"}, c.Interface.Theme) {
 		errs = append(errs, errors.New(`interface.theme must be "dark", "light" or "system"`))

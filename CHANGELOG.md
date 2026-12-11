@@ -7,6 +7,10 @@ All notable changes are recorded here, following
 
 ### Added
 
+- Updates inside the application (*About > Updates*): channels with experimental
+  versions as opt-in, release notes, verified download and confirmed
+  installation, refused while on air. See
+  [ADR 0005](docs/adr/0005-graphical-updates.md).
 - The log records who asked the application to exit, whether that was cancelled
   and how long closing took. If closing stalls for 10 s, where every task was is
   written to `logs/shutdown-stacks.txt` (#24).
