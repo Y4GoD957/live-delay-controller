@@ -14,6 +14,7 @@ import (
 
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/diagnostics"
 	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/update"
@@ -45,9 +46,16 @@ type Extras struct {
 	FindOBS   func() string
 	Autostart Autostart
 	Updates   *update.Updater
+	Diagnose  func() Diagnosis
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
 	Profiling bool
+}
+
+// Diagnosis is the result of the checks and a report safe to share.
+type Diagnosis struct {
+	Checks []diagnostics.Check `json:"checks"`
+	Report string              `json:"report"`
 }
 
 // Handler serves the API and, if ui is not nil, the static interface.
@@ -90,6 +98,11 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
 	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
 	s.updateRoutes(api)
+	if extras.Diagnose != nil {
+		api.HandleFunc("GET /api/diagnostics", s.get(func() any { return extras.Diagnose() }))
+	}
+	api.HandleFunc("GET /api/backup", s.exportSettings)
+	api.HandleFunc("POST /api/backup", s.importSettings)
 	api.HandleFunc("GET /api/logs", s.get(func() any {
 		if extras.Logs == nil {
 			return []logring.Entry{}

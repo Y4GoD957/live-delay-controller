@@ -130,6 +130,7 @@ type OBS struct {
 
 // Config is the persisted settings file.
 type Config struct {
+	SchemaVersion          int        `json:"schemaVersion"`
 	IngestAddress          string     `json:"ingestAddress"`
 	IngestApp              string     `json:"ingestApp"`
 	APIAddress             string     `json:"apiAddress"`
@@ -311,24 +312,28 @@ func Load(path string) (Config, error) {
 
 	c := Default()
 	if err := json.Unmarshal(data, &c); err != nil {
-		return Config{}, fmt.Errorf("parse %s: %w", path, err)
+		return Config{}, &DamagedError{fmt.Errorf("parse %s: %w", path, err)}
 	}
 	// files written before these settings existed keep working
 	c.ProtectionDelaySeconds = min(c.ProtectionDelaySeconds, max(c.MaxDelaySeconds, 1))
 	if err := c.Validate(); err != nil {
-		return Config{}, fmt.Errorf("invalid settings in %s: %w", path, err)
+		return Config{}, &DamagedError{fmt.Errorf("invalid settings in %s: %w", path, err)}
 	}
 	return c, nil
 }
 
 // Save writes the file atomically.
 func Save(path string, c Config) error {
+	c.SchemaVersion = max(c.SchemaVersion, SchemaVersion)
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
+	}
+	if err := keepBackup(path); err != nil {
+		return fmt.Errorf("back up settings: %w", err)
 	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {

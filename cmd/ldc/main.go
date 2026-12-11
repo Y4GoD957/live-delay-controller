@@ -227,7 +227,7 @@ func run(o options) error {
 	defer unmark()
 
 	dir := filepath.Dir(o.config)
-	cfg, err := config.Load(o.config)
+	cfg, recovered, err := config.Recover(o.config)
 	if err != nil {
 		return err
 	}
@@ -242,6 +242,9 @@ func run(o options) error {
 	defer end.done()
 	debug.SetGCPercent(gcPercent)
 	log.Info("starting", "version", version)
+	if recovered != "" {
+		log.Warn("settings recovered", "details", recovered)
+	}
 
 	store, err := secrets.System()
 	if err != nil {
@@ -318,6 +321,7 @@ func run(o options) error {
 	}
 	extras.Updates = newUpdater(filepath.Join(dir, "updates"), controller, extras.Quit, log)
 	go checkUpdates(ctx, extras.Updates, controller, tray)
+	extras.Diagnose = diagnose(controller, store, dir, token, ring.Entries)
 	server := newHTTPServer(api.Handler(controller, token, ui, extras), log)
 	serveErr := make(chan error, 1)
 	go func() {

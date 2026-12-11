@@ -7,6 +7,14 @@ All notable changes are recorded here, following
 
 ### Added
 
+- A *Diagnostics* page with an explanation and a fix for each check, including
+  the keyframe interval measured on what OBS sends, and a report that can be
+  copied or saved with private data removed.
+- Export and import of settings (*Settings > Settings backup*), without stream
+  keys, passwords or local file paths. Imported destinations that are new or
+  point elsewhere arrive disabled and without a key.
+- A damaged settings file no longer stops the application from opening: the last
+  good copy is restored, the damaged file is kept and a warning is shown.
 - Updates inside the application (*About > Updates*): channels with experimental
   versions as opt-in, release notes, verified download and confirmed
   installation, refused while on air. See
