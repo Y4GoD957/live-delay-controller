@@ -1,0 +1,85 @@
+name: Soak steps
+description: Run soak steps against the published executable of a release, or a build of a ref.
+
+inputs:
+  steps:
+    description: Letters of the steps in docs/stability.md, run in order
+    required: true
+  application:
+    description: Release tag, or any ref to build
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+    - name: Install FFmpeg
+      shell: pwsh
+      run: choco install ffmpeg --no-progress -y
+    - name: Get the application
+      shell: pwsh
+      env:
+        APPLICATION: ${{ inputs.application }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        $PSNativeCommandUseErrorActionPreference = $true
+        # the harness first: a checkout of the application would mark this one as
+        # modified
+        go build -o bin/soak.exe ./tests/soak
+        $PSNativeCommandUseErrorActionPreference = $false
+        gh release view $env:APPLICATION --json tagName *> $null
+        $published = $LASTEXITCODE -eq 0
+        $PSNativeCommandUseErrorActionPreference = $true
+        if ($published) {
+          # the very file people download
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/release"
+          gh release download $env:APPLICATION --dir $dir --pattern '*-portable.zip' --pattern SHA256SUMS.txt
+          $zip = Get-Item "$dir/*-portable.zip"
+          $hash = (Get-FileHash $zip).Hash.ToLower()
+          if (-not (Select-String -Path "$dir/SHA256SUMS.txt" -SimpleMatch "$hash  $($zip.Name)")) { throw "checksum mismatch" }
+          Expand-Archive $zip "$dir/app"
+          Copy-Item "$dir/app/LiveDelayController.exe" bin/ldc-soak.exe
+        } else {
+          git fetch --depth 1 origin $env:APPLICATION
+          git worktree add "$env:RUNNER_TEMP/application" FETCH_HEAD
+          Push-Location "$env:RUNNER_TEMP/application"
+          go build -trimpath -ldflags "-s -w -H windowsgui" -o "$env:GITHUB_WORKSPACE/bin/ldc-soak.exe" ./cmd/ldc
+          Pop-Location
+        }
+        go version -m bin/ldc-soak.exe | Select-String 'go1|vcs'
+    - name: Run
+      shell: pwsh
+      env:
+        STEPS: ${{ inputs.steps }}
+      run: |
+        $plans = [ordered]@{
+          A = '-duration','5m','-delays','5,15','-step','20s'
+          B = '-duration','15m','-delays','30,60','-step','30s'
+          C = '-duration','30m','-step','45s'
+          D = '-duration','1h','-delays','30,60,120,300'
+          E = '-duration','3h','-delays','60,300,600'
+          # the longest that fits in the 6 hour job limit; not the 6 h step
+          L = '-duration','5h30m','-delays','60,300,600'
+        }
+        # each step runs only if the previous one passed
+        foreach ($name in $plans.Keys) {
+          if (-not $env:STEPS.Contains($name)) { continue }
+          $options = $plans[$name]
+          ./bin/soak.exe -bin bin/ldc-soak.exe @options -out "soak-$name"
+          $passed = $LASTEXITCODE -eq 0
+          Get-Content "soak-$name/summary.md" -ErrorAction SilentlyContinue | Add-Content $env:GITHUB_STEP_SUMMARY
+          if (-not $passed) { throw "step $name did not pass" }
+        }
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: soak-${{ inputs.steps }}
+        path: |
+          soak-*/summary.*
+          soak-*/events.log
+          soak-*/samples.csv
+          soak-*/decoder.log
+          soak-*/*.pb.gz
+        retention-days: 30
