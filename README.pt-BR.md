@@ -154,6 +154,8 @@ e Facebook, uma de cada vez.
   de tela, atalhos dentro de jogos e execuções longas.
 - Somente H.264 e AAC. Sem aceleração ou desaceleração gradual e sem atualização
   automática.
+- Os arquivos publicados foram compilados com uma versão do Go com
+  [vulnerabilidades conhecidas](https://github.com/Y4GoD957/live-delay-controller/issues/26), já corrigidas para a próxima versão.
 - Problema em aberto: [uma vez o aplicativo não encerrou](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 
 ## Segurança e privacidade

@@ -141,6 +141,8 @@ installer; settings and keys stay. Remove it in *Windows Settings > Apps*.
 - Not tested: a clean computer, Windows 10, display scaling above 100%, screen
   readers, hotkeys inside games, long stability runs.
 - H.264 and AAC only. No gradual speed-up or slow-down, no automatic updates.
+- The published files were built with a Go version that has
+  [known vulnerabilities](https://github.com/Y4GoD957/live-delay-controller/issues/26), fixed for the next version.
 - Open problem: [the application once did not exit](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 
 ## Security and privacy
