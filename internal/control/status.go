@@ -3,6 +3,11 @@ package control
 import (
 	"runtime"
 	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/obs"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
 // DelayStatus is the delay engine state as exposed to clients.
@@ -15,6 +20,15 @@ type DelayStatus struct {
 	MaxSeconds       float64 `json:"maxSeconds"`
 	DefaultSeconds   float64 `json:"defaultSeconds"`
 	Warning          string  `json:"warning,omitempty"`
+
+	// Protection is disabled, arming, protected, transitioning, degraded or error.
+	Protection        string  `json:"protection"`
+	ProtectionSeconds float64 `json:"protectionSeconds"` // configured default
+	Covering          bool    `json:"covering"`          // transition screen on air
+	// Exposed: the gameplay being sent is younger than requested (or live).
+	Exposed bool `json:"exposed"`
+	// Receiving: outputs run and every enabled platform is connected.
+	Receiving bool `json:"receiving"`
 }
 
 // BufferStatus describes buffer occupancy.
@@ -61,6 +75,15 @@ type Metrics struct {
 	OutgoingBps    float64 `json:"outgoingBps"`
 	TimelineClamps uint64  `json:"timelineClamps"`
 	BufferResyncs  uint64  `json:"bufferResyncs"`
+	Goroutines     int     `json:"goroutines"`    // for leak monitoring
+	UptimeSeconds  float64 `json:"uptimeSeconds"` // of the engine
+
+	// MemoryBytes above is the working set.
+	PeakMemoryBytes     uint64           `json:"peakMemoryBytes"`
+	PrivateBytes        uint64           `json:"privateBytes"`
+	AllocBytesPerSecond float64          `json:"allocBytesPerSecond"`
+	AllocsPerSecond     float64          `json:"allocsPerSecond"`
+	Runtime             sysstats.Runtime `json:"runtime"`
 }
 
 // Status is the complete dashboard snapshot.
@@ -69,8 +92,10 @@ type Status struct {
 	Buffer         BufferStatus     `json:"buffer"`
 	Ingest         IngestStatus     `json:"ingest"`
 	OutputsRunning bool             `json:"outputsRunning"`
+	OutputsHeld    bool             `json:"outputsHeld"` // stopped on purpose
 	Platforms      []PlatformStatus `json:"platforms"`
 	Metrics        Metrics          `json:"metrics"`
+	OBS            obs.Status       `json:"obs"`
 }
 
 // Delay returns the delay engine state.
@@ -78,8 +103,26 @@ func (c *Controller) Delay() DelayStatus {
 	s := c.pipeline.Engine.Status(time.Now())
 
 	c.mu.Lock()
-	def := c.cfg.DefaultDelaySeconds
+	def, protect := c.cfg.DefaultDelaySeconds, c.cfg.ProtectionDelaySeconds
+	enabled := 0
+	for _, p := range c.cfg.Platforms {
+		if p.Enabled {
+			enabled++
+		}
+	}
 	c.mu.Unlock()
+
+	connected := 0
+	for _, o := range c.pipeline.Outputs.Statuses() {
+		if o.State == output.StateConnected {
+			connected++
+		}
+	}
+	protection := s.Protection
+	running := c.pipeline.Outputs.Running()
+	if protection == delay.ProtectionProtected && running && connected < enabled {
+		protection = delay.ProtectionDegraded
+	}
 
 	return DelayStatus{
 		State:            string(s.State),
@@ -90,6 +133,12 @@ func (c *Controller) Delay() DelayStatus {
 		MaxSeconds:       c.pipeline.Engine.MaxDelay().Seconds(),
 		DefaultSeconds:   float64(def),
 		Warning:          s.Warning,
+
+		Protection:        string(protection),
+		ProtectionSeconds: float64(protect),
+		Covering:          s.Covering,
+		Exposed:           s.Exposed,
+		Receiving:         running && enabled > 0 && connected == enabled,
 	}
 }
 
@@ -152,11 +201,19 @@ func (c *Controller) Metrics() Metrics {
 	return Metrics{
 		CPUPercent:     c.stats.cpuPercent,
 		LogicalCPUs:    runtime.NumCPU(),
-		MemoryBytes:    c.stats.memory,
+		MemoryBytes:    c.stats.memory.WorkingSet,
 		IngestBps:      c.stats.ingestBps,
 		OutgoingBps:    out,
 		TimelineClamps: engine.Clamps,
 		BufferResyncs:  engine.Resyncs,
+		Goroutines:     runtime.NumGoroutine(),
+		UptimeSeconds:  time.Since(c.started).Seconds(),
+
+		PeakMemoryBytes:     c.stats.memory.PeakWorkingSet,
+		PrivateBytes:        c.stats.memory.Private,
+		AllocBytesPerSecond: c.stats.allocRate,
+		AllocsPerSecond:     c.stats.objectRate,
+		Runtime:             c.stats.runtime,
 	}
 }
 
@@ -184,7 +241,9 @@ func (c *Controller) Status() Status {
 		Buffer:         c.Buffer(),
 		Ingest:         is,
 		OutputsRunning: c.pipeline.Outputs.Running(),
+		OutputsHeld:    c.outputsHeld(),
 		Platforms:      c.PlatformStatuses(),
 		Metrics:        metrics,
+		OBS:            c.obs.Status(),
 	}
 }

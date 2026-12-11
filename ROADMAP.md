@@ -1,59 +1,80 @@
 # Roadmap
 
-"Validated" means exercised by tests on this machine, with FFmpeg as the
-publisher and local RTMP/RTMPS servers as destinations. **No real OBS session and
-no platform (YouTube, Twitch, Kick, Facebook) has been verified yet.**
+Levels used here and in [compatibility](docs/compatibility.md):
 
-Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-controller/issues)
-and milestones.
+- **Local**: tests on this machine, FFmpeg as publisher, local RTMP/RTMPS
+  destinations.
+- **Real OBS**: OBS Studio 32.0.4 publishing to the application, local
+  destination.
+- **Platform**: a real service. **Nothing has reached this level yet.**
 
-## Done and validated locally
+Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-controller/issues).
 
-- [x] RTMP ingest, compressed circular buffer, keyframe and IDR detection
-- [x] Delay engine: instant rewind, instant return, changes during the stream
-- [x] Timestamp rebasing; audio and video keep the same offset
-- [x] Persistent RTMP and RTMPS outputs, reconnection, failure and stall isolation
-- [x] Local API with authentication, stream keys in Windows Credential Manager
-- [x] Output start and stop following the incoming stream
-- [x] CPU and memory benchmarks (short runs)
+## Done
 
-## Implemented, only partly validated
+| Item                                                  | Level    |
+|-------------------------------------------------------|----------|
+| Ingest, buffer, delay engine, persistent outputs      | Real OBS |
+| Stream sniping protection and transition screen       | Real OBS |
+| Delayed startup behind the transition screen          | Local    |
+| OBS WebSocket connection and scene reporting          | Real OBS |
+| Scene rules                                           | Local    |
+| RTMPS, reconnection, failure and stall isolation      | Local    |
+| Short RTMP command interoperability (FFmpeg server)   | Local    |
+| Window, tray, single instance, exit confirmation      | Local    |
+| Global hotkeys, including with no window open         | Local    |
+| Settings, logs, network test, start with Windows      | Local    |
+| CPU and memory benchmarks (short runs)                | Local    |
+| Portable ZIP, installer, checksums                    | Local    |
+| Soak tool with failure injection and resource limits  | Local    |
+| Transition images, text styling and sound             | Local    |
+| Event notifications and hotkey test mode              | Local    |
+| Redesigned interface, setup assistant, compact mode   | Local    |
+| Automated interface tests (browser and native window) | Local    |
+| Installer to exit as a new user; tray menu, file dialog | Local  |
+| Packaged alpha.2 with OBS: delays up to 120 s         | Real OBS |
 
-- [ ] Web dashboard: main flows checked manually, no automated UI tests
-- [ ] Global hotkeys: registration, dispatch and conflicts tested; not tried
-      inside a game
-- [ ] Stream Deck and Streamer.bot: script tested, not with the products
+## Partly validated
 
-## Next (v0.1.0)
+- Interface: not tried with a screen reader, nor on the native window at display
+  scales above 100%; the interface tests do not run in CI.
+- Hotkeys: not tried inside a game.
+- Stream Deck and Streamer.bot: script tested, not with the products.
+- Windows notifications and start with Windows after a real sign-in: not observed.
 
-- [ ] Validate with real OBS Studio (#1)
-- [ ] Verify against the real platforms (#2)
-- [ ] Short RTMP command interoperability (#3)
-- [ ] Long-duration test (#4)
-- [ ] Portable release (#5)
+## Next
+
+- Find the cause of the application once not exiting
+  ([#24](https://github.com/Y4GoD957/live-delay-controller/issues/24))
+- Verify against the real platforms; needs the maintainer's accounts
+  ([checklist](docs/platform-validation.md), #2)
+- 15 and 30 minute soak of the published `v0.1.0-alpha.1` executable with the
+  current harness, then runs of 1 to 24 hours, locally to avoid runner charges
+  ([status](docs/stability.md), #4)
 
 ## Later
 
-- v0.2.0: native window and tray (#6), transition screen (#7), settings, logs and
-  connection test (#8), OBS WebSocket (#9), multistream plugins (#10)
-- v1.0.0: installer (#11)
-- Unscheduled: gradual accumulation and catch-up (needs transcoding), HEVC/AV1,
-  native OBS dock, Linux and macOS
+- Different layouts per platform (see
+  [multistream plugins](docs/multistream-plugins.md))
+- Lossy encoding for photographs, animation and video on the transition screen;
+  sound formats other than AAC and a volume control
+- Gradual accumulation and catch-up (needs transcoding), HEVC/AV1, native OBS
+  dock, Stream Deck plugin, Linux and macOS
 
 ## Known limitations
 
 - Only H.264 video with AAC audio; Enhanced RTMP is refused.
 - Audio-only streams are not supported: playback starts on a video keyframe.
 - Changes apply on a keyframe, and may add a few frames over the requested delay.
-- A delay set before the stream starts sends nothing until it accumulates.
+- The transition screen needs mono or stereo audio and at most 2560x1440; it uses
+  about 0.9 Mbps at 1080p60.
 - Each output starts at a keyframe, so the first seconds after connecting are
   not sent.
 - If the memory limit cannot hold the delay, the delay is reduced and an error is
-  shown, rather than stopping the output.
-- The application runs in a console window; closing it ends the broadcast.
+  shown; with protection on, gameplay is withheld instead.
+- The executable is not code signed.
 
 ## Technical debt
 
-- `controller.go` has no direct unit tests beyond the API tests.
+- `cmd/ldc` has no automated tests; its lifecycle was checked by script.
 - The race detector runs only in CI (no C compiler on the development machine).
-- The FFmpeg destination test relies on a test-only protocol workaround (#3).

@@ -3,11 +3,13 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image/png"
 	"slices"
 	"strings"
 	"sync"
@@ -15,8 +17,11 @@ import (
 
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/obs"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
+	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
@@ -37,6 +42,14 @@ type Controller struct {
 	pipeline *app.Pipeline
 	secrets  secrets.Store
 	path     string
+	started  time.Time
+
+	// applyHotkeys re-registers shortcuts and returns the ones that failed
+	applyHotkeys   func([]config.Hotkey) []string
+	hotkeyProblems []string
+
+	obs          *obs.Client
+	armedByScene bool // protection was armed by a scene rule, not by the user
 
 	mu   sync.Mutex
 	cfg  config.Config
@@ -45,6 +58,9 @@ type Controller struct {
 
 	statsMu sync.Mutex
 	stats   rates
+
+	testMu sync.Mutex
+	test   hotkeyTest
 }
 
 type rates struct {
@@ -52,7 +68,10 @@ type rates struct {
 	cpu        time.Duration
 	ingestIn   uint64
 	cpuPercent float64
-	memory     uint64
+	memory     sysstats.Memory
+	runtime    sysstats.Runtime
+	allocRate  float64 // bytes per second
+	objectRate float64 // allocations per second
 	ingestBps  float64
 }
 
@@ -63,8 +82,13 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		pipeline: p,
 		secrets:  store,
 		path:     path,
+		started:  time.Now(),
 		cfg:      cfg,
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
+	}
+	c.obs = obs.New(c.sceneChanged, p.Logger)
+	if err := c.connectOBS(); err != nil {
+		return nil, err
 	}
 	for _, platform := range cfg.Platforms {
 		key, err := store.Get(platform.ID)
@@ -114,6 +138,128 @@ func (c *Controller) Disable() error {
 	return c.SetDelay(0)
 }
 
+// Protect arms stream sniping protection with a delay of d. When d is zero the
+// current delay is kept, or the configured protection delay used.
+func (c *Controller) Protect(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.armedByScene = false
+	return c.protect(d)
+}
+
+func (c *Controller) protect(d time.Duration) error {
+	status := c.pipeline.Engine.Status(time.Now())
+	if d == 0 {
+		d = status.Requested
+	}
+	if d == 0 {
+		d = time.Duration(c.cfg.ProtectionDelaySeconds) * time.Second
+	}
+	if d < 0 || d > c.pipeline.Engine.MaxDelay() {
+		return fmt.Errorf("%w: delay out of range (maximum %v)", ErrInvalid, c.pipeline.Engine.MaxDelay())
+	}
+	// anything queued but unsent may be younger than the new delay
+	if status.Applied < d && !status.Covering {
+		c.pipeline.Outputs.Flush()
+	}
+	if err := c.pipeline.Engine.Protect(d, time.Now()); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	c.last = d
+	return nil
+}
+
+// Unprotect leaves protection and keeps the delay.
+func (c *Controller) Unprotect() error {
+	c.pipeline.Engine.Unprotect(time.Now())
+	return nil
+}
+
+// ToggleProtection arms or leaves protection.
+func (c *Controller) ToggleProtection() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pipeline.Engine.Status(time.Now()).Protection != delay.ProtectionDisabled {
+		return c.Unprotect()
+	}
+	c.armedByScene = false
+	return c.protect(0)
+}
+
+// Transition returns the transition screen settings.
+func (c *Controller) Transition() config.Transition {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg.Transition
+}
+
+// SetTransition saves and applies the transition screen settings.
+func (c *Controller) SetTransition(t config.Transition) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	next := c.cfg
+	next.Transition = t
+	if err := next.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	style, err := t.Style()
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if err := config.Save(c.path, next); err != nil {
+		return fmt.Errorf("save settings: %w", err)
+	}
+	c.cfg = next
+	c.pipeline.Engine.SetCover(app.SlateCover(style, c.pipeline.Logger), t.Startup)
+	return nil
+}
+
+// TransitionPreview renders the screen described by t as a PNG.
+func (c *Controller) TransitionPreview(t config.Transition) ([]byte, error) {
+	style, err := t.Style()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	img, err := slate.Render(1280, 720, style, 2*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		return nil, fmt.Errorf("encode preview: %w", err)
+	}
+	return out.Bytes(), nil
+}
+
+// Step moves to the next preset above (direction > 0) or below the requested
+// delay. Going below the first preset returns to live, except under protection,
+// where it stays at the first preset.
+func (c *Controller) Step(direction int) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	status := c.pipeline.Engine.Status(time.Now())
+	next := time.Duration(-1)
+	for _, p := range c.cfg.Presets {
+		d := time.Duration(p) * time.Second
+		if direction > 0 && d > status.Requested && d <= c.pipeline.Engine.MaxDelay() {
+			next = d
+			break
+		}
+		if direction < 0 && d < status.Requested {
+			next = d
+		}
+	}
+	switch {
+	case next >= 0:
+		return c.setDelay(next)
+	case direction < 0 && status.Protection == delay.ProtectionDisabled:
+		return c.setDelay(0)
+	}
+	return nil
+}
+
 // Toggle switches between live and the last delay used.
 func (c *Controller) Toggle() error {
 	c.mu.Lock()
@@ -135,6 +281,31 @@ func (c *Controller) StartOutputs() {
 func (c *Controller) StopOutputs() {
 	c.setHeld(true)
 	c.pipeline.Outputs.Stop()
+}
+
+// HoldOutputs keeps the platforms from receiving anything, so the connection
+// from OBS can be tried without going on air. It is refused while a broadcast
+// runs, and releasing is refused while OBS sends video or delayed video is still
+// coming out of the buffer, because either would start publishing without the
+// user asking for it. The hold also ends by itself after
+// the incoming stream stops.
+func (c *Controller) HoldOutputs(hold bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case hold && c.pipeline.Outputs.Running():
+		return fmt.Errorf("%w: a broadcast is on air", ErrInvalid)
+	case !hold && c.held && (c.pipeline.Ingest.Status().Publishing || time.Since(c.pipeline.LastFrame()) < frameFresh):
+		return fmt.Errorf("%w: stop the stream in OBS first", ErrInvalid)
+	}
+	c.held = hold
+	return nil
+}
+
+func (c *Controller) outputsHeld() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.held
 }
 
 func (c *Controller) setHeld(held bool) {
@@ -215,6 +386,17 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	return p, c.pipeline.Outputs.Set(dest)
 }
 
+// TestPlatform checks that the server of a platform can be reached and returns
+// how long connecting took.
+func (c *Controller) TestPlatform(ctx context.Context, id string) (time.Duration, error) {
+	for _, d := range c.pipeline.Outputs.Destinations() {
+		if d.ID == id {
+			return d.Probe(ctx, nil)
+		}
+	}
+	return 0, output.ErrNotFound
+}
+
 // RemovePlatform deletes a platform and its stored stream key.
 func (c *Controller) RemovePlatform(id string) error {
 	c.mu.Lock()
@@ -251,6 +433,7 @@ func (c *Controller) Sample(ctx context.Context) {
 func (c *Controller) sample(now time.Time) {
 	cpu, memory, err := sysstats.Usage()
 	in := c.pipeline.Ingest.Status().BytesReceived
+	rt := sysstats.ReadRuntime()
 
 	c.statsMu.Lock()
 	defer c.statsMu.Unlock()
@@ -259,10 +442,13 @@ func (c *Controller) sample(now time.Time) {
 		if err == nil {
 			c.stats.cpuPercent = float64(cpu-c.stats.cpu) / float64(elapsed) * 100
 		}
+		c.stats.allocRate = float64(rt.AllocatedBytes-c.stats.runtime.AllocatedBytes) / elapsed.Seconds()
+		c.stats.objectRate = float64(rt.AllocatedObjects-c.stats.runtime.AllocatedObjects) / elapsed.Seconds()
 		c.stats.ingestBps = 0
 		if in >= c.stats.ingestIn {
 			c.stats.ingestBps = float64(in-c.stats.ingestIn) * 8 / elapsed.Seconds()
 		}
 	}
 	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
+	c.stats.runtime = rt
 }

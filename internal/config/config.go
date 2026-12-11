@@ -9,6 +9,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 )
 
 // Platform is a destination as persisted; its stream key lives in the
@@ -23,46 +26,157 @@ type Platform struct {
 // Hotkey binds a global key combination to an action.
 type Hotkey struct {
 	Keys    string `json:"keys"`   // for example "F6" or "Ctrl+Alt+D"
-	Action  string `json:"action"` // "enable", "disable" or "toggle"
+	Action  string `json:"action"` // one of HotkeyActions
 	Seconds int    `json:"seconds,omitempty"`
+	// Disabled keeps the binding in the file without registering it.
+	Disabled bool `json:"disabled,omitempty"`
+}
+
+// HotkeyActions are the actions a shortcut can run.
+var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "increase", "decrease"}
+
+// Interface holds desktop application preferences.
+type Interface struct {
+	Language string `json:"language"` // "pt-BR" or "en"
+	Theme    string `json:"theme"`    // "dark", "light" or "system"
+	// SetupDone stops the first run assistant from opening by itself.
+	SetupDone      bool `json:"setupDone"`
+	MinimizeToTray bool `json:"minimizeToTray"`
+	// CloseToTray keeps the engine running when the window closes. Off, closing
+	// the window quits, after confirming if a broadcast would be cut.
+	CloseToTray    bool `json:"closeToTray"`
+	StartMinimized bool `json:"startMinimized"`
+	Notifications  bool `json:"notifications"` // master switch
+	// problems are always reported while notifications are on
+	NotifyDelay       bool `json:"notifyDelay"`
+	NotifyConnections bool `json:"notifyConnections"`
+	HotkeySounds      bool `json:"hotkeySounds"`
+}
+
+// Transition is the screen shown instead of gameplay while a delay accumulates.
+type Transition struct {
+	BackgroundColor string `json:"backgroundColor"` // "#rrggbb"
+	Text            string `json:"text"`
+	Countdown       bool   `json:"countdown"`
+	LogoPath        string `json:"logoPath"` // optional PNG file
+	TextColor       string `json:"textColor"`
+	TextSize        int    `json:"textSize"`  // percent of the normal size
+	TextAlign       string `json:"textAlign"` // "left", "center" or "right"
+	ImagePath       string `json:"imagePath"` // optional PNG, JPEG or WebP background
+	AudioPath       string `json:"audioPath"` // optional AAC loop; empty is silent
+	// Startup also shows the screen when a delay is set before the stream begins.
+	Startup bool `json:"startup"`
+}
+
+// Style loads the screen appearance, reading the files it names.
+func (t Transition) Style() (slate.Style, error) {
+	background, err := slate.ParseColor(t.BackgroundColor)
+	if err != nil {
+		return slate.Style{}, err
+	}
+	ink, err := slate.ParseColor(t.TextColor)
+	if err != nil {
+		return slate.Style{}, err
+	}
+	style := slate.Style{
+		Background: background, Text: t.Text, Countdown: t.Countdown,
+		TextColor: ink, TextScale: float64(t.TextSize) / 100, Align: t.TextAlign,
+	}
+	if t.ImagePath != "" {
+		if style.Image, err = slate.LoadImage(t.ImagePath); err != nil {
+			return slate.Style{}, err
+		}
+		if err := slate.CheckImage(style); err != nil {
+			return slate.Style{}, err
+		}
+	}
+	if t.AudioPath != "" {
+		if style.Audio, err = slate.LoadAudio(t.AudioPath); err != nil {
+			return slate.Style{}, err
+		}
+	}
+	if t.LogoPath != "" {
+		if style.Logo, err = slate.LoadLogo(t.LogoPath); err != nil {
+			return slate.Style{}, err
+		}
+	}
+	return style, nil
+}
+
+// SceneRule changes the delay when OBS switches to a scene.
+type SceneRule struct {
+	Scene   string `json:"scene"`
+	Action  string `json:"action"`            // "live", "delay" or "protect"
+	Seconds int    `json:"seconds,omitempty"` // 0 uses the configured default
+}
+
+// OBS configures the obs-websocket connection. The password is kept in the
+// credential store, never here.
+type OBS struct {
+	Enabled bool   `json:"enabled"`
+	Address string `json:"address"` // loopback only
+	// SceneAutomation must be turned on for the rules to act.
+	SceneAutomation bool        `json:"sceneAutomation"`
+	SceneRules      []SceneRule `json:"sceneRules"`
 }
 
 // Config is the persisted settings file.
 type Config struct {
-	IngestAddress       string     `json:"ingestAddress"`
-	IngestApp           string     `json:"ingestApp"`
-	APIAddress          string     `json:"apiAddress"`
-	DefaultDelaySeconds int        `json:"defaultDelaySeconds"`
-	MaxDelaySeconds     int        `json:"maxDelaySeconds"`
-	MaxBufferMB         int        `json:"maxBufferMB"`
-	RetryInitialSeconds int        `json:"retryInitialSeconds"`
-	RetryMaxSeconds     int        `json:"retryMaxSeconds"`
-	RetryMaxAttempts    int        `json:"retryMaxAttempts"` // 0 retries forever
-	AutoStartOutputs    bool       `json:"autoStartOutputs"`
-	LogLevel            string     `json:"logLevel"`
-	Hotkeys             []Hotkey   `json:"hotkeys"`
-	Platforms           []Platform `json:"platforms"`
+	IngestAddress          string     `json:"ingestAddress"`
+	IngestApp              string     `json:"ingestApp"`
+	APIAddress             string     `json:"apiAddress"`
+	DefaultDelaySeconds    int        `json:"defaultDelaySeconds"`
+	ProtectionDelaySeconds int        `json:"protectionDelaySeconds"`
+	MaxDelaySeconds        int        `json:"maxDelaySeconds"`
+	MaxBufferMB            int        `json:"maxBufferMB"`
+	RetryInitialSeconds    int        `json:"retryInitialSeconds"`
+	RetryMaxSeconds        int        `json:"retryMaxSeconds"`
+	RetryMaxAttempts       int        `json:"retryMaxAttempts"` // 0 retries forever
+	AutoStartOutputs       bool       `json:"autoStartOutputs"`
+	LogLevel               string     `json:"logLevel"`
+	Transition             Transition `json:"transition"`
+	Interface              Interface  `json:"interface"`
+	OBS                    OBS        `json:"obs"`
+	Presets                []int      `json:"presets"` // delays in seconds offered as buttons
+	Hotkeys                []Hotkey   `json:"hotkeys"`
+	Platforms              []Platform `json:"platforms"`
 }
 
 // Default returns the initial settings.
 func Default() Config {
+	style := slate.DefaultStyle()
 	return Config{
-		IngestAddress:       "127.0.0.1:1935",
-		IngestApp:           "live",
-		APIAddress:          "127.0.0.1:8750",
-		DefaultDelaySeconds: 30,
-		MaxDelaySeconds:     300,
-		MaxBufferMB:         1024,
-		RetryInitialSeconds: 1,
-		RetryMaxSeconds:     30,
-		AutoStartOutputs:    true,
-		LogLevel:            "info",
+		IngestAddress:          "127.0.0.1:1935",
+		IngestApp:              "live",
+		APIAddress:             "127.0.0.1:8750",
+		DefaultDelaySeconds:    30,
+		ProtectionDelaySeconds: 120,
+		MaxDelaySeconds:        300,
+		MaxBufferMB:            1024,
+		RetryInitialSeconds:    1,
+		RetryMaxSeconds:        30,
+		AutoStartOutputs:       true,
+		LogLevel:               "info",
+		Interface:              Interface{Language: "pt-BR", Theme: "dark", CloseToTray: true, Notifications: true, NotifyDelay: true, NotifyConnections: true},
+		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
+		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
+		Transition: Transition{
+			BackgroundColor: fmt.Sprintf("#%02x%02x%02x", style.Background.R, style.Background.G, style.Background.B),
+			Text:            style.Text,
+			Countdown:       style.Countdown,
+			TextColor:       "#ffffff",
+			TextSize:        100,
+			TextAlign:       "center",
+			Startup:         true,
+		},
 		Hotkeys: []Hotkey{
-			{Keys: "F6", Action: "enable", Seconds: 30},
-			{Keys: "F7", Action: "enable", Seconds: 60},
-			{Keys: "F8", Action: "enable", Seconds: 120},
-			{Keys: "F9", Action: "disable"},
-			{Keys: "F10", Action: "toggle"},
+			// with modifiers so games still receive the plain function keys
+			{Keys: "Ctrl+Alt+F6", Action: "enable", Seconds: 30},
+			{Keys: "Ctrl+Alt+F7", Action: "enable", Seconds: 60},
+			{Keys: "Ctrl+Alt+F8", Action: "enable", Seconds: 120},
+			{Keys: "Ctrl+Alt+F9", Action: "disable"},
+			{Keys: "Ctrl+Alt+F10", Action: "toggle"},
+			{Keys: "Ctrl+Alt+F11", Action: "protect"},
 		},
 		Platforms: []Platform{},
 	}
@@ -72,7 +186,9 @@ func Default() Config {
 // to the network.
 func (c Config) Validate() error {
 	var errs []error
-	for name, addr := range map[string]string{"ingestAddress": c.IngestAddress, "apiAddress": c.APIAddress} {
+	for name, addr := range map[string]string{
+		"ingestAddress": c.IngestAddress, "apiAddress": c.APIAddress, "obs.address": c.OBS.Address,
+	} {
 		if err := requireLoopback(addr); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
@@ -86,6 +202,12 @@ func (c Config) Validate() error {
 	if c.DefaultDelaySeconds < 1 || c.DefaultDelaySeconds > c.MaxDelaySeconds {
 		errs = append(errs, errors.New("defaultDelaySeconds must be between 1 and maxDelaySeconds"))
 	}
+	if c.ProtectionDelaySeconds < 1 || c.ProtectionDelaySeconds > c.MaxDelaySeconds {
+		errs = append(errs, errors.New("protectionDelaySeconds must be between 1 and maxDelaySeconds"))
+	}
+	if err := c.Transition.validate(); err != nil {
+		errs = append(errs, fmt.Errorf("transition: %w", err))
+	}
 	if c.MaxBufferMB < 32 || c.MaxBufferMB > 8192 {
 		errs = append(errs, errors.New("maxBufferMB must be between 32 and 8192"))
 	}
@@ -94,13 +216,53 @@ func (c Config) Validate() error {
 	}
 	for _, h := range c.Hotkeys {
 		switch {
-		case h.Action != "enable" && h.Action != "disable" && h.Action != "toggle":
+		case !slices.Contains(HotkeyActions, h.Action):
 			errs = append(errs, fmt.Errorf("hotkey %s: unknown action %q", h.Keys, h.Action))
 		case h.Seconds < 0 || h.Seconds > c.MaxDelaySeconds:
 			errs = append(errs, fmt.Errorf("hotkey %s: delay exceeds maxDelaySeconds", h.Keys))
 		}
 	}
+	scenes := map[string]bool{}
+	for _, r := range c.OBS.SceneRules {
+		switch {
+		case r.Scene == "" || scenes[r.Scene]:
+			errs = append(errs, errors.New("each scene rule needs a different scene name"))
+		case r.Action != "live" && r.Action != "delay" && r.Action != "protect":
+			errs = append(errs, fmt.Errorf("scene %q: unknown action %q", r.Scene, r.Action))
+		case r.Seconds < 0 || r.Seconds > c.MaxDelaySeconds:
+			errs = append(errs, fmt.Errorf("scene %q: delay exceeds maxDelaySeconds", r.Scene))
+		}
+		scenes[r.Scene] = true
+	}
+	if !slices.Contains([]string{"dark", "light", "system"}, c.Interface.Theme) {
+		errs = append(errs, errors.New(`interface.theme must be "dark", "light" or "system"`))
+	}
+	if c.Interface.Language != "pt-BR" && c.Interface.Language != "en" {
+		errs = append(errs, errors.New(`interface.language must be "pt-BR" or "en"`))
+	}
+	if len(c.Presets) == 0 || len(c.Presets) > 12 || slices.Min(c.Presets) < 1 || !slices.IsSorted(c.Presets) {
+		errs = append(errs, errors.New("presets must be 1 to 12 positive delays in increasing order"))
+	}
 	return errors.Join(errs...)
+}
+
+func (t Transition) validate() error {
+	if _, err := slate.ParseColor(t.BackgroundColor); err != nil {
+		return err
+	}
+	if len([]rune(t.Text)) > 300 {
+		return errors.New("text is longer than 300 characters")
+	}
+	if _, err := slate.ParseColor(t.TextColor); err != nil {
+		return fmt.Errorf("text color: %w", err)
+	}
+	if t.TextSize < 50 || t.TextSize > 200 {
+		return errors.New("text size must be between 50 and 200 percent")
+	}
+	if t.TextAlign != "left" && t.TextAlign != "center" && t.TextAlign != "right" {
+		return errors.New(`text alignment must be "left", "center" or "right"`)
+	}
+	return nil
 }
 
 func requireLoopback(addr string) error {
@@ -138,6 +300,8 @@ func Load(path string) (Config, error) {
 	if err := json.Unmarshal(data, &c); err != nil {
 		return Config{}, fmt.Errorf("parse %s: %w", path, err)
 	}
+	// files written before these settings existed keep working
+	c.ProtectionDelaySeconds = min(c.ProtectionDelaySeconds, max(c.MaxDelaySeconds, 1))
 	if err := c.Validate(); err != nil {
 		return Config{}, fmt.Errorf("invalid settings in %s: %w", path, err)
 	}

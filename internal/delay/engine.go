@@ -33,6 +33,7 @@ const (
 type Frame struct {
 	Packet *media.Packet
 	DTS    time.Duration // output decoding timestamp
+	Cover  bool          // transition screen, not gameplay
 }
 
 // Status is a snapshot for user interfaces and the API.
@@ -45,6 +46,12 @@ type Status struct {
 	Resyncs   uint64        // forced jumps because unsent content was evicted
 	Clamps    uint64        // timestamps adjusted to stay monotonic
 	Warning   string
+
+	Protection Protection
+	Covering   bool // the transition screen is on air
+	// Exposed is true while the gameplay being sent is younger than requested,
+	// which includes plain live output.
+	Exposed bool
 }
 
 type change struct {
@@ -72,6 +79,14 @@ type Engine struct {
 	session  uint64
 	timeline timeline
 
+	newCover CoverFactory
+	cover    *cover
+	coverErr error
+	covers   uint64 // cover periods started, for their session numbers
+	startup  bool   // cover while the first delay accumulates
+	strict   bool   // protection: never send gameplay younger than requested
+	reached  bool   // protection has been enforced since it was armed
+
 	applied  time.Duration
 	degraded bool // the delay was reduced because the content did not fit
 	resyncs  uint64
@@ -96,11 +111,21 @@ func (e *Engine) MaxDelay() time.Duration {
 // SetDelay requests a new delay. Zero returns to live. Output continues
 // unchanged until the change can be applied on a keyframe.
 func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
+	e.mu.Lock()
+	err := e.setDelay(d, now)
+	e.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	e.wake()
+	return nil
+}
+
+// setDelay is SetDelay with the lock held.
+func (e *Engine) setDelay(d time.Duration, now time.Time) error {
 	if d < 0 || d > e.maxDelay {
 		return fmt.Errorf("%w: %v (maximum %v)", ErrOutOfRange, d, e.maxDelay)
 	}
-
-	e.mu.Lock()
 	e.requested = d
 	degraded := e.degraded
 	e.degraded = false
@@ -110,13 +135,17 @@ func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	case e.pending == nil || e.pending.delay != d:
 		e.pending = &change{delay: d, requestedAt: now}
 	}
-	e.mu.Unlock()
+	if d == 0 {
+		e.strict = false // going live is an explicit choice
+	}
+	return nil
+}
 
+func (e *Engine) wake() {
 	select {
 	case e.changed <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 type cut struct {
@@ -152,12 +181,20 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 
 	var frames []Frame
 	for {
+		// under protection a position younger than requested is abandoned: it
+		// will be reached again through a cut once it is old enough
+		if e.strict && e.playing && e.delay < e.requested {
+			e.playing = false
+		}
 		c, hasCut := e.cutPoint()
 
 		var next *media.Packet
 		if e.playing {
 			if first := e.buf.First(); e.cursor < first {
 				e.resync(first, now)
+				if e.strict && e.delay < e.requested {
+					continue // abandon the position before anything is sent
+				}
 			}
 			next = e.buf.Get(e.cursor)
 		}
@@ -166,12 +203,29 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 			due := next.Arrival.Add(e.delay)
 			// the old position is not sent past the instant of the jump
 			if !due.After(now) && (!hasCut || due.Before(c.due)) {
+				e.cover = nil
 				if f, ok := e.emit(next, now); ok {
 					frames = append(frames, f)
 				}
 				e.cursor++
 				continue
 			}
+		}
+
+		// the transition screen fills the time until the jump or the next
+		// content, and is never scheduled past either
+		var limit time.Time
+		if hasCut {
+			limit = c.due
+		}
+		if next != nil && (!hasCut || next.Arrival.Add(e.delay).Before(c.due)) {
+			limit = next.Arrival.Add(e.delay)
+		}
+		var coverWake time.Time
+		if e.needsCover(next, now) {
+			var covered []Frame
+			covered, coverWake = e.coverFrames(now, limit)
+			frames = append(frames, covered...)
 		}
 
 		if hasCut && !c.ready.After(now) {
@@ -183,6 +237,8 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 			e.pending = nil
 			e.playing = true
 			e.needKey = true
+			e.cover = nil
+			e.reached = e.strict
 			continue
 		}
 
@@ -192,6 +248,9 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 		}
 		if hasCut && (wake.IsZero() || c.ready.Before(wake)) {
 			wake = c.ready
+		}
+		if !coverWake.IsZero() && (wake.IsZero() || coverWake.Before(wake)) {
+			wake = coverWake
 		}
 		return frames, wake
 	}
@@ -226,7 +285,8 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 		if !p.IsVideoKeyframe() {
 			return Frame{}, false
 		}
-		e.timeline.rebase(p, now)
+		_, frame := e.buf.Source() // averaged, so exact enough to count frames
+		e.timeline.rebase(p, now, frame)
 		e.needKey = false
 		e.cutDTS = p.DTS
 		e.session = p.Session
@@ -241,22 +301,31 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 	if clamped {
 		e.clamps++
 	}
-	e.applied = now.Sub(p.Arrival)
+	if e.cover == nil {
+		e.applied = now.Sub(p.Arrival)
+	}
 
-	return Frame{Packet: p, DTS: dts}, true
+	return Frame{Packet: p, DTS: dts, Cover: e.cover != nil}, true
 }
 
 // Status returns a snapshot at the given instant.
-func (e *Engine) Status(now time.Time) Status {
+func (e *Engine) Status(now time.Time) (s Status) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	s := Status{
+	s = Status{
 		Requested: e.requested,
 		Applied:   e.applied,
 		Progress:  1,
 		Resyncs:   e.resyncs,
 		Clamps:    e.clamps,
+	}
+	defer e.describeProtection(&s)
+
+	if e.strict && !e.playing && e.pending == nil {
+		s.State = StateError
+		s.Warning = "the buffer memory limit cannot hold the protected delay"
+		return
 	}
 
 	if e.pending == nil {
@@ -268,7 +337,7 @@ func (e *Engine) Status(now time.Time) Status {
 		} else {
 			s.State = StateDelayed
 		}
-		return s
+		return
 	}
 
 	stats := e.buf.Stats()
@@ -296,7 +365,7 @@ func (e *Engine) Status(now time.Time) Status {
 	default:
 		s.State = StateTransition
 	}
-	return s
+	return
 }
 
 // Run sends frames to sink at their scheduled times until ctx is cancelled.

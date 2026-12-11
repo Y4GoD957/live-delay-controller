@@ -3,6 +3,7 @@
   "ingestApp": "live",
   "apiAddress": "127.0.0.1:8750",
   "defaultDelaySeconds": 30,
+  "protectionDelaySeconds": 120,
   "maxDelaySeconds": 300,
   "maxBufferMB": 1024,
   "retryInitialSeconds": 1,
@@ -10,12 +11,42 @@
   "retryMaxAttempts": 0,
   "autoStartOutputs": true,
   "logLevel": "info",
+  "transition": {
+    "backgroundColor": "#14161c",
+    "text": "Proteção contra Stream Sniping ativada. A transmissão retornará em instantes.",
+    "countdown": true,
+    "logoPath": "",
+    "textColor": "#ffffff",
+    "textSize": 100,
+    "textAlign": "center",
+    "imagePath": "",
+    "audioPath": "",
+    "startup": true
+  },
+  "interface": {
+    "language": "pt-BR",
+    "startMinimized": false,
+    "notifications": true,
+    "notifyDelay": true,
+    "notifyConnections": true,
+    "hotkeySounds": false
+  },
+  "obs": {
+    "enabled": false,
+    "address": "127.0.0.1:4455",
+    "sceneAutomation": false,
+    "sceneRules": [
+      { "scene": "Competitive Gameplay", "action": "protect", "seconds": 120 }
+    ]
+  },
+  "presets": [5, 10, 15, 30, 60, 120, 180, 300, 600],
   "hotkeys": [
-    { "keys": "F6", "action": "enable", "seconds": 30 },
-    { "keys": "F7", "action": "enable", "seconds": 60 },
-    { "keys": "F8", "action": "enable", "seconds": 120 },
-    { "keys": "F9", "action": "disable" },
-    { "keys": "F10", "action": "toggle" }
+    { "keys": "Ctrl+Alt+F6", "action": "enable", "seconds": 30 },
+    { "keys": "Ctrl+Alt+F7", "action": "enable", "seconds": 60 },
+    { "keys": "Ctrl+Alt+F8", "action": "enable", "seconds": 120 },
+    { "keys": "Ctrl+Alt+F9", "action": "disable" },
+    { "keys": "Ctrl+Alt+F10", "action": "toggle" },
+    { "keys": "Ctrl+Alt+F11", "action": "protect" }
   ],
   "platforms": [
     {

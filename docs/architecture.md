@@ -75,6 +75,34 @@ latency.
 | `buffering`  | Waiting for enough content to reach the request      |
 | `transition` | Waiting for the next keyframe boundary               |
 
+## Stream sniping protection
+
+Strict mode adds one invariant: no gameplay younger than the requested delay is
+released. When the buffer cannot satisfy it, the engine gives up its position and
+releases the transition screen until a keyframe old enough exists. Outputs are
+flushed when protection is armed, so queued live packets are not sent late. If
+the screen cannot be generated, nothing is sent.
+
+The screen is not encoded by a codec library: `internal/slate` writes lossless
+H.264 intra frames and silent AAC frames matching the incoming stream's size and
+format, so no transcoder runs and sessions stay open. The cost is a higher bit
+rate than a lossy encoder would need for the same still image.
+
+Every jump lands a whole number of frames after the last frame sent, moving
+forward by less than one frame if needed, so that decoders and transcoders
+working at a constant frame rate keep every frame.
+
+Because there is no lossy encoder, a background image is accepted only if its
+keyframes fit in 6 Mbps at 1080p. Macroblocks within a few levels of their
+intra prediction are snapped to it, which keeps JPEG noise cheap. A custom sound
+is not decoded: its AAC frames are sent as they are.
+
+## Processes
+
+The engine and its tray icon are one process; the window is another, started on
+demand, that talks to the engine only through the local API
+([ADR 0004](adr/0004-ui-as-api-client.md)).
+
 ## Failure isolation
 
 Each output has its own goroutine, bounded queue and retry policy. When a queue

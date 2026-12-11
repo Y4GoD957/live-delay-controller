@@ -1,117 +1,685 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Live Delay Controller</title>
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="app.css">
-  <script src="app.js" defer></script>
+  <script src="i18n.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/events.js" defer></script>
+  <script src="js/control.js" defer></script>
+  <script src="js/dashboard.js" defer></script>
+  <script src="js/protection.js" defer></script>
+  <script src="js/compact.js" defer></script>
+  <script src="js/performance.js" defer></script>
+  <script src="js/logs.js" defer></script>
+  <script src="js/alerts.js" defer></script>
+  <script src="js/platforms.js" defer></script>
+  <script src="js/wizard.js" defer></script>
+  <script src="js/obs.js" defer></script>
+  <script src="js/transition.js" defer></script>
+  <script src="js/hotkeys.js" defer></script>
+  <script src="js/settings.js" defer></script>
+  <script src="js/main.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>Live Delay Controller</h1>
-    <span class="pill" id="ingest-pill">OBS: waiting</span>
-    <span class="pill" id="outputs-pill">Outputs: stopped</span>
-  </header>
-
-  <p class="banner" id="banner" role="alert" hidden></p>
-
-  <main>
-    <section class="panel delay">
-      <div class="mode" id="mode" data-state="idle">IDLE</div>
-      <dl class="figures">
-        <div><dt>Applied delay</dt><dd id="applied">0.0 s</dd></div>
-        <div><dt>Requested</dt><dd id="requested">0 s</dd></div>
-        <div><dt>Stream uptime</dt><dd id="uptime">–</dd></div>
-      </dl>
-      <div class="progress" id="progress" hidden>
-        <div class="bar"><div id="progress-bar"></div></div>
-        <span id="progress-text"></span>
+  <div class="shell" id="shell">
+    <nav class="sidebar" id="nav" data-i18n-aria="nav.main">
+      <div class="brand"><img src="icon.svg" alt=""><strong>Live Delay Controller</strong></div>
+      <div class="nav-group" role="group">
+        <p class="nav-title" data-i18n="group.stream"></p>
+        <button type="button" data-page="overview"><span class="icon-host" data-icon="layout-dashboard"></span><span data-i18n="nav.overview"></span></button>
+        <button type="button" data-page="delay"><span class="icon-host" data-icon="timer"></span><span data-i18n="nav.delay"></span></button>
+        <button type="button" data-page="protection"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="nav.protection"></span></button>
       </div>
+      <div class="nav-group" role="group">
+        <p class="nav-title" data-i18n="group.setup"></p>
+        <button type="button" data-page="platforms"><span class="icon-host" data-icon="radio-tower"></span><span data-i18n="nav.platforms"></span></button>
+        <button type="button" data-page="obs"><span class="icon-host" data-icon="video"></span><span data-i18n="nav.obs"></span></button>
+        <button type="button" data-page="transition"><span class="icon-host" data-icon="image"></span><span data-i18n="nav.transition"></span></button>
+        <button type="button" data-page="hotkeys"><span class="icon-host" data-icon="keyboard"></span><span data-i18n="nav.hotkeys"></span></button>
+      </div>
+      <div class="nav-group" role="group">
+        <p class="nav-title" data-i18n="group.system"></p>
+        <button type="button" data-page="performance"><span class="icon-host" data-icon="gauge"></span><span data-i18n="nav.performance"></span></button>
+        <button type="button" data-page="logs"><span class="icon-host" data-icon="scroll-text"></span><span data-i18n="nav.logs"></span></button>
+        <button type="button" data-page="settings"><span class="icon-host" data-icon="settings"></span><span data-i18n="nav.settings"></span></button>
+        <button type="button" data-page="about"><span class="icon-host" data-icon="info"></span><span data-i18n="nav.about"></span></button>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" id="collapse" aria-pressed="false"><span class="icon-host" data-icon="panel-left-close"></span><span data-i18n="nav.collapse"></span></button>
+    </nav>
 
-      <div class="row presets" id="presets"></div>
-      <form class="row" id="custom-form">
-        <label for="custom">Custom (seconds)</label>
-        <input id="custom" type="number" min="1" step="1" required>
-        <button type="submit">Apply custom delay</button>
+    <header class="topbar">
+      <h1 id="page-title"></h1>
+      <span class="badge" id="top-video"></span>
+      <span class="badge" id="top-broadcast"></span>
+      <span class="badge optional" id="top-obs" hidden></span>
+      <button type="button" class="icon-only" id="alerts" popovertarget="alerts-panel" hidden><span class="icon-host" data-icon="bell"></span><span id="alerts-count" aria-hidden="true"></span></button>
+      <button type="button" class="icon-only" id="compact" data-i18n-aria="nav.compact" data-i18n-title="nav.compact"><span class="icon-host" data-icon="picture-in-picture-2"></span></button>
+      <span class="muted small optional" id="top-version"></span>
+    </header>
+
+    <main id="main">
+      <p class="alert" id="banner" role="alert" data-tone="bad" hidden></p>
+
+    <!-- Overview -->
+    <section class="page" data-name="overview">
+      <article class="card hero" data-hero></article>
+      <article class="card two-thirds">
+        <h2 data-i18n="overview.controls"></h2>
+        <div class="stack" data-controls></div>
+        <p class="muted small" data-i18n="overview.localOnly"></p>
+      </article>
+      <article class="card third">
+        <h2 data-i18n="nav.platforms"></h2>
+        <ul class="rows" id="overview-platforms"></ul>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="overview.stream"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="overview.uptime"></dt><dd id="uptime">–</dd></div>
+          <div><dt data-i18n="perf.in"></dt><dd id="in">–</dd></div>
+          <div><dt data-i18n="perf.out"></dt><dd id="out">–</dd></div>
+          <div><dt data-i18n="perf.cpu"></dt><dd id="cpu">–</dd></div>
+          <div><dt data-i18n="perf.memory"></dt><dd id="memory">–</dd></div>
+        </dl>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="overview.events"></h2>
+        <ul class="rows small" id="events"></ul>
+      </article>
+    </section>
+
+    <!-- Compact mode -->
+    <section class="page" data-name="compact">
+      <article class="card hero" data-hero></article>
+      <article class="card">
+        <div class="stack tight" data-controls></div>
+      </article>
+      <div class="row">
+        <span class="badge" id="c-protection"></span>
+        <span class="badge" id="c-destinations"></span>
+        <span class="spacer"></span>
+        <button type="button" class="icon-only" id="c-pin" aria-pressed="false" hidden data-i18n-aria="compact.pin" data-i18n-title="compact.pin"><span class="icon-host" data-icon="pin"></span></button>
+        <button type="button" class="icon-only" id="c-expand" data-i18n-aria="compact.expand" data-i18n-title="compact.expand"><span class="icon-host" data-icon="maximize-2"></span></button>
+      </div>
+    </section>
+
+    <!-- Delay -->
+    <section class="page" data-name="delay">
+      <article class="card hero" data-hero></article>
+      <article class="card two-thirds">
+        <h2 data-i18n="overview.controls"></h2>
+        <div class="stack" data-controls></div>
+        <p><button type="button" class="quiet" data-open="settings"><span class="icon-host" data-icon="settings"></span><span data-i18n="delay.editLimits"></span></button></p>
+      </article>
+      <article class="card third">
+        <h2 data-i18n="delay.buffer"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="delay.applied"></dt><dd id="d-applied">–</dd></div>
+          <div><dt data-i18n="delay.maximum"></dt><dd id="d-maximum">–</dd></div>
+          <div><dt data-i18n="delay.memoryUsed"></dt><dd id="d-memory">–</dd></div>
+          <div><dt data-i18n="delay.memoryEstimate"></dt><dd id="d-estimate">–</dd></div>
+        </dl>
+        <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" id="d-meter" data-i18n-aria="delay.memoryUsed"><div></div></div>
+        <p class="alert small" data-tone="warn" id="d-short" hidden><span class="icon-host" data-icon="triangle-alert"></span><span></span></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="delay.consequences"></h2>
+        <ul class="stack tight">
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="delay.raise"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="arrow-right"></span><span data-i18n="delay.lower"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="clock"></span><span data-i18n="delay.latency"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="radio-tower"></span><span data-i18n="delay.sessions"></span></li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Stream sniping protection -->
+    <section class="page" data-name="protection">
+      <article class="card hero" data-hero></article>
+      <article class="card half">
+        <h2 data-i18n="protection.title"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="protection.minimum"></dt><dd id="pr-minimum">–</dd></div>
+          <div><dt data-i18n="protection.enforced"></dt><dd id="pr-enforced">–</dd></div>
+          <div><dt data-i18n="overview.buffered"></dt><dd id="pr-buffer">–</dd></div>
+          <div><dt data-i18n="protection.progress"></dt><dd id="pr-progress">–</dd></div>
+          <div><dt data-i18n="protection.screen"></dt><dd id="pr-screen">–</dd></div>
+        </dl>
+        <form class="stack tight" id="pr-form">
+          <label class="field"><span class="label" data-i18n="protection.seconds"></span>
+            <input id="pr-seconds" type="number" min="1" step="1" required></label>
+          <div class="row">
+            <button type="submit" class="shield large" id="pr-on"><span class="icon-host" data-icon="shield"></span><span></span></button>
+            <button type="button" class="large" id="pr-off"><span class="icon-host" data-icon="shield-off"></span><span data-i18n="action.unprotect"></span></button>
+          </div>
+        </form>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="protection.how"></h2>
+        <ul class="stack tight">
+          <li class="alert" data-tone="shield"><span class="icon-host" data-icon="timer"></span><span data-i18n="protection.delayed"></span></li>
+          <li class="alert" data-tone="shield"><span class="icon-host" data-icon="image"></span><span data-i18n="protection.replaced"></span></li>
+          <li class="alert" data-tone="shield"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="protection.keeps"></span></li>
+        </ul>
+        <h3 data-i18n="protection.limits"></h3>
+        <ul class="stack tight">
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="protection.sent"></span></li>
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="protection.platform"></span></li>
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="protection.guarantee"></span></li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Platforms -->
+    <section class="page" data-name="platforms">
+      <article class="card">
+        <div class="row">
+          <button type="button" class="primary" id="add-platform"><span class="icon-host" data-icon="plus"></span><span data-i18n="platform.add"></span></button>
+          <span class="spacer"></span>
+          <button type="button" id="start-outputs"><span class="icon-host" data-icon="play"></span><span data-i18n="platform.start"></span></button>
+          <button type="button" class="danger" id="stop-outputs"><span class="icon-host" data-icon="square"></span><span data-i18n="platform.stop"></span></button>
+        </div>
+        <p class="muted small" data-i18n="platform.testHint"></p>
+      </article>
+      <div class="empty-state" id="no-platforms" hidden>
+        <h2 data-i18n="platform.none"></h2>
+        <p class="muted" data-i18n="platform.noneHelp"></p>
+        <button type="button" id="add-first-platform"><span class="icon-host" data-icon="plus"></span><span data-i18n="platform.add"></span></button>
+      </div>
+      <div class="platform-list" id="platforms"></div>
+    </section>
+
+    <!-- OBS -->
+    <section class="page" data-name="obs">
+      <article class="card half">
+        <div class="card-head"><h2 data-i18n="obs.stream"></h2><span class="spacer"></span><span class="badge" id="obs-video" role="status"></span></div>
+        <dl class="stats">
+          <div><dt data-i18n="perf.in"></dt><dd id="obs-bitrate">–</dd></div>
+          <div><dt data-i18n="overview.uptime"></dt><dd id="obs-uptime">–</dd></div>
+          <div><dt data-i18n="obs.installed"></dt><dd id="obs-install">–</dd></div>
+        </dl>
+        <div class="field">
+          <span class="label" data-i18n="obs.server"></span>
+          <div class="copy"><code id="server"></code><button type="button" id="copy-server"><span class="icon-host" data-icon="copy"></span><span data-i18n="action.copy"></span></button></div>
+        </div>
+        <ol class="steps">
+          <li data-i18n="obs.step1"></li>
+          <li data-i18n="obs.step2"></li>
+          <li data-i18n="obs.step3"></li>
+          <li data-i18n="obs.step4"></li>
+        </ol>
+        <p class="alert small" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="obs.noDelay"></span></p>
+      </article>
+      <article class="card half">
+        <div class="card-head"><h2 data-i18n="obs.websocket"></h2><span class="spacer"></span><span class="badge" id="obs-status" role="status"></span></div>
+        <p class="muted small" data-i18n="obs.websocketHelp"></p>
+        <dl class="stats" id="obs-details" hidden>
+          <div><dt data-i18n="about.version"></dt><dd id="obs-version">–</dd></div>
+          <div><dt data-i18n="obs.scene"></dt><dd id="obs-scene">–</dd></div>
+          <div><dt data-i18n="obs.streamingLabel"></dt><dd id="obs-streaming">–</dd></div>
+          <div><dt data-i18n="obs.recordingLabel"></dt><dd id="obs-recording">–</dd></div>
+        </dl>
+        <p class="alert small" data-tone="warn" id="obs-error" hidden></p>
+        <form class="form" id="obs-form">
+          <label class="check"><input id="obs-enabled" type="checkbox"> <span data-i18n="obs.enable"></span></label>
+          <label class="field"><span class="label" data-i18n="obs.address"></span><input id="obs-address" required></label>
+          <label class="field"><span class="label" data-i18n="obs.password"></span><input id="obs-password" type="password" autocomplete="off"><span class="help" data-i18n="obs.passwordHelp"></span></label>
+          <label class="check"><input id="obs-forget" type="checkbox"> <span data-i18n="obs.forget"></span></label>
+          <label class="check"><input id="obs-automation" type="checkbox"> <span data-i18n="obs.automation"></span></label>
+          <h3 data-i18n="obs.rules"></h3>
+          <div class="stack tight" id="obs-rules"></div>
+          <datalist id="obs-scenes"></datalist>
+          <div class="row">
+            <button type="button" id="obs-add-rule"><span class="icon-host" data-icon="plus"></span><span data-i18n="obs.addRule"></span></button>
+            <span class="spacer"></span>
+            <button type="button" id="obs-test"><span class="icon-host" data-icon="wifi"></span><span data-i18n="obs.test"></span></button>
+            <button type="submit" class="primary" data-i18n="action.save"></button>
+          </div>
+          <p class="muted small" data-i18n="obs.ruleHint"></p>
+        </form>
+      </article>
+    </section>
+
+    <!-- Transition screen -->
+    <section class="page" data-name="transition">
+      <article class="card half">
+        <form class="form" id="transition-form">
+          <label class="field"><span class="label" data-i18n="transition.text"></span><textarea id="t-text" rows="3" maxlength="300"></textarea></label>
+          <div class="row">
+            <label class="field"><span class="label" data-i18n="transition.color"></span><input id="t-color" type="color"></label>
+            <label class="field"><span class="label" data-i18n="transition.textColor"></span><input id="t-ink" type="color"></label>
+            <label class="field"><span class="label" data-i18n="transition.textSize"></span><input id="t-size" type="number" min="50" max="200" step="5" required></label>
+            <label class="field"><span class="label" data-i18n="transition.align"></span>
+              <select id="t-align"><option value="left" data-i18n="align.left"></option><option value="center" data-i18n="align.center"></option><option value="right" data-i18n="align.right"></option></select></label>
+          </div>
+          <div class="field">
+            <label class="label" for="t-background" data-i18n="transition.image"></label>
+            <div class="input-group">
+              <input id="t-background" placeholder="C:\…\background.png" spellcheck="false">
+              <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
+              <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="t-logo" data-i18n="transition.logo"></label>
+            <div class="input-group">
+              <input id="t-logo" placeholder="C:\…\logo.png" spellcheck="false">
+              <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
+              <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="t-audio" data-i18n="transition.audio"></label>
+            <div class="input-group">
+              <input id="t-audio" placeholder="C:\…\sound.aac" spellcheck="false">
+              <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
+              <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
+            </div>
+          </div>
+          <label class="check"><input id="t-countdown" type="checkbox"> <span data-i18n="transition.countdown"></span></label>
+          <label class="check"><input id="t-startup" type="checkbox"> <span data-i18n="transition.startup"></span></label>
+          <div class="row">
+            <button type="button" id="t-reset"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+            <span class="spacer"></span>
+            <button type="submit" class="primary" data-i18n="action.save"></button>
+          </div>
+        </form>
+      </article>
+      <article class="card half preview-card">
+        <h2 data-i18n="transition.preview"></h2>
+        <img id="t-image" data-i18n-aria="transition.preview" alt="" hidden>
+        <p class="alert" data-tone="bad" id="t-problem" role="alert" hidden></p>
+        <p class="muted small" data-i18n="transition.hint"></p>
+      </article>
+    </section>
+
+    <!-- Hotkeys -->
+    <section class="page" data-name="hotkeys">
+      <article class="card">
+        <form class="stack" id="hotkey-form">
+          <p class="muted" id="hotkey-empty" data-i18n="hotkey.none" hidden></p>
+          <div id="hotkey-rows"></div>
+          <p class="alert" data-tone="bad" id="hotkey-conflict" role="alert" data-i18n="hotkey.conflict" hidden></p>
+          <div class="alert" data-tone="warn" id="hotkey-problems" hidden>
+            <span class="icon-host" data-icon="triangle-alert"></span>
+            <div><p data-i18n="hotkey.problems"></p><ul class="small" id="hotkey-problem-list"></ul></div>
+          </div>
+          <div class="row">
+            <button type="button" id="hotkey-add"><span class="icon-host" data-icon="plus"></span><span data-i18n="hotkey.add"></span></button>
+            <button type="button" id="hotkey-defaults"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+            <span class="spacer"></span>
+            <button type="submit" class="primary" id="hotkey-save" data-i18n="action.save"></button>
+          </div>
+          <p class="muted small" data-i18n="hotkey.hint"></p>
+        </form>
+      </article>
+      <article class="card">
+        <h2 data-i18n="hotkey.test"></h2>
+        <p class="muted small" data-i18n="hotkey.testHint"></p>
+        <div class="row">
+          <button type="button" id="hotkey-test" aria-pressed="false"><span class="icon-host" data-icon="keyboard"></span><span></span></button>
+          <span class="muted" id="hotkey-test-left"></span>
+        </div>
+        <ul class="rows" id="hotkey-presses" aria-live="polite"></ul>
+      </article>
+    </section>
+
+    <!-- Performance -->
+    <section class="page" data-name="performance">
+      <article class="card third">
+        <div class="card-head"><h2 data-i18n="perf.in"></h2><span class="spacer"></span><strong id="p-in">–</strong></div>
+        <svg class="spark" id="spark-in" viewBox="0 0 100 56" preserveAspectRatio="none" role="img" data-i18n-aria="perf.in"><polyline points=""></polyline></svg>
+        <p class="muted small" id="spark-in-note"></p>
+      </article>
+      <article class="card third">
+        <div class="card-head"><h2 data-i18n="perf.out"></h2><span class="spacer"></span><strong id="p-out">–</strong></div>
+        <svg class="spark" id="spark-out" viewBox="0 0 100 56" preserveAspectRatio="none" role="img" data-i18n-aria="perf.out"><polyline points=""></polyline></svg>
+        <p class="muted small" id="spark-out-note"></p>
+      </article>
+      <article class="card third">
+        <div class="card-head"><h2 data-i18n="perf.memory"></h2><span class="spacer"></span><strong id="p-memory">–</strong></div>
+        <svg class="spark" id="spark-memory" viewBox="0 0 100 56" preserveAspectRatio="none" role="img" data-i18n-aria="perf.memory"><polyline points=""></polyline></svg>
+        <p class="muted small" id="spark-memory-note"></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="perf.process"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="perf.cpu"></dt><dd id="p-cpu">–</dd><span class="help muted small" data-i18n="perf.cpuHelp"></span></div>
+          <div><dt data-i18n="perf.heap"></dt><dd id="p-heap">–</dd><span class="help muted small" data-i18n="perf.heapHelp"></span></div>
+          <div><dt data-i18n="perf.bufferMemory"></dt><dd id="buffer-bytes">–</dd><span class="help muted small" data-i18n="perf.bufferHelp"></span></div>
+          <div><dt data-i18n="perf.uptime"></dt><dd id="p-uptime">–</dd><span class="help muted small" data-i18n="perf.uptimeHelp"></span></div>
+          <div><dt data-i18n="overview.uptime"></dt><dd id="p-stream">–</dd><span class="help muted small" data-i18n="perf.streamHelp"></span></div>
+          <div><dt data-i18n="perf.clamps"></dt><dd id="p-clamps">–</dd><span class="help muted small" data-i18n="perf.clampsHelp"></span></div>
+          <div><dt data-i18n="perf.resyncs"></dt><dd id="p-resyncs">–</dd><span class="help muted small" data-i18n="perf.resyncsHelp"></span></div>
+        </dl>
+        <div class="row"><span data-i18n="perf.capacity"></span><span class="spacer"></span><span class="muted" id="buffer-seconds"></span></div>
+        <div class="meter" role="presentation"><div id="buffer-bar"></div></div>
+        <p class="muted small" data-i18n="perf.gpu"></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="perf.destinations"></h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th data-i18n="platform.name"></th><th data-i18n="perf.state"></th><th data-i18n="platform.bitrate"></th>
+              <th data-i18n="perf.queue"></th><th data-i18n="platform.dropped"></th><th data-i18n="platform.reconnections"></th>
+            </tr></thead>
+            <tbody id="p-destinations"></tbody>
+          </table>
+        </div>
+        <p class="muted small" data-i18n="perf.queueHelp"></p>
+      </article>
+    </section>
+
+    <!-- Logs -->
+    <section class="page" data-name="logs">
+      <article class="card">
+        <div class="toolbar">
+          <input type="search" id="log-search" data-i18n-aria="logs.search" data-i18n-placeholder="logs.search">
+          <select id="log-level" data-i18n-aria="logs.level"><option value="all" data-i18n="logs.allLevels"></option><option value="problems" data-i18n="logs.problems"></option><option value="ERROR" data-i18n="level.ERROR"></option><option value="INFO" data-i18n="level.INFO"></option></select>
+          <select id="log-category" data-i18n-aria="logs.category"><option value="all" data-i18n="logs.allCategories"></option><option value="obs" data-i18n="category.obs"></option><option value="destinations" data-i18n="category.destinations"></option><option value="delay" data-i18n="category.delay"></option><option value="application" data-i18n="category.application"></option></select>
+          <label class="check"><input id="log-follow" type="checkbox" checked> <span data-i18n="logs.follow"></span></label>
+          <span class="spacer"></span>
+          <button type="button" id="log-copy"><span class="icon-host" data-icon="copy"></span><span data-i18n="action.copy"></span></button>
+          <button type="button" id="log-export"><span class="icon-host" data-icon="download"></span><span data-i18n="logs.export"></span></button>
+          <button type="button" id="log-clear"><span class="icon-host" data-icon="list-restart"></span><span data-i18n="logs.clear"></span></button>
+        </div>
+        <ul class="log" id="log-rows" role="listbox" aria-multiselectable="true" data-i18n-aria="nav.logs"></ul>
+        <p class="muted" id="log-empty" data-i18n="logs.empty" hidden></p>
+        <p class="muted small" data-i18n="logs.hint"></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="help.title"></h2>
+        <div>
+        <details><summary data-i18n="help.video"></summary><p class="muted" data-i18n="help.video.text"></p></details>
+        <details><summary data-i18n="help.port"></summary><p class="muted" data-i18n="help.port.text"></p></details>
+        <details><summary data-i18n="help.rejected"></summary><p class="muted" data-i18n="help.rejected.text"></p></details>
+        <details><summary data-i18n="help.network"></summary><p class="muted" data-i18n="help.network.text"></p></details>
+        <details><summary data-i18n="help.buffer"></summary><p class="muted" data-i18n="help.buffer.text"></p></details>
+        <details><summary data-i18n="help.transition"></summary><p class="muted" data-i18n="help.transition.text"></p></details>
+        <details><summary data-i18n="help.hotkeys"></summary><p class="muted" data-i18n="help.hotkeys.text"></p></details>
+        </div>
+      </article>
+    </section>
+
+    <!-- Settings -->
+    <section class="page" data-name="settings">
+      <form class="grid" id="settings-form" novalidate>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.general"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.general"></h2>
+          <label class="field"><span class="label" data-i18n="settings.language"></span>
+            <select id="s-language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option></select></label>
+          <label class="field"><span class="label" data-i18n="settings.theme"></span>
+            <select id="s-theme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select></label>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.startup"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.startup"></h2>
+          <label class="check" id="s-autostart-row"><input id="s-autostart" type="checkbox"> <span data-i18n="settings.autostart"></span></label>
+          <label class="check"><input id="s-minimized" type="checkbox"> <span data-i18n="settings.minimized"></span></label>
+          <label class="check"><input id="s-minimize-tray" type="checkbox"> <span data-i18n="settings.minimizeToTray"></span></label>
+          <label class="check"><input id="s-close-tray" type="checkbox"> <span data-i18n="settings.closeToTray"></span></label>
+          <p class="muted small" data-i18n="settings.closeHelp"></p>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.notificationsGroup"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.notificationsGroup"></h2>
+          <label class="check"><input id="s-notifications" type="checkbox"> <span data-i18n="settings.notifications"></span></label>
+          <label class="check"><input id="s-notify-delay" type="checkbox"> <span data-i18n="settings.notifyDelay"></span></label>
+          <label class="check"><input id="s-notify-connections" type="checkbox"> <span data-i18n="settings.notifyConnections"></span></label>
+          <label class="check"><input id="s-sounds" type="checkbox"> <span data-i18n="settings.sounds"></span></label>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.streaming"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.streaming"></h2>
+          <label class="field"><span class="label"><span data-i18n="settings.defaultDelay"></span></span><input id="s-default" type="number" min="1" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.protectionDelay"></span></span><input id="s-protection" type="number" min="1" required></label>
+          <label class="field"><span class="label" data-i18n="settings.presets"></span><input id="s-presets" required><span class="help" data-i18n="settings.presetsHelp"></span></label>
+          <label class="check"><input id="s-autooutputs" type="checkbox"> <span data-i18n="settings.autoOutputs"></span></label>
+          <p class="muted small" data-i18n="settings.autoOutputsHelp"></p>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.buffer"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.buffer"></h2>
+          <label class="field"><span class="label"><span data-i18n="settings.maxDelay"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.maxMemory"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxmemory" type="number" min="32" max="8192" required><span class="help" data-i18n="settings.maxMemoryHelp"></span></label>
+        </fieldset>
+        <fieldset class="card half">
+          <legend class="sr-only" data-i18n="settings.security"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.security"></h2>
+          <ul class="stack tight">
+            <li class="alert" data-tone="info"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="security.keys"></span></li>
+            <li class="alert" data-tone="info"><span class="icon-host" data-icon="hard-drive"></span><span data-i18n="security.local"></span></li>
+          </ul>
+        </fieldset>
+        <fieldset class="card ">
+          <legend class="sr-only" data-i18n="settings.advanced"></legend>
+          <h2 aria-hidden="true" data-i18n="settings.advanced"></h2>
+          <label class="field"><span class="label"><span data-i18n="settings.retryInitial"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-retry-initial" type="number" min="1" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.retryMax"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-retry-max" type="number" min="1" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.retryAttempts"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-retry-attempts" type="number" min="0" required></label>
+          <label class="field"><span class="label"><span data-i18n="settings.logLevel"></span> <span class="badge" data-i18n="settings.nextStart"></span></span>
+            <select id="s-loglevel"><option value="debug" data-i18n="level.DEBUG"></option><option value="info" data-i18n="level.INFO"></option><option value="warn" data-i18n="level.WARN"></option><option value="error" data-i18n="level.ERROR"></option></select></label>
+        </fieldset>
+        <p class="alert" data-tone="bad" id="s-error" role="alert" hidden></p>
+        <div class="savebar">
+          <button type="button" id="s-defaults"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+          <span class="spacer"></span>
+          <span class="tone-warn" id="s-dirty" data-i18n="settings.unsaved" role="status" hidden></span>
+          <button type="button" id="s-discard" data-i18n="settings.discard"></button>
+          <button type="submit" class="primary" data-i18n="action.save"></button>
+        </div>
       </form>
-      <div class="row">
-        <button class="primary" data-post="delay/enable">Enable delay</button>
-        <button data-post="delay/toggle">Toggle</button>
-        <button class="live" data-post="delay/disable">Return to live</button>
+    </section>
+
+    <!-- About -->
+    <section class="page" data-name="about">
+      <article class="card">
+        <div class="about-head">
+          <img src="icon.svg" alt="" width="72" height="72">
+          <div>
+            <h2>Live Delay Controller</h2>
+            <p class="muted"><span data-i18n="about.version"></span> <span id="version">–</span></p>
+          </div>
+        </div>
+        <p data-i18n="about.text"></p>
+        <p class="row">
+          <button type="button" class="primary" data-wizard-open><span class="icon-host" data-icon="list-restart"></span><span data-i18n="wizard.open"></span></button>
+          <button type="button" data-open="logs"><span class="icon-host" data-icon="info"></span><span data-i18n="help.title"></span></button>
+        </p>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="about.status"></h2>
+        <ul class="stack tight">
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="wizard.experimental"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="info"></span><span data-i18n="about.limits"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="radio"></span><span data-i18n="wizard.unvalidated"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="about.unsigned"></span></li>
+        </ul>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="about.licenses"></h2>
+        <p data-i18n="about.free"></p>
+        <p data-i18n="about.components"></p>
+        <p class="muted small" data-i18n="about.notices"></p>
+      </article>
+    </section>
+    </main>
+
+    <footer class="statusbar">
+      <span id="bar-engine"></span>
+      <span id="bar-obs"></span>
+      <span id="bar-destinations"></span>
+      <span id="bar-delay"></span>
+      <span class="spacer"></span>
+      <span><span class="icon-host" data-icon="hard-drive"></span><span data-i18n="bar.local"></span></span>
+    </footer>
+  </div>
+  <p class="alert" id="toast" role="status" data-tone="info" hidden></p>
+
+  <template id="tpl-hero">
+    <div>
+      <p class="state" role="status"><span class="icon-host" data-role="icon"></span><span data-role="mode"></span></p>
+      <p class="muted" data-role="description"></p>
+    </div>
+    <p class="figure"><strong data-role="applied">–</strong><span data-i18n="overview.enforced"></span></p>
+    <div class="wide meter" data-role="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-i18n-aria="overview.progress" hidden><div></div></div>
+    <dl class="wide stats">
+      <div><dt data-i18n="overview.requested"></dt><dd data-role="requested">–</dd></div>
+      <div><dt data-i18n="overview.onAir"></dt><dd data-role="air">–</dd></div>
+      <div><dt data-i18n="overview.protection"></dt><dd data-role="protection">–</dd></div>
+      <div><dt data-i18n="overview.receiving"></dt><dd data-role="receiving">–</dd></div>
+      <div><dt data-i18n="overview.buffered"></dt><dd data-role="buffer">–</dd></div>
+    </dl>
+  </template>
+
+  <template id="tpl-controls">
+    <div class="actions">
+      <button type="button" class="large primary" data-role="enable"><span class="icon-host" data-icon="timer"></span><span></span></button>
+      <button type="button" class="large shield" data-role="protect"><span class="icon-host"></span><span></span></button>
+      <button type="button" class="large caution" data-role="live" data-i18n-title="hint.live"><span class="icon-host" data-icon="radio"></span><span data-i18n="action.live"></span></button>
+    </div>
+    <div class="chips" data-role="presets" role="group" data-i18n-aria="delay.presets"></div>
+    <p class="muted small" data-role="limit" hidden></p>
+    <div class="row">
+      <button type="button" data-role="lower"><span class="icon-host" data-icon="minus"></span><span></span></button>
+      <button type="button" data-role="raise"><span class="icon-host" data-icon="plus"></span><span></span></button>
+      <span class="spacer"></span>
+      <form class="input-group" data-role="custom">
+        <input name="seconds" type="number" min="1" step="1" required data-i18n-aria="delay.custom" data-i18n-placeholder="delay.seconds">
+        <button type="submit" data-i18n="action.apply"></button>
+      </form>
+    </div>
+  </template>
+
+  <dialog id="wizard" aria-labelledby="w-title">
+    <div class="body">
+      <ul class="progress-steps" id="w-progress" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+      <div class="card-head"><h2 id="w-title"></h2><span class="spacer"></span><span class="muted small" id="w-count"></span></div>
+
+      <div class="stack" data-step="welcome">
+        <p data-i18n="wizard.intro"></p>
+        <ul class="stack tight">
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="check"></span><span data-i18n="wizard.free"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="hard-drive"></span><span data-i18n="wizard.local"></span></li>
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="wizard.experimental"></span></li>
+        </ul>
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="settings.language"></span>
+            <select id="w-language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option></select></label>
+          <label class="field"><span class="label" data-i18n="settings.theme"></span>
+            <select id="w-theme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select></label>
+        </div>
       </div>
-      <p class="hint">Adding delay replays what viewers already saw. Removing it skips the
-        buffered part for good. Changes apply on the next keyframe. While the mode is
-        <strong>BUFFERING</strong>, viewers still see the stream <strong>without</strong> the new delay.</p>
-    </section>
 
-    <section class="panel">
-      <h2>Buffer and resources</h2>
-      <dl class="figures">
-        <div><dt>Buffered</dt><dd id="buffered">0 s</dd></div>
-        <div><dt>Buffer memory</dt><dd id="buffer-bytes">0 MB</dd></div>
-        <div><dt>Process memory</dt><dd id="memory">–</dd></div>
-        <div><dt>CPU</dt><dd id="cpu">–</dd></div>
-        <div><dt>Incoming</dt><dd id="in">–</dd></div>
-        <div><dt>Outgoing</dt><dd id="out">–</dd></div>
-      </dl>
-      <div class="bar"><div id="buffer-bar"></div></div>
-      <p class="hint">OBS settings: Stream → Service “Custom”, Server <code id="server"></code>,
-        any stream key. Output → keyframe interval 2 s, H.264 and AAC. Leave OBS “Stream Delay” off.
-        No GPU is used by this application.</p>
-    </section>
+      <div class="stack" data-step="obs">
+        <p id="w-install"></p>
+        <div class="field">
+          <span class="label" data-i18n="obs.server"></span>
+          <div class="copy"><code id="w-server"></code><button type="button" id="w-copy"><span class="icon-host" data-icon="copy"></span><span data-i18n="action.copy"></span></button></div>
+        </div>
+        <ol class="steps"><li data-i18n="obs.step1"></li><li data-i18n="obs.step2"></li><li data-i18n="obs.step3"></li></ol>
+        <p class="alert small" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="obs.noDelay"></span></p>
+        <p class="muted small" data-i18n="wizard.noChanges"></p>
+        <p><span class="badge" id="w-video" role="status"></span></p>
+      </div>
 
-    <section class="panel wide">
-      <h2>Platforms</h2>
-      <table>
-        <thead><tr><th>Name</th><th>Server</th><th>Status</th><th>Bitrate</th><th>Uptime</th><th>Dropped</th><th></th></tr></thead>
-        <tbody id="platforms"></tbody>
-      </table>
+      <div class="stack" data-step="platforms">
+        <p data-i18n="wizard.platformsHelp"></p>
+        <ul class="rows" id="w-platforms"></ul>
+        <p><button type="button" id="w-add-platform"><span class="icon-host" data-icon="plus"></span><span data-i18n="platform.add"></span></button></p>
+        <p class="alert small" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="wizard.unvalidated"></span></p>
+      </div>
+
+      <div class="stack" data-step="delay">
+        <form class="stack" id="w-delay-form">
+          <div class="row">
+            <label class="field"><span class="label" data-i18n="settings.defaultDelay"></span><input id="w-default" type="number" min="1" required></label>
+            <label class="field"><span class="label" data-i18n="settings.protectionDelay"></span><input id="w-protection" type="number" min="1" required></label>
+          </div>
+          <label class="field"><span class="label" data-i18n="wizard.screenText"></span><textarea id="w-text" rows="2" maxlength="300"></textarea></label>
+        </form>
+        <p class="muted small" data-i18n="wizard.protectionHelp"></p>
+        <p class="muted small" data-i18n="wizard.memoryHelp"></p>
+      </div>
+
+      <div class="stack" data-step="hotkeys">
+        <p data-i18n="wizard.hotkeysHelp"></p>
+        <ul class="rows" id="w-hotkeys"></ul>
+        <p class="alert small" data-tone="warn" id="w-problems" hidden></p>
+      </div>
+
+      <div class="stack" data-step="test">
+        <p data-i18n="wizard.testHelp"></p>
+        <ul class="stack tight" aria-live="polite">
+          <li><span class="badge" id="w-test-engine"></span></li>
+          <li><span class="badge" id="w-test-safe"></span></li>
+          <li><span class="badge" id="w-test-video"></span></li>
+        </ul>
+        <p class="muted small" data-i18n="wizard.testStop"></p>
+      </div>
+
+      <div class="stack" data-step="done">
+        <ul class="rows" id="w-summary"></ul>
+        <p class="muted small" data-i18n="wizard.again"></p>
+      </div>
+
       <div class="row">
-        <button id="add-platform">Add platform</button>
+        <button type="button" class="quiet" data-wizard="skip" data-i18n="wizard.skip"></button>
         <span class="spacer"></span>
-        <button id="start-outputs">Start output</button>
-        <button class="danger" id="stop-outputs">Stop output</button>
-        <button class="danger solid" id="emergency">Emergency stop</button>
+        <button type="button" id="w-back" data-i18n="wizard.back"></button>
+        <button type="button" class="primary" id="w-next"></button>
       </div>
-    </section>
-  </main>
+    </div>
+  </dialog>
 
-  <dialog id="platform-dialog">
+  <div id="alerts-panel" popover role="dialog" aria-labelledby="alerts-title">
+    <h2 id="alerts-title" data-i18n="alerts.title"></h2>
+    <ul class="rows" id="alerts-list"></ul>
+    <button type="button" id="alerts-all" data-i18n="alerts.all"></button>
+  </div>
+
+  <dialog id="platform-dialog" aria-labelledby="dialog-title">
     <form id="platform-form" method="dialog">
-      <h2 id="dialog-title">Add platform</h2>
-      <label>Preset
-        <select id="preset">
-          <option value="">Custom RTMP/RTMPS</option>
-          <option value="rtmp://a.rtmp.youtube.com/live2" data-name="YouTube">YouTube Live</option>
-          <option value="rtmp://live.twitch.tv/app" data-name="Twitch">Twitch</option>
-          <option value="rtmps://live-api-s.facebook.com:443/rtmp" data-name="Facebook">Facebook Live</option>
-          <option value="" data-name="Kick">Kick (paste the server URL from your dashboard)</option>
-        </select>
-      </label>
-      <label>Name <input id="p-name" required maxlength="60"></label>
-      <label>Server URL <input id="p-url" required placeholder="rtmps://host/app" autocomplete="off"></label>
-      <label>Stream key <input id="p-key" type="password" autocomplete="off" spellcheck="false"></label>
-      <label class="check"><input id="p-reveal" type="checkbox"> Show key while typing</label>
-      <label class="check"><input id="p-enabled" type="checkbox" checked> Enabled</label>
-      <p class="hint">Preset addresses are common defaults; confirm them in the platform's own
-        dashboard. Keys are stored in Windows Credential Manager and are never sent back to this page.</p>
-      <p class="error" id="p-error" hidden></p>
+      <h2 id="dialog-title"></h2>
+      <div class="field" id="services-field">
+        <span class="label" data-i18n="platform.preset"></span>
+        <div class="chips" id="services" role="group" data-i18n-aria="platform.preset"></div>
+      </div>
+      <p class="alert small" data-tone="info"><span class="icon-host" data-icon="info"></span><span id="service-help"></span></p>
+      <label class="field"><span class="label" data-i18n="platform.name"></span><input id="p-name" required maxlength="60"></label>
+      <label class="field"><span class="label" data-i18n="platform.url"></span><input id="p-url" required placeholder="rtmps://servidor/app" autocomplete="off" spellcheck="false"></label>
+      <div class="field">
+        <label class="label" for="p-key" data-i18n="platform.key"></label>
+        <div class="input-group">
+          <input id="p-key" type="password" autocomplete="off" spellcheck="false">
+          <button type="button" class="icon-only" id="p-reveal" aria-pressed="false"><span class="icon-host" data-icon="eye"></span></button>
+        </div>
+        <span class="help" data-i18n="platform.hint"></span>
+      </div>
+      <label class="check"><input id="p-enabled" type="checkbox" checked> <span data-i18n="platform.enabled"></span></label>
+      <p class="alert" data-tone="bad" id="p-error" role="alert" hidden></p>
       <div class="row">
         <span class="spacer"></span>
-        <button type="button" id="p-cancel">Cancel</button>
-        <button type="submit" class="primary">Save</button>
+        <button type="button" id="p-cancel" data-i18n="action.cancel"></button>
+        <button type="submit" class="primary" data-i18n="action.save"></button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="confirm-dialog">
+  <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-text">
     <p id="confirm-text"></p>
     <form method="dialog" class="row">
       <span class="spacer"></span>
-      <button value="no" autofocus>Cancel</button>
-      <button value="yes" class="danger solid" id="confirm-yes">Confirm</button>
+      <button value="no" autofocus data-i18n="action.cancel"></button>
+      <button value="yes" class="danger solid" id="confirm-yes"></button>
     </form>
   </dialog>
 </body>

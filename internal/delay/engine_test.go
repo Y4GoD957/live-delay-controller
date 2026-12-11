@@ -33,6 +33,7 @@ type sim struct {
 	polling bool
 	size    int       // payload bytes per packet
 	slot    time.Time // nominal arrival of the next source frame
+	config  *media.Config
 	sent    []sent
 }
 
@@ -76,10 +77,11 @@ func (s *sim) run(d time.Duration) {
 			}
 			s.buf.Append(&media.Packet{
 				Kind: media.KindVideo, Session: s.session, DTS: s.dts, PTSOffset: offset,
-				Keyframe: key, Data: make([]byte, s.size), Arrival: s.now,
+				Keyframe: key, Data: make([]byte, s.size), Arrival: s.now, Config: s.config,
 			})
 			s.buf.Append(&media.Packet{
 				Kind: media.KindAudio, Session: s.session, DTS: s.dts, Data: make([]byte, s.size), Arrival: s.now,
+				Config: s.config,
 			})
 			s.dts += frame
 		}
@@ -454,4 +456,39 @@ func TestSetDelayRange(t *testing.T) {
 			t.Errorf("SetDelay(%v) = %v", d, err)
 		}
 	}
+}
+
+// Decoders and transcoders place frames on a grid of the frame rate. A cut that
+// lands between two grid positions makes them round neighbouring frames onto the
+// same one, dropping frames for the whole segment.
+func TestCutsStayOnTheFrameGrid(t *testing.T) {
+	s := defaultSim(t)
+	s.run(20 * time.Second)
+	// changes at instants unrelated to the frame boundaries
+	for i := range 12 {
+		s.set(time.Duration(3+i%4) * time.Second)
+		s.run(5*time.Second + time.Duration(i*13)*time.Millisecond)
+		s.set(0)
+		s.run(5*time.Second + time.Duration(i*7)*time.Millisecond)
+	}
+
+	var last time.Duration
+	seen := false
+	for i, f := range s.sent {
+		if f.Packet.Kind != media.KindVideo {
+			continue
+		}
+		pts := f.DTS + f.Packet.PTSOffset
+		if f.Packet.IsVideoKeyframe() && seen {
+			off := (pts - last) % frame
+			if off > 2*time.Millisecond && off < frame-2*time.Millisecond {
+				t.Fatalf("frame %d: keyframe lands %v off the grid", i, off)
+			}
+		}
+		if !seen || pts > last {
+			last, seen = pts, true
+		}
+	}
+	s.checkContinuity()
+	s.checkSync()
 }

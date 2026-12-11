@@ -22,12 +22,43 @@ localhost are refused.
 | POST   | `/api/delay/set`        | `{"seconds": 45}` (0 returns to live)  |
 | POST   | `/api/delay/disable`    |                                        |
 | POST   | `/api/delay/toggle`     |                                        |
+| POST   | `/api/delay/increase`   | next preset up                         |
+| POST   | `/api/delay/decrease`   | next preset down                       |
+| POST   | `/api/protection/enable`  | optional `{"seconds": 120}`          |
+| POST   | `/api/protection/disable` | keeps the delay                      |
+| POST   | `/api/protection/toggle`  |                                      |
+| GET    | `/api/transition`         |                                      |
+| PUT    | `/api/transition`         | transition screen settings           |
+| POST   | `/api/transition/preview` | settings; returns a PNG              |
 | GET    | `/api/platforms`        |                                        |
 | POST   | `/api/platforms`        | platform                               |
 | PUT    | `/api/platforms/{id}`   | platform; omit `streamKey` to keep it  |
 | DELETE | `/api/platforms/{id}`   |                                        |
+| POST   | `/api/platforms/{id}/test` | network and TLS check, publishes nothing |
+| GET    | `/api/settings`         |                                        |
+| PUT    | `/api/settings`         | settings; omitted fields are kept      |
+| GET    | `/api/hotkeys/problems` | shortcuts that could not be registered |
+| GET    | `/api/hotkeys/test`     | test mode state and received presses   |
+| PUT    | `/api/hotkeys/test`     | `{"enabled": true}`, ends by itself    |
+| GET    | `/api/obs`              | settings and connection status         |
+| PUT    | `/api/obs`              | settings; `password` is write-only     |
+| GET    | `/api/autostart`        |                                        |
+| PUT    | `/api/autostart`        | `{"enabled": true}`                    |
+| GET    | `/api/logs`             | recent records                         |
+| GET    | `/api/about`            |                                        |
 | POST   | `/api/outputs/start`    |                                        |
 | POST   | `/api/outputs/stop`     | `{"confirm": true}` (ends broadcast)   |
+| POST   | `/api/outputs/hold`     | `{"hold": true}`, see below            |
+| GET    | `/api/obs/install`      | whether OBS Studio was found           |
+| GET    | `/api/defaults`         | default settings and transition screen |
+| POST   | `/api/app/quit`         | exits; asks the user first when on air |
+
+Holding keeps the platforms from receiving anything while the OBS connection is
+tried, and `status.outputsHeld` reports it. It is refused while a broadcast runs.
+Releasing is refused while video is arriving or still draining from the buffer,
+because that would start publishing. The hold also ends 30 s after the incoming
+stream stops, or with `/api/outputs/start`. `/api/app/quit` answers `202` and is
+refused when the application runs without a tray.
 
 Platform body:
 
@@ -35,9 +66,32 @@ Platform body:
 { "name": "My server", "url": "rtmp://host/app", "streamKey": "...", "enabled": true }
 ```
 
-Stream keys are write-only: no response ever contains one.
+Stream keys and the OBS WebSocket password are write-only: no response ever
+contains one.
 
 Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
+
+## Metrics and profiling
+
+`/api/metrics` includes CPU (100 is one logical processor), working set
+(`memoryBytes`), `peakMemoryBytes`, `privateBytes`, goroutines, `uptimeSeconds`, allocation rates
+and, under `runtime`, the Go heap (live, retained, released, total), allocation
+counters, GC cycles and the longest GC pause.
+
+Go profiles are off by default. Starting the application with `-profiling` serves
+`heap`, `allocs`, `goroutine`, `mutex`, `block`, `threadcreate`, `profile` and
+`trace` under `/debug/pprof/`, on the same local address and behind the same
+token:
+
+```powershell
+$token = Get-Content "$env:APPDATA\LiveDelayController\api-token"
+Invoke-WebRequest http://127.0.0.1:8750/debug/pprof/heap -OutFile heap.pb.gz `
+  -Headers @{ Authorization = "Bearer $token" }
+go tool pprof -top bin\ldc.exe heap.pb.gz
+```
+
+A profile can contain fragments of memory. Do not publish one taken while real
+destinations are configured.
 
 ## Delay state
 
@@ -49,7 +103,12 @@ Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
   "progress": 1,
   "remainingSeconds": 0,
   "maxSeconds": 300,
-  "defaultSeconds": 30
+  "defaultSeconds": 30,
+  "protection": "protected",
+  "protectionSeconds": 120,
+  "covering": false,
+  "exposed": false,
+  "receiving": true
 }
 ```
 
@@ -58,23 +117,32 @@ Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 applied later: poll `state` or `appliedSeconds` before assuming viewers are
 delayed.
 
+## Stream sniping protection
+
+While protection is on, no gameplay younger than the requested delay leaves this
+computer. Until delayed gameplay is available the transition screen is sent, or
+nothing if the screen cannot be generated.
+
+| `protection`    | Meaning                                                      |
+|-----------------|--------------------------------------------------------------|
+| `disabled`      | not armed                                                    |
+| `arming`        | armed; delayed gameplay is not on air yet                    |
+| `protected`     | delayed gameplay is on air                                   |
+| `transitioning` | changing the delay while already protected                   |
+| `degraded`      | enforced, but a platform is not connected                    |
+| `error`         | the delay cannot be held; gameplay is withheld               |
+
+- `exposed`: the gameplay being sent is younger than requested (includes live).
+- `covering`: the transition screen is on air.
+- `receiving`: every enabled platform is connected.
+
+These describe what this computer sends. Platforms add their own latency, and
+content sent before arming cannot be recalled. Turning protection off keeps the
+delay; use `/api/delay/disable` to return to live.
+
 ## Integrations
 
-`scripts/ldc-control.ps1` wraps the delay routes and reads the token itself.
-
-**Elgato Stream Deck**: add a *System > Open* action, or any plugin able to run a
-command, with:
-
-```
-pwsh -NoProfile -WindowStyle Hidden -File C:\path\to\ldc-control.ps1 enable 60
-```
-
-**Streamer.bot**: add a *Core > System > Run a Program* sub-action with target
-`pwsh` and the same arguments.
-
-Use `powershell` instead of `pwsh` if PowerShell 7 is not installed.
-
-These two setups have not been tested with the actual products yet.
+See [integrations](integrations.md) for Stream Deck and Streamer.bot.
 
 **curl**:
 

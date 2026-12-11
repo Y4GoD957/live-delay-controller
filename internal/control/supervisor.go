@@ -57,13 +57,16 @@ func (c *Controller) Supervise(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
+			// deciding and starting under the lock: a hold requested meanwhile
+			// must not be overtaken by a start decided before it
 			c.mu.Lock()
-			held := c.held
+			next := decide(now, c.pipeline.LastFrame(), c.pipeline.Ingest.Status().Publishing, c.pipeline.Outputs.Running(), c.held)
+			if next == actionStart {
+				c.pipeline.Outputs.Start()
+			}
 			c.mu.Unlock()
 
-			switch decide(now, c.pipeline.LastFrame(), c.pipeline.Ingest.Status().Publishing, c.pipeline.Outputs.Running(), held) {
-			case actionStart:
-				c.pipeline.Outputs.Start()
+			switch next {
 			case actionStop:
 				c.pipeline.Outputs.Stop()
 				c.setHeld(false)

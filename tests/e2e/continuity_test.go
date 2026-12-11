@@ -321,7 +321,7 @@ func TestDelayChangesKeepOutputSessionsConnected(t *testing.T) {
 	time.Sleep(time.Second) // let it listen
 
 	h.add("recorder", rec.url())
-	h.add("ffmpeg", "rtmp://"+ffmpegShim(t, addr)+"/live")
+	h.add("ffmpeg", "rtmp://"+addr+"/live") // direct, see issue #3
 	h.pipeline.Outputs.Start()
 	h.publish()
 

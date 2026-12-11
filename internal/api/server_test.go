@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -45,7 +46,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, handler: Handler(c, token, nil), path: path, store: store}
+	return &fixture{t: t, handler: Handler(c, token, nil, Extras{}), path: path, store: store}
 }
 
 func (f *fixture) do(method, path, body, auth string) (int, string) {
@@ -170,4 +171,85 @@ func TestStoppingOutputsRequiresConfirmation(t *testing.T) {
 		t.Error("outputs stopped without confirmation")
 	}
 	f.expect(200, "POST", "/api/outputs/stop", `{"confirm":true}`)
+}
+
+func TestSettingsAndProtectionRoutes(t *testing.T) {
+	f := newFixture(t)
+
+	if got := f.expect(200, "POST", "/api/protection/enable", `{"seconds": 60}`); !strings.Contains(got, `"protection":"arming"`) {
+		t.Errorf("protect = %s", got)
+	}
+	if got := f.expect(200, "POST", "/api/delay/decrease", ""); !strings.Contains(got, `"requestedSeconds":30`) {
+		t.Errorf("decrease = %s", got)
+	}
+	if got := f.expect(200, "POST", "/api/delay/increase", ""); !strings.Contains(got, `"requestedSeconds":60`) {
+		t.Errorf("increase = %s", got)
+	}
+	if got := f.expect(200, "POST", "/api/protection/toggle", ""); !strings.Contains(got, `"protection":"disabled"`) {
+		t.Errorf("toggle = %s", got)
+	}
+
+	if got := f.expect(200, "PUT", "/api/settings", `{"defaultDelaySeconds": 45}`); !strings.Contains(got, `"defaultDelaySeconds":45`) {
+		t.Errorf("settings = %s", got)
+	}
+	f.expect(400, "PUT", "/api/settings", `{"defaultDelaySeconds": 100000}`)
+	f.expect(400, "PUT", "/api/settings", `{"hotkeys": [{"keys": "F6", "action": "format-disk"}]}`)
+	f.expect(400, "PUT", "/api/transition", `{"backgroundColor": "red"}`)
+	if got := f.expect(200, "POST", "/api/transition/preview", `{"text": "x"}`); !strings.HasPrefix(got, "\x89PNG") {
+		t.Error("preview is not a PNG")
+	}
+	f.expect(404, "POST", "/api/platforms/missing/test", "")
+	f.expect(200, "GET", "/api/logs", "")
+	f.expect(200, "GET", "/api/autostart", "")
+	f.expect(400, "PUT", "/api/autostart", `{"enabled": true}`)
+}
+
+func TestProfilingIsOffByDefaultAndNeedsTheToken(t *testing.T) {
+	get := func(h http.Handler, token string) int {
+		r := httptest.NewRequest("GET", "http://127.0.0.1/debug/pprof/heap", nil)
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	off := Handler(nil, "secret-token", nil, Extras{})
+	if code := get(off, "secret-token"); code != http.StatusNotFound {
+		t.Errorf("profiles served while off: %d", code)
+	}
+	on := Handler(nil, "secret-token", nil, Extras{Profiling: true})
+	if code := get(on, ""); code != http.StatusUnauthorized {
+		t.Errorf("without token: %d", code)
+	}
+	if code := get(on, "secret-token"); code != http.StatusOK {
+		t.Errorf("with token: %d", code)
+	}
+}
+
+func TestOBSInstallReport(t *testing.T) {
+	for path, want := range map[string]string{"": `{"found":false,"path":""}`, `C:\obs`: `{"found":true,"path":"C:\\obs"}`} {
+		h := Handler(nil, "secret-token", nil, Extras{FindOBS: func() string { return path }})
+		r := httptest.NewRequest("GET", "http://127.0.0.1/api/obs/install", nil)
+		r.Header.Set("Authorization", "Bearer secret-token")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if got := strings.TrimSpace(w.Body.String()); got != want {
+			t.Errorf("%q: %s, want %s", path, got, want)
+		}
+	}
+}
+
+func TestDefaultPreferencesCanBeSavedAgain(t *testing.T) {
+	f := newFixture(t)
+	var body struct {
+		Settings   json.RawMessage `json:"settings"`
+		Transition json.RawMessage `json:"transition"`
+	}
+	if err := json.Unmarshal([]byte(f.expect(200, "GET", "/api/defaults", "")), &body); err != nil {
+		t.Fatal(err)
+	}
+	f.expect(200, "PUT", "/api/settings", string(body.Settings))
+	f.expect(200, "PUT", "/api/transition", string(body.Transition))
 }

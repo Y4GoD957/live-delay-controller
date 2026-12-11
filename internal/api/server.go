@@ -14,6 +14,7 @@ import (
 
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 )
 
@@ -22,12 +23,35 @@ const maxBody = 16 << 10
 type server struct {
 	control *control.Controller
 	token   string
+	extras  Extras
+}
+
+// Autostart turns starting with the operating system on and off.
+type Autostart interface {
+	Enabled() (bool, error)
+	Set(bool) error
+}
+
+// Extras are the parts of the API provided by the application around the
+// pipeline. Any of them may be left empty.
+type Extras struct {
+	Version string
+	Logs    func() []logring.Entry
+	// Quit asks the application to exit; it confirms with the user first when
+	// that would cut a broadcast.
+	Quit func()
+	// FindOBS returns where OBS Studio is installed, or "".
+	FindOBS   func() string
+	Autostart Autostart
+	// Profiling serves Go profiles under /debug/pprof, behind the token. For
+	// development; off unless asked for.
+	Profiling bool
 }
 
 // Handler serves the API and, if ui is not nil, the static interface.
 // Every /api route except health requires the bearer token.
-func Handler(c *control.Controller, token string, ui fs.FS) http.Handler {
-	s := &server{control: c, token: token}
+func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.Handler {
+	s := &server{control: c, token: token, extras: extras}
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/status", s.get(func() any { return c.Status() }))
@@ -39,15 +63,64 @@ func Handler(c *control.Controller, token string, ui fs.FS) http.Handler {
 	api.HandleFunc("POST /api/delay/set", s.set)
 	api.HandleFunc("POST /api/delay/disable", s.delayAction(c.Disable))
 	api.HandleFunc("POST /api/delay/toggle", s.delayAction(c.Toggle))
+	api.HandleFunc("POST /api/protection/enable", s.protect)
+	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
+	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
+		if extras.Quit == nil {
+			writeError(w, http.StatusBadRequest, "quitting is not supported here")
+			return
+		}
+		// answered first: the confirmation may wait for the user
+		go extras.Quit()
+		w.WriteHeader(http.StatusAccepted)
+	})
+	api.HandleFunc("GET /api/defaults", s.get(func() any { return control.DefaultPreferences() }))
+	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
+	api.HandleFunc("PUT /api/transition", s.setTransition)
+	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
+	api.HandleFunc("POST /api/delay/increase", s.delayAction(func() error { return c.Step(1) }))
+	api.HandleFunc("POST /api/delay/decrease", s.delayAction(func() error { return c.Step(-1) }))
+	api.HandleFunc("GET /api/settings", s.get(func() any { return c.Settings() }))
+	api.HandleFunc("PUT /api/settings", s.setSettings)
+	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
+	api.HandleFunc("GET /api/hotkeys/test", s.get(func() any { return c.HotkeyTest() }))
+	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
+	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
+	api.HandleFunc("GET /api/logs", s.get(func() any {
+		if extras.Logs == nil {
+			return []logring.Entry{}
+		}
+		return extras.Logs()
+	}))
+	api.HandleFunc("GET /api/autostart", s.autostart)
+	api.HandleFunc("PUT /api/autostart", s.setAutostart)
+	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
+	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
+	api.HandleFunc("PUT /api/obs", s.setOBS)
+	api.HandleFunc("GET /api/obs/install", s.get(func() any {
+		path := ""
+		if extras.FindOBS != nil {
+			path = extras.FindOBS()
+		}
+		return map[string]any{"found": path != "", "path": path}
+	}))
 	api.HandleFunc("POST /api/platforms", s.createPlatform)
 	api.HandleFunc("PUT /api/platforms/{id}", s.updatePlatform)
 	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
 	api.HandleFunc("POST /api/outputs/start", s.startOutputs)
 	api.HandleFunc("POST /api/outputs/stop", s.stopOutputs)
+	api.HandleFunc("POST /api/outputs/hold", s.holdOutputs)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
 	mux.Handle("/api/", s.authenticated(api))
+	if extras.Profiling {
+		mux.Handle("/debug/pprof/", s.authenticated(profiles()))
+	} else {
+		// otherwise the interface file server would answer for these paths
+		mux.Handle("/debug/", http.NotFoundHandler())
+	}
 	if ui != nil {
 		mux.Handle("/", http.FileServerFS(ui))
 	}
@@ -68,7 +141,7 @@ func secured(next http.Handler) http.Handler {
 		}
 
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
@@ -173,6 +246,132 @@ func (s *server) set(w http.ResponseWriter, r *http.Request) {
 	s.delayAction(func() error { return s.control.SetDelay(body.duration()) })(w, r)
 }
 
+func (s *server) protect(w http.ResponseWriter, r *http.Request) {
+	var body delayBody
+	if !decode(w, r, &body) {
+		return
+	}
+	var d time.Duration // zero keeps the current delay or the configured one
+	if body.Seconds != nil {
+		if *body.Seconds <= 0 {
+			writeError(w, http.StatusBadRequest, "seconds must be positive")
+			return
+		}
+		d = body.duration()
+	}
+	s.delayAction(func() error { return s.control.Protect(d) })(w, r)
+}
+
+func (s *server) setTransition(w http.ResponseWriter, r *http.Request) {
+	t := s.control.Transition()
+	if !decode(w, r, &t) {
+		return
+	}
+	if err := s.control.SetTransition(t); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
+func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
+	t := s.control.Transition()
+	if !decode(w, r, &t) {
+		return
+	}
+	image, err := s.control.TransitionPreview(t)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	// the client is gone if this fails; there is nothing left to do
+	_, _ = w.Write(image)
+}
+
+func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.Settings() // omitted fields keep their value
+	if !decode(w, r, &settings) {
+		return
+	}
+	if err := s.control.SetSettings(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.Settings())
+}
+
+func (s *server) setOBS(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.OBS() // omitted fields keep their value
+	if !decode(w, r, &settings) {
+		return
+	}
+	if err := s.control.SetOBS(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.OBS())
+}
+
+type autostartBody struct {
+	Supported bool `json:"supported"`
+	Enabled   bool `json:"enabled"`
+}
+
+func (s *server) autostart(w http.ResponseWriter, _ *http.Request) {
+	if s.extras.Autostart == nil {
+		writeJSON(w, http.StatusOK, autostartBody{})
+		return
+	}
+	enabled, err := s.extras.Autostart.Enabled()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, autostartBody{Supported: true, Enabled: enabled})
+}
+
+func (s *server) setHotkeyTest(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	s.control.SetHotkeyTest(body.Enabled)
+	writeJSON(w, http.StatusOK, s.control.HotkeyTest())
+}
+
+func (s *server) setAutostart(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if s.extras.Autostart == nil {
+		writeError(w, http.StatusBadRequest, "starting with the system is not supported here")
+		return
+	}
+	if err := s.extras.Autostart.Set(body.Enabled); err != nil {
+		fail(w, err)
+		return
+	}
+	s.autostart(w, r)
+}
+
+func (s *server) testPlatform(w http.ResponseWriter, r *http.Request) {
+	elapsed, err := s.control.TestPlatform(r.Context(), r.PathValue("id"))
+	switch {
+	case errors.Is(err, output.ErrNotFound):
+		fail(w, err)
+	case err != nil:
+		writeJSON(w, http.StatusOK, map[string]any{"reachable": false, "error": err.Error()})
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"reachable": true, "milliseconds": elapsed.Milliseconds()})
+	}
+}
+
 func (s *server) createPlatform(w http.ResponseWriter, r *http.Request) {
 	var in control.PlatformInput
 	if !decode(w, r, &in) {
@@ -210,6 +409,20 @@ func (s *server) deletePlatform(w http.ResponseWriter, r *http.Request) {
 func (s *server) startOutputs(w http.ResponseWriter, _ *http.Request) {
 	s.control.StartOutputs()
 	writeJSON(w, http.StatusOK, map[string]bool{"running": true})
+}
+
+func (s *server) holdOutputs(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Hold bool `json:"hold"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := s.control.HoldOutputs(body.Hold); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"held": body.Hold})
 }
 
 // stopOutputs ends the broadcast on every platform, so it demands confirmation.

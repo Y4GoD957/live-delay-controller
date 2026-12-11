@@ -1,4 +1,8 @@
 // Command ldc runs the Live Delay Controller.
+//
+// "ldc" starts the engine with its tray icon and window. "ldc ui" shows only the
+// window, in its own process, so that closing or crashing it never touches the
+// broadcast.
 package main
 
 import (
@@ -13,6 +17,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -26,52 +31,214 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
-	"github.com/Y4GoD957/live-delay-controller/internal/hotkeys"
+	"github.com/Y4GoD957/live-delay-controller/internal/desktop"
 	"github.com/Y4GoD957/live-delay-controller/internal/ingest"
+	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
+	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/web"
 )
 
+// version is set by release builds with -ldflags "-X main.version=...".
+var version = "dev"
+
 const (
+	appName     = "Live Delay Controller"
 	maxLogBytes = 5 << 20
+	logEntries  = 500
 	// gcPercent keeps heap headroom small: the buffer is large, long lived and
 	// free of pointers, so collecting more often is cheap.
 	gcPercent = 25
 )
 
+type options struct {
+	config    string
+	noWindow  bool
+	minimized bool
+	noTray    bool
+	noHotkeys bool
+	page      string
+	profiling bool
+}
+
 func main() {
-	if err := run(); err != nil {
+	args := os.Args[1:]
+	ui := len(args) > 0 && args[0] == "ui"
+	if ui {
+		args = args[1:]
+	}
+
+	var o options
+	flags := flag.NewFlagSet("ldc", flag.ExitOnError)
+	flags.StringVar(&o.config, "config", "", "settings file (default: per-user directory)")
+	flags.BoolVar(&o.noWindow, "no-window", false, "do not open the window")
+	flags.BoolVar(&o.minimized, "minimized", false, "start in the tray without opening the window")
+	flags.BoolVar(&o.noTray, "no-tray", false, "run without tray icon, window or dialogs")
+	flags.BoolVar(&o.noHotkeys, "no-hotkeys", false, "do not register global hotkeys")
+	flags.StringVar(&o.page, "page", "", "page the window opens on (with ui)")
+	flags.BoolVar(&o.profiling, "profiling", false, "serve Go profiles on the local API, behind the token (development)")
+	showVersion := flags.Bool("version", false, "print the version")
+	remove := flags.Bool("remove-data", false, "delete settings, logs and stored keys, then exit (used by the uninstaller)")
+	_ = flags.Parse(args) // ExitOnError
+
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+
+	err := resolveConfig(&o)
+	if err == nil {
+		if *remove {
+			err = removeData(o.config)
+		} else if ui {
+			err = runWindow(o.config, o.page)
+		} else {
+			err = run(o)
+		}
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
+		if !o.noTray {
+			desktop.Alert(appName, err.Error())
+		}
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	configPath := flag.String("config", "", "settings file (default: per-user directory)")
-	noBrowser := flag.Bool("no-browser", false, "do not open the dashboard")
-	noHotkeys := flag.Bool("no-hotkeys", false, "do not register global hotkeys")
-	flag.Parse()
-
-	if *configPath == "" {
+func resolveConfig(o *options) error {
+	if o.config == "" {
 		dir, err := config.DefaultDir()
 		if err != nil {
 			return err
 		}
-		*configPath = filepath.Join(dir, "config.json")
+		o.config = filepath.Join(dir, "config.json")
 	}
-	dir := filepath.Dir(*configPath)
+	path, err := filepath.Abs(o.config)
+	o.config = path
+	return err
+}
 
-	cfg, err := config.Load(*configPath)
+func dashboardURL(address, token, page string) string {
+	u := "http://" + address + "/#token=" + token
+	if page != "" {
+		u += "&page=" + page
+	}
+	return u
+}
+
+// runWindow shows the interface of a running engine.
+func runWindow(configPath, page string) error {
+	cfg, err := config.Load(configPath)
 	if err != nil {
 		return err
 	}
-	log, closeLog, err := newLogger(filepath.Join(dir, "logs", "ldc.log"), cfg.LogLevel)
+	dir := filepath.Dir(configPath)
+	release, first, err := desktop.Instance(configPath + "|window")
+	if err != nil {
+		return err
+	}
+	if !first {
+		desktop.FocusWindow(appName)
+		return nil
+	}
+	defer release()
+
+	// read from the file, so the token never appears on a command line
+	token, err := loadToken(filepath.Join(dir, "api-token"))
+	if err != nil {
+		return fmt.Errorf("API token: %w", err)
+	}
+	state := filepath.Join(dir, "window.json")
+	if page == "" && desktop.LoadWindowState(state).Compact {
+		page = "compact"
+	}
+	address := dashboardURL(cfg.APIAddress, token, page)
+	// read again at the time of use: the settings may change while it is open
+	preference := func(read func(config.Interface) bool) bool {
+		current, err := config.Load(configPath)
+		return err == nil && read(current.Interface)
+	}
+	err = desktop.Window{
+		Title:          appName,
+		URL:            address,
+		DataDir:        filepath.Join(dir, "webview2"),
+		StateFile:      state,
+		MinimizeToTray: func() bool { return preference(func(i config.Interface) bool { return i.MinimizeToTray }) },
+		Closed: func() {
+			if preference(func(i config.Interface) bool { return !i.CloseToTray }) {
+				requestQuit(cfg.APIAddress, token)
+			}
+		},
+	}.Run()
+	if errors.Is(err, desktop.ErrNoWebView) {
+		return openBrowser(address)
+	}
+	return err
+}
+
+// requestQuit asks the running engine to exit. If it is already gone there is
+// nothing to do.
+func requestQuit(address, token string) {
+	req, err := http.NewRequest(http.MethodPost, "http://"+address+"/api/app/quit", nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+	if err == nil {
+		res.Body.Close()
+	}
+}
+
+// openWindow starts the window process, or brings an open window forward.
+func openWindow(configPath, page string) error {
+	if desktop.FocusWindow(appName) {
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(exe, "ui", "-config", configPath, "-page", url.QueryEscape(page))
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("open window: %w", err)
+	}
+	return cmd.Process.Release()
+}
+
+func run(o options) error {
+	release, first, err := desktop.Instance(o.config)
+	if err != nil {
+		return err
+	}
+	if !first {
+		if o.noTray {
+			return errors.New("the controller is already running with these settings")
+		}
+		return openWindow(o.config, "") // starting it again just shows it
+	}
+	defer release()
+	// the installer and uninstaller wait for this to disappear
+	unmark, err := desktop.Marker("LiveDelayControllerRunning")
+	if err != nil {
+		return err
+	}
+	defer unmark()
+
+	dir := filepath.Dir(o.config)
+	cfg, err := config.Load(o.config)
+	if err != nil {
+		return err
+	}
+	ring := logring.New(logEntries)
+	log, closeLog, err := newLogger(filepath.Join(dir, "logs", "ldc.log"), cfg.LogLevel, ring)
 	if err != nil {
 		return err
 	}
 	defer closeLog()
 	debug.SetGCPercent(gcPercent)
+	log.Info("starting", "version", version)
 
 	store, err := secrets.System()
 	if err != nil {
@@ -82,10 +249,19 @@ func run() error {
 		return fmt.Errorf("API token: %w", err)
 	}
 
+	style, err := cfg.Transition.Style()
+	if err != nil {
+		// a missing logo must not keep the protection screen from working
+		log.Warn("transition screen: using the default appearance", "error", err)
+		style = slate.DefaultStyle()
+	}
+
 	pipeline := app.New(app.Options{
-		Ingest:   ingest.Config{App: cfg.IngestApp},
-		MaxDelay: time.Duration(cfg.MaxDelaySeconds) * time.Second,
-		MaxBytes: int64(cfg.MaxBufferMB) << 20,
+		Cover:        app.SlateCover(style, log),
+		StartupCover: cfg.Transition.Startup,
+		Ingest:       ingest.Config{App: cfg.IngestApp},
+		MaxDelay:     time.Duration(cfg.MaxDelaySeconds) * time.Second,
+		MaxBytes:     int64(cfg.MaxBufferMB) << 20,
 		Retry: output.Policy{
 			InitialBackoff: time.Duration(cfg.RetryInitialSeconds) * time.Second,
 			MaxBackoff:     time.Duration(cfg.RetryMaxSeconds) * time.Second,
@@ -93,14 +269,14 @@ func run() error {
 		},
 		Logger: log,
 	})
-	controller, err := control.New(pipeline, cfg, *configPath, store)
+	controller, err := control.New(pipeline, cfg, o.config, store)
 	if err != nil {
 		return err
 	}
 
 	ingestListener, err := net.Listen("tcp", cfg.IngestAddress)
 	if err != nil {
-		return fmt.Errorf("ingest %s (is the controller or another RTMP server already running?): %w", cfg.IngestAddress, err)
+		return fmt.Errorf("ingest %s (is another RTMP server running?): %w", cfg.IngestAddress, err)
 	}
 	apiListener, err := net.Listen("tcp", cfg.APIAddress)
 	if err != nil {
@@ -116,8 +292,28 @@ func run() error {
 	defer stop()
 	go controller.Sample(ctx)
 	go controller.Supervise(ctx)
+	go controller.RunOBS(ctx)
 
-	server := newHTTPServer(controller, token, ui, log)
+	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
+	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling}
+	if o.profiling {
+		runtime.SetMutexProfileFraction(100)
+		runtime.SetBlockProfileRate(int(time.Millisecond))
+		log.Info("profiling enabled")
+	}
+	if runtime.GOOS == "windows" {
+		extras.Autostart = autostart
+	}
+	var tray *tray
+	if !o.noTray {
+		tray = newTray(controller, o.config, stop, log)
+		extras.Quit = func() {
+			if ctx.Err() == nil {
+				tray.exit()
+			}
+		}
+	}
+	server := newHTTPServer(api.Handler(controller, token, ui, extras), log)
 	serveErr := make(chan error, 1)
 	go func() {
 		if err := server.Serve(apiListener); !errors.Is(err, http.ErrServerClosed) {
@@ -126,27 +322,41 @@ func run() error {
 		}
 	}()
 
-	if !*noHotkeys {
-		bindings, problems := bindHotkeys(cfg.Hotkeys, controller, log)
-		listener, conflicts := hotkeys.Listen(ctx, bindings)
-		defer listener.Wait()
-		for _, p := range append(problems, conflicts...) {
-			log.Warn("hotkey not registered", "error", p)
-		}
+	if !o.noHotkeys {
+		keys := &shortcuts{ctx: ctx, controller: controller, log: log}
+		controller.UseHotkeys(keys.apply)
+		defer keys.close()
 	}
 
-	// printed, never logged: the address carries the token
-	dashboard := "http://" + apiListener.Addr().String() + "/#token=" + token
-	fmt.Printf("\nOBS server:  rtmp://%s/%s   (any stream key)\nDashboard:   %s\nSettings:    %s\nPress Ctrl+C to stop. This ends the broadcast.\n\n",
-		cfg.IngestAddress, cfg.IngestApp, dashboard, *configPath)
-	if !*noBrowser {
-		if err := openBrowser(dashboard); err != nil {
-			log.Warn("could not open the browser", "error", err)
+	trayDone := make(chan struct{})
+	if o.noTray {
+		close(trayDone)
+		// printed, never logged: the address carries the token
+		fmt.Printf("\nOBS server:  rtmp://%s/%s   (any stream key)\nDashboard:   %s\nSettings:    %s\nPress Ctrl+C to stop. This ends the broadcast.\n\n",
+			cfg.IngestAddress, cfg.IngestApp, dashboardURL(apiListener.Addr().String(), token, ""), o.config)
+	} else {
+		ring.OnEntry(tray.logged)
+		go tray.watch(ctx)
+		go func() {
+			defer close(trayDone)
+			if err := tray.icon.Run(ctx); err != nil {
+				log.Error("tray icon unavailable", "error", err)
+				stop() // without it there would be no way to quit
+			}
+		}()
+		if !o.noWindow && !o.minimized && !cfg.Interface.StartMinimized {
+			if err := openWindow(o.config, ""); err != nil {
+				log.Warn("could not open the window", "error", err)
+			}
 		}
 	}
 
 	runErr := pipeline.Run(ctx, ingestListener)
 	stop()
+	<-trayDone
+	if !o.noTray {
+		desktop.CloseWindow(appName)
+	}
 
 	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -158,52 +368,30 @@ func run() error {
 		runErr = errors.Join(runErr, err)
 	default:
 	}
+	log.Info("stopped")
 	return runErr
 }
 
-func newHTTPServer(c *control.Controller, token string, ui fs.FS, log *slog.Logger) *http.Server {
+func newHTTPServer(handler http.Handler, log *slog.Logger) *http.Server {
 	return &http.Server{
-		Handler:           api.Handler(c, token, ui),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
+		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       time.Minute,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 }
 
-func bindHotkeys(keys []config.Hotkey, c *control.Controller, log *slog.Logger) (bindings []hotkeys.Binding, problems []error) {
-	for _, h := range keys {
-		if h.Keys == "" {
-			continue // disabled
-		}
-		combo, err := hotkeys.Parse(h.Keys)
-		if err != nil {
-			problems = append(problems, err)
-			continue
-		}
+// optional ignores write errors: a windowed program has no standard error.
+type optional struct{ w io.Writer }
 
-		var action func() error
-		switch h.Action {
-		case "enable":
-			action = func() error { return c.Enable(time.Duration(h.Seconds) * time.Second) }
-		case "disable":
-			action = c.Disable
-		default:
-			action = c.Toggle
-		}
-		bindings = append(bindings, hotkeys.Binding{Combo: combo, Label: h.Keys, Action: func() {
-			if err := action(); err != nil {
-				log.Warn("hotkey failed", "keys", h.Keys, "error", err)
-				return
-			}
-			log.Info("hotkey", "keys", h.Keys, "action", h.Action)
-		}})
-	}
-	return bindings, problems
+func (o optional) Write(p []byte) (int, error) {
+	_, _ = o.w.Write(p)
+	return len(p), nil
 }
 
-func newLogger(path, level string) (*slog.Logger, func(), error) {
+func newLogger(path, level string, ring *logring.Ring) (*slog.Logger, func(), error) {
 	var l slog.Level
 	if err := l.UnmarshalText([]byte(strings.ToUpper(level))); err != nil {
 		return nil, nil, fmt.Errorf("logLevel %q: %w", level, err)
@@ -220,8 +408,8 @@ func newLogger(path, level string) (*slog.Logger, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	handler := slog.NewTextHandler(io.MultiWriter(os.Stderr, f), &slog.HandlerOptions{Level: l})
-	return slog.New(handler), func() { f.Close() }, nil
+	handler := slog.NewTextHandler(io.MultiWriter(f, optional{os.Stderr}), &slog.HandlerOptions{Level: l})
+	return slog.New(ring.Handler(handler)), func() { f.Close() }, nil
 }
 
 // loadToken returns the API token, creating it on first run.
