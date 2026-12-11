@@ -194,6 +194,8 @@ pairing protocol for plugins, persistence of "last used" is rate limited (once a
 profile folder's. **#48 new evidence:** alpha.3 step L (5 h 30) failed with the same signature as E (33425
 lines in two clusters tied to long protection entries); commented on #48; both failed artifacts kept.
 
+Native (dev build, SendInput): killing the window process while a window command is pending leaves the engine and delay untouched, the answer is never 200-for-unrun (409/504 accepted, 200 only if it was acknowledged first), the next window starts at the overview and still follows later commands. Relates to #24 as lifecycle coverage only; it does not explain the exit flakiness.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
