@@ -15,6 +15,8 @@ re-encoded and no output session is restarted.
 > it on a private or unlisted broadcast first. See
 > [compatibility](docs/compatibility.md) and [ROADMAP.md](ROADMAP.md).
 
+![Overview with protection active](docs/images/after/overview-protected.png)
+
 ## What works
 
 - Enable, disable and change delay during a stream (presets or custom)
@@ -22,8 +24,8 @@ re-encoded and no output session is restarted.
   transition screen while it accumulates
 - Several destinations at once, each with its own queue and reconnection
 - RTMP and RTMPS
-- Window with Portuguese and English interface, tray icon, global hotkeys, local
-  HTTP API
+- Window with a setup assistant, compact mode, dark and light themes, Portuguese
+  and English, tray icon, global hotkeys and local HTTP API
 - OBS WebSocket status and optional per-scene rules
 - Stream keys and passwords kept in Windows Credential Manager
 
@@ -40,9 +42,9 @@ sent instead.
 
 Requires Windows 10 or 11 with the WebView2 runtime (included in Windows 11).
 See [installation](docs/install.md), [OBS setup](docs/obs-setup.md) and [troubleshooting](docs/troubleshooting.md).
-No release is published yet. Build the installer and portable ZIP with
-[`scripts/package.ps1`](docs/releasing.md), or run from source with Go 1.26 or
-newer:
+Download the installer or the portable ZIP from the repository's **Releases**
+page. They are experimental pre-releases and are not code signed. To run from
+source instead, with Go 1.26 or newer:
 
 ```powershell
 winget install GoLang.Go
@@ -134,6 +136,7 @@ See [docs/api.md](docs/api.md) for the API, Stream Deck and Streamer.bot.
 ```powershell
 go test ./internal/...                  # unit tests
 go test -v -timeout 10m ./tests/e2e     # streaming tests, needs FFmpeg
+go test -v ./tests/ui                   # interface tests, needs Edge and FFmpeg
 .\scripts\benchmark.ps1                 # resource measurements
 ```
 

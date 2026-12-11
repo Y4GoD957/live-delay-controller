@@ -3,15 +3,15 @@
 Versão alfa, para testes controlados. Nenhuma plataforma real foi testada: não
 use numa transmissão importante.
 
-As imagens são capturas do executável `0.1.0-alpha.1` em uma instância de teste,
-sem OBS conectado e sem plataformas.
+As imagens são capturas do executável `0.1.0-alpha.2` em uma instância de teste,
+com vídeo sintético e destinos locais de teste.
 
 ## 1. Baixar
 
 Entre no GitHub com a sua conta e abra
 <https://github.com/Y4GoD957/live-delay-controller/releases>. Baixe:
 
-- `LiveDelayController-0.1.0-alpha.1-setup.exe` (recomendado) **ou**
+- `LiveDelayController-0.1.0-alpha.2-setup.exe` (recomendado) **ou**
   `...-portable.zip` (sem instalação);
 - `SHA256SUMS.txt`.
 
@@ -20,7 +20,7 @@ Entre no GitHub com a sua conta e abra
 No PowerShell, na pasta do download:
 
 ```powershell
-Get-FileHash .\LiveDelayController-0.1.0-alpha.1-setup.exe -Algorithm SHA256
+Get-FileHash .\LiveDelayController-0.1.0-alpha.2-setup.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -39,9 +39,11 @@ Na versão portátil, extraia o ZIP e execute `LiveDelayController.exe`.
 ## 4. Abrir
 
 Pelo menu Iniciar, *Live Delay Controller*. Aparece um ícone na bandeja (perto do
-relógio) e a janela.
+relógio) e a janela. Na primeira vez abre um **assistente** que leva pelos passos
+abaixo e testa a conexão do OBS sem enviar nada às plataformas. Ele pode ser
+reaberto na página *Sobre*.
 
-![Visão geral](images/overview.png)
+![Visão geral](images/after/overview.png)
 
 ## 5 e 6. Configurar o OBS
 
@@ -55,7 +57,7 @@ Para não mexer no que já funciona, crie antes um perfil novo no OBS.
 5. *Áudio*: 48 kHz, estéreo.
 6. *Avançado > Atraso da transmissão*: **desligado**.
 
-![Página OBS](images/obs.png)
+![Página OBS](images/after/obs.png)
 
 ## 7 e 8. Adicionar destinos e chaves
 
@@ -64,7 +66,7 @@ servidor** no painel da própria plataforma e cole a **chave de transmissão**
 somente nesta tela. A chave vai para o Gerenciador de Credenciais do Windows e não
 volta a ser mostrada. Nunca a envie em conversas ou capturas de tela.
 
-![Adicionar plataforma](images/add-platform.png)
+![Adicionar plataforma](images/after/add-platform.png)
 
 *Testar rede* confere se o servidor responde; não confere a chave.
 
@@ -74,13 +76,13 @@ volta a ser mostrada. Nunca a envie em conversas ou capturas de tela.
 delay e o **delay máximo** (300 s). Para usar o botão de 600 s, aumente o máximo
 e reinicie o aplicativo.
 
-![Configurações](images/settings.png)
+![Configurações](images/after/settings.png)
 
 Depois clique em *Iniciar transmissão* no OBS. As saídas começam sozinhas.
 
 ## 10. Proteção anti stream sniping
 
-Clique em **Ativar proteção anti stream sniping** (ou `Ctrl+Alt+F11`). Nada do
+Clique em **Proteger com 120 s** (ou `Ctrl+Alt+F11`). Nada do
 jogo mais novo que o delay é enviado; enquanto não há conteúdo suficiente, o
 público vê a tela de transição. O que já foi transmitido antes não pode ser
 recolhido. Aparece *PROTEÇÃO ATIVA* quando está valendo.
@@ -97,7 +99,7 @@ recolhido. Aparece *PROTEÇÃO ATIVA* quando está valendo.
 Ou use os botões da janela ou o menu da bandeja. Teste os atalhos antes no jogo
 pelo *modo de teste* da página *Atalhos*.
 
-![Controle de delay](images/delay.png)
+![Controle de delay](images/after/delay.png)
 
 Aumentar o delay repete o que o público já viu; sem proteção, enquanto acumula,
 ele ainda vê sem o delay novo.
@@ -109,14 +111,15 @@ proteção mantém o delay.
 
 ## 13. Bandeja
 
-Fechar a janela **não** encerra a transmissão: o aplicativo continua na bandeja.
+Fechar a janela **não** encerra a transmissão: o aplicativo continua na bandeja
+(em *Configurações* é possível mudar; aí ele pergunta antes se houver live no ar).
 Para começar sem janela, marque *Iniciar minimizado na bandeja*. Para encerrar de
 verdade, *Sair* no menu da bandeja; durante uma transmissão ele pede
 confirmação.
 
 ## 14. Logs
 
-Página *Logs*, ou o arquivo
+Página *Registros* (com busca, exportação e solução de problemas), ou o arquivo
 `%APPDATA%\LiveDelayController\logs\ldc.log`. Não contêm chaves, mas leia antes
 de compartilhar.
 
@@ -129,5 +132,10 @@ de compartilhar.
 | Destino fica *reconectando* | chave, URL, *Testar rede* e sua velocidade de upload; o erro aparece ao lado do destino |
 | Mudança de delay demora | intervalo de keyframe deve ser 2 s |
 | Atalho não funciona no jogo | modo de teste na página *Atalhos* |
+
+## Atualizar do alpha.1
+
+*Sair* na bandeja e execute o instalador novo. Configurações, destinos e chaves
+são mantidos.
 
 Próximo passo: [validar nas plataformas](manual-validation.pt-BR.md).

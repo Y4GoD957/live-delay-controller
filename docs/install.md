@@ -9,10 +9,8 @@ The repository is private: sign in to GitHub with an account that has access and
 open **Releases**, or run:
 
 ```powershell
-gh release download v0.1.0-alpha.1 --repo Y4GoD957/live-delay-controller --dir ldc
+gh release download v0.1.0-alpha.2 --repo Y4GoD957/live-delay-controller --dir ldc
 ```
-
-A draft release is visible only to people with write access.
 
 ## Check them
 
@@ -44,7 +42,8 @@ Windows Credential Manager.
 ## Update and remove
 
 Stop streaming and choose *Exit* in the tray first; then run the new installer,
-or replace the portable files. Uninstalling keeps settings and keys unless you
+or replace the portable files. Updating from `0.1.0-alpha.1` keeps settings,
+destinations and stored keys. Uninstalling keeps settings and keys unless you
 choose to delete them. For a portable copy,
 `LiveDelayController.exe -remove-data` deletes them.
 

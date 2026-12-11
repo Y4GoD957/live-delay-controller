@@ -5,6 +5,35 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-11
+
+Interface release. Still experimental; no real platform has been verified. See
+[release notes](docs/releases/v0.1.0-alpha.2.md).
+
+### Added
+
+- Setup assistant on first run, with a local test that cannot go on air.
+- Compact mode, optionally always on top, with remembered size and position.
+- Dark, light and system themes; stream sniping protection page.
+- Options to minimize to the tray and to quit when the window closes.
+- Log search, filters, selection, copy, export, advice and troubleshooting.
+- Bit rate and memory history and per destination figures.
+- File picker for the transition screen and restore defaults.
+- New application icon and About page.
+- Interface tests in a real browser and in the native window.
+
+### Changed
+
+- Redesigned navigation and every page; grouped sidebar, top bar and status bar.
+- Server addresses are prefilled only where the service documents one (Twitch).
+  YouTube and Facebook addresses must be copied from their dashboards.
+- Commands that would publish or weaken protection ask first.
+
+### Fixed
+
+- Repeated clicks no longer send repeated commands.
+- The window is sized for the display scale.
+
 ## [0.1.0-alpha.1] - 2026-12-10
 
 First experimental pre-release. See

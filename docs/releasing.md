@@ -51,3 +51,20 @@ a paid certificate; this is a decision for the maintainer.
 modules compiled into the executable, and fails if one has none. All are
 permissive licenses (MIT, BSD, ISC). The WebView2 runtime is part of Windows 11
 and is not redistributed. The project itself has no license file yet.
+
+## Publishing without GitHub Actions
+
+A tag push starts the release workflow, which may be billed on a private
+repository. To publish a locally built pre-release instead:
+
+1. Build with `scripts/package.ps1 -Version <v> -RequireInstaller` and verify the
+   files.
+2. Make sure the commit to be tagged has `[skip ci]` in its message, which makes
+   GitHub skip the workflows a push would start.
+3. Push the commit and run
+   `gh release create v<v> <files> --prerelease --target <commit> --notes-file docs/releases/v<v>.md`.
+4. Check `gh run list` and confirm that nothing started.
+
+A release published this way was built and tested on one machine only: say so in
+its notes.
+

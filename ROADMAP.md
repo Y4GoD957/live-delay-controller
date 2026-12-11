@@ -29,17 +29,21 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 | Soak tool with failure injection and resource limits  | Local    |
 | Transition images, text styling and sound             | Local    |
 | Event notifications and hotkey test mode              | Local    |
+| Redesigned interface, setup assistant, compact mode   | Local    |
+| Automated interface tests (browser and native window) | Local    |
 
 ## Partly validated
 
-- Interface: flows checked with a scripted browser session, no automated UI tests
-  in the repository.
+- Interface: not tried with a screen reader, nor on the native window at display
+  scales above 100%; the interface tests do not run in CI.
 - Hotkeys: not tried inside a game.
 - Stream Deck and Streamer.bot: script tested, not with the products.
 - Windows notifications and start with Windows after a real sign-in: not observed.
 
 ## Next
 
+- Merge `feature/professional-ui-ux` once its checks can run without possible
+  charges
 - Verify against the real platforms; needs the maintainer's accounts
   ([checklist](docs/platform-validation.md), #2)
 - 15 and 30 minute soak of the published `v0.1.0-alpha.1` executable with the
