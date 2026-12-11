@@ -44,6 +44,28 @@ unknown, and a 60 s screen at the real frame rate.
 - Alpha.3 step L, run 48812946457, ends about 21:50 UTC.
 - PR #50 (tests, checkpoint, harness change) waits for CI.
 
+## Extensibility and personalization workstream (requested 2026-12-11)
+Separate branches, no change to the media engine. Status: **audit only, nothing
+implemented yet.**
+
+Hotkeys, audited in the code (not yet in the packaged interface):
+- Already there: a graphical table in *Settings*, key capture, add, remove, enable
+  per row, restore defaults, duplicate detection that blocks saving, a test mode
+  that records presses, and persistence (`config.Hotkeys`, in backups).
+- Six actions only: enable (with seconds), disable (return to live), toggle,
+  protect (**toggles** protection), increase, decrease.
+- Missing against the request: separate protection on and off, show or hide the
+  window, compact mode, always-on-top, diagnostics and chat pages, delay presets
+  as actions, hotkey profiles, a warning for risky shortcuts, scope column.
+- Next step: extend `config.HotkeyActions` and `cmd/ldc/hotkeys.go` (the action
+  table) and `HOTKEY_ACTIONS` in `js/hotkeys.js`; a toggle that can switch
+  protection off needs explicit opt-in.
+
+Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
+Aitum Multistream research (needs the official documentation; no undocumented API
+is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
+and Streamer.bot contract on the existing local API.
+
 ## Next actions
 1. Run the same arming scenario at 720p60 against a live FFmpeg RTMP decoder like
    the soak's (`-listen 1 ... -map 0 -f null -`), with a 30 s delay then protection
