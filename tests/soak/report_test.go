@@ -156,3 +156,32 @@ func TestPacingDriftSeesABurst(t *testing.T) {
 		t.Errorf("drift of a burst = %v", d)
 	}
 }
+
+// The decoder-side check must stay quiet on a normal 60 fps stream whose
+// timestamps are whole milliseconds, and find frames that share a slot.
+func TestSharedSlotsAreFound(t *testing.T) {
+	frame := time.Second / 60
+	var ok slotTracker
+	for i := range 600 {
+		pts := (time.Duration(i) * time.Second / 60).Round(time.Millisecond) + 50*time.Millisecond
+		if ok.add(pts, frame) {
+			t.Fatalf("frame %d of a regular stream shares a slot", i)
+		}
+	}
+	// a segment that continues half a frame off the grid the stream began on: about
+	// every third frame then falls into the slot of its neighbour
+	var off slotTracker
+	shared := 0
+	for i := range 600 {
+		pts := (time.Duration(i) * time.Second / 60).Round(time.Millisecond)
+		if i >= 100 {
+			pts = (time.Duration(i)*time.Second/60 + frame/2).Round(time.Millisecond)
+		}
+		if off.add(pts, frame) {
+			shared++
+		}
+	}
+	if shared < 100 {
+		t.Errorf("only %d of 500 frames half a frame off the grid were found sharing a slot", shared)
+	}
+}

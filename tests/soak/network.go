@@ -23,6 +23,7 @@ type sink struct {
 	backwards int           // DTS not strictly increasing within a session
 	frame     time.Duration // published frame interval
 	offGrid   int
+	sharedPTS int // video frames presented in the slot of another frame
 	maxDrift  time.Duration
 	maxSkew   time.Duration
 }
@@ -38,6 +39,11 @@ type sinkStats struct {
 	// OffGrid counts video timestamp steps that are not a whole number of
 	// frames, which is what a delay change cut between two frames looks like.
 	OffGrid int `json:"videoStepsOffFrameGrid"`
+	// SharedSlots counts video frames whose presentation time falls in the frame
+	// slot of an earlier one, counting slots from the first frame as a decoder at
+	// a constant frame rate does. FFmpeg reports these as timestamps that do not
+	// increase even when every decoding timestamp does (issue #48).
+	SharedSlots int `json:"videoFramesSharingASlot"`
 	// DriftMS is how far the video timestamps ran ahead of or behind the clock
 	// since the session started: media sent too fast or too slowly.
 	DriftMS int64 `json:"maxPacingDriftMS"`
@@ -82,6 +88,33 @@ func offGrid(step, frame time.Duration) bool {
 	}
 	frames := (step + frame/2) / frame
 	return (step - frames*frame).Abs() > gridSlack
+}
+
+// slotTracker numbers the presentation times of one session in frame slots, the
+// way a decoder at a constant frame rate does, and notices a slot used twice.
+type slotTracker struct {
+	started bool
+	origin  time.Duration
+	used    map[int64]bool
+	top     int64
+}
+
+// add reports whether pts falls in a slot that already holds a frame.
+func (t *slotTracker) add(pts, frame time.Duration) bool {
+	if frame <= 0 {
+		return false
+	}
+	if !t.started {
+		t.started, t.origin, t.used = true, pts, map[int64]bool{}
+	}
+	slot := int64((pts - t.origin + frame/2) / frame)
+	dup := t.used[slot]
+	t.used[slot] = true
+	if slot > t.top {
+		t.top = slot
+		delete(t.used, slot-600) // frames reorder by a few places, not by seconds
+	}
+	return dup
 }
 
 // pacer compares the timestamps of one session with the clock.
@@ -146,7 +179,7 @@ func (s *sink) down() {
 func (s *sink) stats() sinkStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid, s.maxDrift.Milliseconds()}
+	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid, s.sharedPTS, s.maxDrift.Milliseconds()}
 }
 
 func (s *sink) handle(conn net.Conn) {
@@ -160,6 +193,7 @@ func (s *sink) handle(conn net.Conn) {
 	s.mu.Unlock()
 
 	var video, audio time.Duration = -1, -1
+	var slots slotTracker
 	var skew skewMeter
 	var pace pacer
 	for {
@@ -175,6 +209,11 @@ func (s *sink) handle(conn net.Conn) {
 				continue
 			}
 			last, dts = &video, m.DTS
+			if slots.add(m.DTS+m.PTSDelta, s.frame) {
+				s.mu.Lock()
+				s.sharedPTS++
+				s.mu.Unlock()
+			}
 		case *message.Audio:
 			if m.AACType != message.AudioAACTypeAU {
 				continue

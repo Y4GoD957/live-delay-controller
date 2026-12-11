@@ -207,7 +207,7 @@ func (s summary) markdown() string {
 	fmt.Fprintf(&md, "- Tested version: %s; harness commit: %s\n- Environment: %s, %d logical processors, GitHub runner image: %s\n- Buffer limit: %d MB; packets dropped on all destinations: %d\n- Protection held again after the publisher returned: %d times\n",
 		s.Version, s.Harness, s.Host.OS, s.Host.Processors, cmp.Or(s.Host.Runner, "none (not a runner)"), s.MaxBufferMB, e.AllDropped, e.ProtectionRecovered)
 
-	md.WriteString("\n| Destination | Sessions | Packets | DTS violations | Off frame grid | Worst A/V gap | Pacing drift |\n|---|---|---|---|---|---|---|\n")
+	md.WriteString("\n| Destination | Sessions | Packets | DTS violations | Off frame grid | Shared frame slots | Worst A/V gap | Pacing drift |\n|---|---|---|---|---|---|---|---|\n")
 	names := make([]string, 0, len(s.Sinks))
 	for name := range s.Sinks {
 		names = append(names, name)
@@ -215,7 +215,7 @@ func (s summary) markdown() string {
 	slices.Sort(names)
 	for _, name := range names {
 		k := s.Sinks[name]
-		fmt.Fprintf(&md, "| %s | %d | %d | %d | %d | %d ms | %d ms |\n", name, k.Sessions, k.Packets, k.Backwards, k.OffGrid, k.MaxSkewMS, k.DriftMS)
+		fmt.Fprintf(&md, "| %s | %d | %d | %d | %d | %d | %d ms | %d ms |\n", name, k.Sessions, k.Packets, k.Backwards, k.OffGrid, k.SharedSlots, k.MaxSkewMS, k.DriftMS)
 	}
 
 	fmt.Fprintf(&md, "\nFigures after %.0f s (buffer filled):\n\n| Figure | First quarter | Last quarter | Peak | Slope per hour |\n|---|---|---|---|---|\n", s.SteadyAfter)
