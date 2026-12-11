@@ -172,7 +172,7 @@ func runWindow(configPath, page string) error {
 		},
 	}.Run()
 	if errors.Is(err, desktop.ErrNoWebView) {
-		return openBrowser(address)
+		return withoutWebView(cfg.Interface.Language, address)
 	}
 	return err
 }

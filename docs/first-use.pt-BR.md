@@ -8,11 +8,11 @@ Você não precisa de terminal, programas de desenvolvimento nem arquivos de
 configuração. Tudo é feito pela janela do aplicativo.
 
 **Requisitos:** Windows 10 ou 11 de 64 bits e OBS Studio. A janela usa o
-Microsoft Edge WebView2, que já vem no Windows 11. Se ele faltar (pode acontecer
-no Windows 10), o aplicativo abre a mesma interface no seu navegador. Para ter a
-janela própria, instale o
-[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
-gratuito, da Microsoft.
+Microsoft Edge WebView2, que já vem no Windows 11. Se ele faltar ou não iniciar
+(pode acontecer no Windows 10), o aplicativo explica e deixa você escolher: abrir
+a [página de download da Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/consumer/)
+(gratuito), usar o navegador como alternativa, ou cancelar. Nada é baixado nem
+instalado sem você.
 
 As imagens são do aplicativo em uma instância de teste, com vídeo sintético e
 destinos locais.
