@@ -14,6 +14,7 @@
   <script src="js/dashboard.js" defer></script>
   <script src="js/protection.js" defer></script>
   <script src="js/compact.js" defer></script>
+  <script src="js/performance.js" defer></script>
   <script src="js/platforms.js" defer></script>
   <script src="js/obs.js" defer></script>
   <script src="js/transition.js" defer></script>
@@ -328,19 +329,49 @@
 
     <!-- Performance -->
     <section class="page" data-name="performance">
-      <div class="panel wide">
-        <dl class="figures">
-          <div><dt data-i18n="perf.cpu"></dt><dd id="p-cpu">–</dd></div>
-          <div><dt data-i18n="perf.memory"></dt><dd id="p-memory">–</dd></div>
-          <div><dt data-i18n="perf.bufferMemory"></dt><dd id="buffer-bytes">–</dd></div>
-          <div><dt data-i18n="perf.in"></dt><dd id="p-in">–</dd></div>
-          <div><dt data-i18n="perf.out"></dt><dd id="p-out">–</dd></div>
-          <div><dt data-i18n="perf.repairs"></dt><dd id="repairs">–</dd></div>
+      <article class="card third">
+        <div class="card-head"><h2 data-i18n="perf.in"></h2><span class="spacer"></span><strong id="p-in">–</strong></div>
+        <svg class="spark" id="spark-in" viewBox="0 0 100 56" preserveAspectRatio="none" role="img" data-i18n-aria="perf.in"><polyline points=""></polyline></svg>
+        <p class="muted small" id="spark-in-note"></p>
+      </article>
+      <article class="card third">
+        <div class="card-head"><h2 data-i18n="perf.out"></h2><span class="spacer"></span><strong id="p-out">–</strong></div>
+        <svg class="spark" id="spark-out" viewBox="0 0 100 56" preserveAspectRatio="none" role="img" data-i18n-aria="perf.out"><polyline points=""></polyline></svg>
+        <p class="muted small" id="spark-out-note"></p>
+      </article>
+      <article class="card third">
+        <div class="card-head"><h2 data-i18n="perf.memory"></h2><span class="spacer"></span><strong id="p-memory">–</strong></div>
+        <svg class="spark" id="spark-memory" viewBox="0 0 100 56" preserveAspectRatio="none" role="img" data-i18n-aria="perf.memory"><polyline points=""></polyline></svg>
+        <p class="muted small" id="spark-memory-note"></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="perf.process"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="perf.cpu"></dt><dd id="p-cpu">–</dd><span class="help muted small" data-i18n="perf.cpuHelp"></span></div>
+          <div><dt data-i18n="perf.heap"></dt><dd id="p-heap">–</dd><span class="help muted small" data-i18n="perf.heapHelp"></span></div>
+          <div><dt data-i18n="perf.bufferMemory"></dt><dd id="buffer-bytes">–</dd><span class="help muted small" data-i18n="perf.bufferHelp"></span></div>
+          <div><dt data-i18n="perf.uptime"></dt><dd id="p-uptime">–</dd><span class="help muted small" data-i18n="perf.uptimeHelp"></span></div>
+          <div><dt data-i18n="overview.uptime"></dt><dd id="p-stream">–</dd><span class="help muted small" data-i18n="perf.streamHelp"></span></div>
+          <div><dt data-i18n="perf.clamps"></dt><dd id="p-clamps">–</dd><span class="help muted small" data-i18n="perf.clampsHelp"></span></div>
+          <div><dt data-i18n="perf.resyncs"></dt><dd id="p-resyncs">–</dd><span class="help muted small" data-i18n="perf.resyncsHelp"></span></div>
         </dl>
-        <p data-i18n="perf.capacity"></p>
-        <div class="bar"><div id="buffer-bar"></div></div>
-        <p class="hint" data-i18n="perf.gpu"></p>
-      </div>
+        <div class="row"><span data-i18n="perf.capacity"></span><span class="spacer"></span><span class="muted" id="buffer-seconds"></span></div>
+        <div class="meter" role="presentation"><div id="buffer-bar"></div></div>
+        <p class="muted small" data-i18n="perf.gpu"></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="perf.destinations"></h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th data-i18n="platform.name"></th><th data-i18n="perf.state"></th><th data-i18n="platform.bitrate"></th>
+              <th data-i18n="perf.queue"></th><th data-i18n="platform.dropped"></th><th data-i18n="platform.reconnections"></th>
+            </tr></thead>
+            <tbody id="p-destinations"></tbody>
+          </table>
+        </div>
+        <p class="muted small" data-i18n="perf.queueHelp"></p>
+      </article>
     </section>
 
     <!-- Logs -->

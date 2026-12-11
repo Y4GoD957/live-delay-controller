@@ -323,7 +323,7 @@ kbd {
 /* ---- performance ---- */
 
 .spark { width: 100%; height: 56px; display: block; }
-.spark polyline { fill: none; stroke: var(--accent-text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.spark polyline { fill: none; stroke: var(--accent-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 th, td { padding: var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; }

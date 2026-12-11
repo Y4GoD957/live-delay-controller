@@ -66,15 +66,3 @@ PAGES.delay = {
     text($("d-short").lastElementChild, t("delay.memoryShort"));
   },
 };
-
-PAGES.performance = {
-  render({ delay, buffer, metrics }) {
-    text("p-cpu", (metrics.cpuPercent / metrics.logicalCpus).toFixed(1) + " %");
-    text("p-memory", megabytes(metrics.memoryBytes));
-    text("p-in", bitrate(metrics.ingestBps));
-    text("p-out", bitrate(metrics.outgoingBps));
-    text("buffer-bytes", megabytes(buffer.bytes) + " / " + megabytes(buffer.maxBytes));
-    $("buffer-bar").style.width = Math.min(100, (buffer.seconds / delay.maxSeconds) * 100) + "%";
-    text("repairs", metrics.timelineClamps + " / " + metrics.bufferResyncs);
-  },
-};

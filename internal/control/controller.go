@@ -42,6 +42,7 @@ type Controller struct {
 	pipeline *app.Pipeline
 	secrets  secrets.Store
 	path     string
+	started  time.Time
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -81,6 +82,7 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		pipeline: p,
 		secrets:  store,
 		path:     path,
+		started:  time.Now(),
 		cfg:      cfg,
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
 	}
