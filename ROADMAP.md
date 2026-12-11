@@ -76,6 +76,14 @@ item is done only when the validation in the last column has actually happened.
 - Display scaling and screen reader checks on the native window: not done.
 - Code signing: needs a paid certificate.
 
+## Requested, not started
+
+Optional integrations and personalization, after #48 and #24 (details in
+[checkpoint](docs/checkpoint.md)): Elgato Stream Deck plugin with state feedback,
+Aitum Multistream routing (#10), read-only unified chat, hotkey actions and
+profiles, delay presets, custom themes, a Streamer.bot contract on the local API.
+Each is optional; none is validated against a real platform or device.
+
 ## Later
 
 - Different layouts per platform (see

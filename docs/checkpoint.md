@@ -61,6 +61,22 @@ Hotkeys, audited in the code (not yet in the packaged interface):
   table) and `HOTKEY_ACTIONS` in `js/hotkeys.js`; a toggle that can switch
   protection off needs explicit opt-in.
 
+### Elgato Stream Deck (requested 2026-12-11) - not started
+Two optional paths, neither required by the application: a native plugin (official
+SDK, packaged as `.streamDeckPlugin`, bidirectional state) and plain hotkeys through
+the standard Stream Deck hotkey action. Decisions already fixed by the request:
+- Commands go through the same validated handlers as the interface and hotkeys; no
+  second control path; risky actions (protection off, disconnecting a destination)
+  need explicit confirmation or hold-to-confirm; buttons show the engine's actual
+  state (PROTECTED only when enforced), never a locally toggled flag.
+- Pairing is explicit and revocable, over the existing authenticated localhost API;
+  no shared secret in the public plugin; credentials in the Windows credential store.
+- A versioned state-event stream is the prerequisite on the application side.
+- Marketplace publication, developer accounts, agreements and fees need the
+  maintainer's explicit approval. No hardware compatibility is claimed without the
+  device; simulated events are reported as simulated.
+- Order: after #48 and #24; ship in a later experimental release, not alpha.5.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
