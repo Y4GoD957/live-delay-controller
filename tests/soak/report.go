@@ -64,16 +64,17 @@ type sample struct {
 	Applied    float64 `json:"appliedSeconds"`
 	Clamps     uint64  `json:"timelineClamps"`
 	Resyncs    uint64  `json:"bufferResyncs"`
+	APIMillis  float64 `json:"apiMillis"` // time the application took to report its status
 }
 
-const csvHeader = "seconds,cpuPercent,goroutines,handles,workingSetMB,privateMB,heapLiveMB,heapRetainedMB,gcCycles,gcPauseMaxMicros,allocMBps,allocsPerSec,bufferSeconds,bufferMB,bufferPackets,queuedMax,healthyDropped,reconnects,publisherMB,toolMB,availableMB,commitHeadroomMB,state,protection,requested,applied,clamps,resyncs"
+const csvHeader = "seconds,cpuPercent,goroutines,handles,workingSetMB,privateMB,heapLiveMB,heapRetainedMB,gcCycles,gcPauseMaxMicros,allocMBps,allocsPerSec,bufferSeconds,bufferMB,bufferPackets,queuedMax,healthyDropped,reconnects,publisherMB,toolMB,availableMB,commitHeadroomMB,state,protection,requested,applied,clamps,resyncs,apiMillis"
 
 func (s sample) csv() string {
-	return fmt.Sprintf("%.0f,%.1f,%d,%d,%.1f,%.1f,%.1f,%.1f,%d,%d,%.2f,%.0f,%.1f,%.1f,%d,%d,%d,%d,%.1f,%.1f,%.0f,%.0f,%s,%s,%.0f,%.2f,%d,%d",
+	return fmt.Sprintf("%.0f,%.1f,%d,%d,%.1f,%.1f,%.1f,%.1f,%d,%d,%.2f,%.0f,%.1f,%.1f,%d,%d,%d,%d,%.1f,%.1f,%.0f,%.0f,%s,%s,%.0f,%.2f,%d,%d,%.1f",
 		s.Seconds, s.CPU, s.Goroutines, s.Handles, s.WorkingMB, s.PrivateMB, s.HeapLiveMB, s.HeapKeptMB,
 		s.GCCycles, s.GCPauseMaxUs, s.AllocMBps, s.AllocsPerSec, s.BufferSec, s.BufferMB, s.Packets, s.QueuedMax,
 		s.Dropped, s.Reconnects, s.PublisherMB, s.ToolMB, s.AvailableMB, s.CommitMB,
-		s.State, s.Protection, s.Requested, s.Applied, s.Clamps, s.Resyncs)
+		s.State, s.Protection, s.Requested, s.Applied, s.Clamps, s.Resyncs, s.APIMillis)
 }
 
 // trend compares the first and last quarter of a figure.
@@ -162,6 +163,7 @@ var figures = []struct {
 	{"toolMB", func(s sample) float64 { return s.ToolMB }},
 	{"availableMB", func(s sample) float64 { return s.AvailableMB }},
 	{"commitHeadroomMB", func(s sample) float64 { return s.CommitMB }},
+	{"apiMillis", func(s sample) float64 { return s.APIMillis }},
 }
 
 // steady returns the samples taken once the buffer had filled, or all of them if
