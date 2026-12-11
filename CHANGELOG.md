@@ -7,6 +7,11 @@ All notable changes are recorded here, following
 
 ### Added
 
+- Export and import of settings (*Settings > Settings backup*), without stream
+  keys, passwords or local file paths. Imported destinations that are new or
+  point elsewhere arrive disabled and without a key.
+- A damaged settings file no longer stops the application from opening: the last
+  good copy is restored, the damaged file is kept and a warning is shown.
 - Updates inside the application (*About > Updates*): channels with experimental
   versions as opt-in, release notes, verified download and confirmed
   installation, refused while on air. See

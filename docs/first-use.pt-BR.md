@@ -177,6 +177,14 @@ sem você confirmar.
 Para desinstalar, use *Configurações do Windows* > *Aplicativos*. Ele pergunta se
 deve apagar também configurações e chaves.
 
+### Backup das configurações
+
+Nas versões posteriores à `0.1.0-alpha.3`, *Configurações > Backup* exporta suas
+preferências para um arquivo e as importa de volta. O arquivo não leva chaves,
+senha do OBS nem caminhos de arquivos. Destinos novos ou com outro endereço
+entram desativados e pedem a chave. Se o arquivo de configuração se corromper, o
+aplicativo restaura a última cópia boa, guarda o arquivo danificado e avisa.
+
 ## 15. Problemas comuns
 
 O botão de avisos no topo e a página *Registros* explicam o que aconteceu e o que

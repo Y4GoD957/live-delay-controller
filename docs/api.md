@@ -56,6 +56,8 @@ localhost are refused.
 | POST   | `/api/update/check`     | asks GitHub for the channel's newest   |
 | POST   | `/api/update/download`  | downloads and verifies it              |
 | POST   | `/api/update/install`   | `409 busy` while on air or protected   |
+| GET    | `/api/backup`           | settings file without secrets          |
+| POST   | `/api/backup`           | imports it; `409 busy` while on air    |
 
 Holding keeps the platforms from receiving anything while the OBS connection is
 tried, and `status.outputsHeld` reports it. It is refused while a broadcast runs.
