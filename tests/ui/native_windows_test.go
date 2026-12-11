@@ -93,6 +93,22 @@ func startProcess(t *testing.T, env []string, bin string, args ...string) *proce
 	return p
 }
 
+// attachLog prints the application's log, and the stacks it wrote if closing
+// stalled, when the test fails: what a report of "it did not exit" needs.
+func attachLog(t *testing.T, dir string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		for _, name := range []string{"ldc.log", "shutdown-stacks.txt"} {
+			if data, err := os.ReadFile(filepath.Join(dir, "logs", name)); err == nil {
+				t.Logf("%s:\n%s", name, data)
+			}
+		}
+	})
+}
+
 func (p *process) running() bool {
 	select {
 	case <-p.exited:
