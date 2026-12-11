@@ -403,16 +403,3 @@ fieldset { border: 1px solid var(--border); margin: 0; }
 @media (forced-colors: active) {
   .meter > div, .progress-steps li[data-done] { background: Highlight; }
 }
-/* ---- legacy: markup not yet redesigned; removed with the last page ---- */
-
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); min-width: 0; }
-.panel > * + *, .panel form > * + * { margin-top: var(--space-2); }
-.panel label:not(.check) { display: block; }
-.figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
-.figures dt, .hint { color: var(--muted); font-size: 12px; }
-.bar { height: 8px; background: var(--elevated); }
-.bar div { height: 100%; background: var(--accent); }
-.list li { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--border); }
-button.protect { background: var(--shield-fill); color: var(--on-accent); }
-button.selected, button.live { background: var(--accent); color: var(--on-accent); }
-.detail { display: block; font-size: 12px; color: var(--muted); }

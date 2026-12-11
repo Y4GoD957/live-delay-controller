@@ -9,7 +9,6 @@ const MESSAGES = {
   "nav.transition": ["Tela de transição", "Transition screen"],
   "nav.hotkeys": ["Atalhos", "Hotkeys"],
   "nav.performance": ["Desempenho", "Performance"],
-  "nav.logs": ["Logs", "Logs"],
   "nav.settings": ["Configurações", "Settings"],
   "nav.about": ["Sobre", "About"],
   "nav.main": ["Navegação principal", "Main navigation"],
@@ -55,7 +54,6 @@ const MESSAGES = {
   "platform.enable": ["Ativar", "Enable"],
   "platform.disable": ["Desativar", "Disable"],
   "platform.test": ["Testar rede", "Test network"],
-  "platform.disabled": ["desativada", "disabled"],
   "platform.none": ["Nenhuma plataforma configurada.", "No platforms configured yet."],
   "platform.testHint": [
     "“Testar rede” só verifica se o servidor responde (e o certificado, em RTMPS). Não publica nada e não confere a chave.",
@@ -144,9 +142,6 @@ const MESSAGES = {
 
   "about.version": ["Versão", "Version"],
   "about.text": ["Controle de delay para transmissões com OBS Studio, sem reiniciar a live.", "Dynamic livestream delay for OBS Studio, without restarting the stream."],
-  "about.limits": [
-    "Versão experimental: YouTube, Twitch, Kick e Facebook ainda não foram verificados. Encerrar o aplicativo, desligar o Windows ou perder a internet interrompe a transmissão.",
-    "Experimental version: YouTube, Twitch, Kick and Facebook have not been verified yet. Quitting the application, shutting down Windows or losing the network interrupts the broadcast."],
 
   "unreachable": [
     "Sem comunicação com o motor. Se ele foi reiniciado, abra o painel de novo pelo ícone na bandeja.",
@@ -471,10 +466,13 @@ const MESSAGES = {
   "wizard.open": ["Abrir o assistente de configuração", "Open the setup assistant"],
   "about.status": ["Situação desta versão", "State of this version"],
   "about.unsigned": ["O executável não é assinado: o Windows pode avisar antes de abrir. Confira o SHA-256 publicado com o download.", "The executable is not signed: Windows may warn before opening it. Check the SHA-256 published with the download."],
-  "about.licenses": ["Gratuito e de código aberto por dentro", "Free, built on open source"],
   "about.free": ["Sem assinatura, conta, ativação ou telemetria.", "No subscription, account, activation or telemetry."],
   "about.components": ["Usa bibliotecas Go de código aberto, o Microsoft Edge WebView2 e ícones Lucide.", "Uses open source Go libraries, Microsoft Edge WebView2 and Lucide icons."],
   "about.notices": ["As licenças completas acompanham o programa no arquivo THIRD_PARTY_NOTICES.txt, na pasta de instalação.", "The full licenses ship with the program in THIRD_PARTY_NOTICES.txt, in the installation folder."],
+  "hotkey.default": ["padrão", "default"],
+  "about.limits": ["Encerrar o aplicativo, desligar o Windows ou perder a internet interrompe a transmissão.", "Quitting the application, shutting down Windows or losing the network interrupts the broadcast."],
+  "about.licenses": ["Gratuito, feito com código aberto", "Free, built on open source"],
+  "nav.logs": ["Registros", "Logs"],
 };
 
 let language = "pt-BR";
