@@ -328,6 +328,10 @@ func TestRealOBSWebSocket(t *testing.T) {
 		t.Errorf("status = %+v", st)
 	}
 
+	// OBS may announce its first scene while loading; only the switch counts
+	for len(scenes) > 0 {
+		<-scenes
+	}
 	switchScene(t, address, password, "Lobby")
 	select {
 	case got := <-scenes:
