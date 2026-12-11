@@ -53,6 +53,14 @@ type Interface struct {
 	HotkeySounds      bool `json:"hotkeySounds"`
 }
 
+// Updates says which releases to hear about.
+type Updates struct {
+	// Channel is "stable", "beta" or "alpha"; experimental ones are opt-in.
+	Channel string `json:"channel"`
+	// Automatic checks once a day. Off, nothing is contacted unless asked.
+	Automatic bool `json:"automatic"`
+}
+
 // Transition is the screen shown instead of gameplay while a delay accumulates.
 type Transition struct {
 	BackgroundColor string `json:"backgroundColor"` // "#rrggbb"
@@ -122,6 +130,7 @@ type OBS struct {
 
 // Config is the persisted settings file.
 type Config struct {
+	SchemaVersion          int        `json:"schemaVersion"`
 	IngestAddress          string     `json:"ingestAddress"`
 	IngestApp              string     `json:"ingestApp"`
 	APIAddress             string     `json:"apiAddress"`
@@ -136,6 +145,7 @@ type Config struct {
 	LogLevel               string     `json:"logLevel"`
 	Transition             Transition `json:"transition"`
 	Interface              Interface  `json:"interface"`
+	Updates                Updates    `json:"updates"`
 	OBS                    OBS        `json:"obs"`
 	Presets                []int      `json:"presets"` // delays in seconds offered as buttons
 	Hotkeys                []Hotkey   `json:"hotkeys"`
@@ -157,6 +167,7 @@ func Default() Config {
 		RetryMaxSeconds:        30,
 		AutoStartOutputs:       true,
 		LogLevel:               "info",
+		Updates:                Updates{Channel: "stable"},
 		Interface:              Interface{Language: "pt-BR", Theme: "dark", CloseToTray: true, Notifications: true, NotifyDelay: true, NotifyConnections: true},
 		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
@@ -234,6 +245,9 @@ func (c Config) Validate() error {
 		}
 		scenes[r.Scene] = true
 	}
+	if !slices.Contains([]string{"stable", "beta", "alpha"}, c.Updates.Channel) {
+		errs = append(errs, errors.New(`updates.channel must be "stable", "beta" or "alpha"`))
+	}
 	if !slices.Contains([]string{"dark", "light", "system"}, c.Interface.Theme) {
 		errs = append(errs, errors.New(`interface.theme must be "dark", "light" or "system"`))
 	}
@@ -298,24 +312,28 @@ func Load(path string) (Config, error) {
 
 	c := Default()
 	if err := json.Unmarshal(data, &c); err != nil {
-		return Config{}, fmt.Errorf("parse %s: %w", path, err)
+		return Config{}, &DamagedError{fmt.Errorf("parse %s: %w", path, err)}
 	}
 	// files written before these settings existed keep working
 	c.ProtectionDelaySeconds = min(c.ProtectionDelaySeconds, max(c.MaxDelaySeconds, 1))
 	if err := c.Validate(); err != nil {
-		return Config{}, fmt.Errorf("invalid settings in %s: %w", path, err)
+		return Config{}, &DamagedError{fmt.Errorf("invalid settings in %s: %w", path, err)}
 	}
 	return c, nil
 }
 
 // Save writes the file atomically.
 func Save(path string, c Config) error {
+	c.SchemaVersion = max(c.SchemaVersion, SchemaVersion)
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
+	}
+	if err := keepBackup(path); err != nil {
+		return fmt.Errorf("back up settings: %w", err)
 	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {

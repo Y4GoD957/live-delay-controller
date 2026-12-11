@@ -17,6 +17,7 @@ type Settings struct {
 	ProtectionDelaySeconds int              `json:"protectionDelaySeconds"`
 	Presets                []int            `json:"presets"`
 	Interface              config.Interface `json:"interface"`
+	Updates                config.Updates   `json:"updates"`
 	Hotkeys                []config.Hotkey  `json:"hotkeys"`
 
 	// Applied on the next start.
@@ -47,6 +48,7 @@ func settingsOf(c config.Config) Settings {
 		ProtectionDelaySeconds: c.ProtectionDelaySeconds,
 		Presets:                slices.Clone(c.Presets),
 		Interface:              c.Interface,
+		Updates:                c.Updates,
 		Hotkeys:                slices.Clone(c.Hotkeys),
 		MaxDelaySeconds:        c.MaxDelaySeconds,
 		MaxBufferMB:            c.MaxBufferMB,
@@ -71,24 +73,9 @@ func (c *Controller) SetSettings(s Settings) error {
 	defer c.mu.Unlock()
 
 	next := c.cfg
-	next.DefaultDelaySeconds = s.DefaultDelaySeconds
-	next.ProtectionDelaySeconds = s.ProtectionDelaySeconds
-	next.Presets = s.Presets
-	next.Interface = s.Interface
-	next.Hotkeys = s.Hotkeys
-	next.MaxDelaySeconds = s.MaxDelaySeconds
-	next.MaxBufferMB = s.MaxBufferMB
-	next.RetryInitialSeconds = s.RetryInitialSeconds
-	next.RetryMaxSeconds = s.RetryMaxSeconds
-	next.RetryMaxAttempts = s.RetryMaxAttempts
-	next.AutoStartOutputs = s.AutoStartOutputs
-	next.LogLevel = strings.ToLower(s.LogLevel)
-
-	if err := next.Validate(); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
-	}
-	if !slices.Contains([]string{"debug", "info", "warn", "error"}, next.LogLevel) {
-		return fmt.Errorf("%w: logLevel must be debug, info, warn or error", ErrInvalid)
+	apply(&next, s)
+	if err := check(next); err != nil {
+		return err
 	}
 	if err := config.Save(c.path, next); err != nil {
 		return fmt.Errorf("save settings: %w", err)
@@ -97,6 +84,41 @@ func (c *Controller) SetSettings(s Settings) error {
 	c.cfg = next
 	if changed && c.applyHotkeys != nil {
 		c.hotkeyProblems = c.applyHotkeys(slices.Clone(next.Hotkeys))
+	}
+	return nil
+}
+
+// Config returns the configuration as it is now, for reading.
+func (c *Controller) Config() config.Config {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg
+}
+
+// apply puts the preferences into next.
+func apply(next *config.Config, s Settings) {
+	next.DefaultDelaySeconds = s.DefaultDelaySeconds
+	next.ProtectionDelaySeconds = s.ProtectionDelaySeconds
+	next.Presets = s.Presets
+	next.Interface = s.Interface
+	next.Updates = s.Updates
+	next.Hotkeys = s.Hotkeys
+	next.MaxDelaySeconds = s.MaxDelaySeconds
+	next.MaxBufferMB = s.MaxBufferMB
+	next.RetryInitialSeconds = s.RetryInitialSeconds
+	next.RetryMaxSeconds = s.RetryMaxSeconds
+	next.RetryMaxAttempts = s.RetryMaxAttempts
+	next.AutoStartOutputs = s.AutoStartOutputs
+	next.LogLevel = strings.ToLower(s.LogLevel)
+}
+
+// check rejects a configuration that must not be saved.
+func check(next config.Config) error {
+	if err := next.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if !slices.Contains([]string{"debug", "info", "warn", "error"}, next.LogLevel) {
+		return fmt.Errorf("%w: logLevel must be debug, info, warn or error", ErrInvalid)
 	}
 	return nil
 }
@@ -123,6 +145,12 @@ func (c *Controller) Broadcasting() bool {
 	last := c.pipeline.LastFrame()
 	return c.pipeline.Outputs.Running() && len(c.pipeline.Outputs.Destinations()) > 0 &&
 		!last.IsZero() && time.Since(last) < 5*time.Second
+}
+
+// CuttingNow reports whether closing the application now would cut something:
+// video arriving from OBS, a broadcast, or a protected delay.
+func (c *Controller) CuttingNow() bool {
+	return c.pipeline.Ingest.Status().Publishing || c.Broadcasting() || c.Protected()
 }
 
 // Protected reports whether protection is armed.

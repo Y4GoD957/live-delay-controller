@@ -23,6 +23,8 @@
   <script src="js/transition.js" defer></script>
   <script src="js/hotkeys.js" defer></script>
   <script src="js/settings.js" defer></script>
+  <script src="js/update.js" defer></script>
+  <script src="js/diagnostics.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -45,6 +47,7 @@
       <div class="nav-group" role="group">
         <p class="nav-title" data-i18n="group.system"></p>
         <button type="button" data-page="performance"><span class="icon-host" data-icon="gauge"></span><span data-i18n="nav.performance"></span></button>
+        <button type="button" data-page="diagnostics"><span class="icon-host" data-icon="circle-check"></span><span data-i18n="nav.diagnostics"></span></button>
         <button type="button" data-page="logs"><span class="icon-host" data-icon="scroll-text"></span><span data-i18n="nav.logs"></span></button>
         <button type="button" data-page="settings"><span class="icon-host" data-icon="settings"></span><span data-i18n="nav.settings"></span></button>
         <button type="button" data-page="about"><span class="icon-host" data-icon="info"></span><span data-i18n="nav.about"></span></button>
@@ -378,6 +381,24 @@
     </section>
 
     <!-- Logs -->
+    <section class="page" data-name="diagnostics">
+      <article class="card">
+        <h2 data-i18n="diag.title"></h2>
+        <p id="diag-summary" role="status"></p>
+        <p class="row">
+          <button type="button" class="primary" id="diag-run"><span class="icon-host" data-icon="list-restart"></span><span data-i18n="diag.again"></span></button>
+          <button type="button" id="diag-copy"><span data-i18n="diag.copy"></span></button>
+          <button type="button" id="diag-save"><span data-i18n="diag.save"></span></button>
+        </p>
+        <p class="muted small" data-i18n="diag.private"></p>
+        <ul class="diag" id="diag-list"></ul>
+        <details>
+          <summary data-i18n="diag.preview"></summary>
+          <pre class="notes" id="diag-report" tabindex="0"></pre>
+        </details>
+      </article>
+    </section>
+
     <section class="page" data-name="logs">
       <article class="card">
         <div class="toolbar">
@@ -477,6 +498,16 @@
           <button type="submit" class="primary" data-i18n="action.save"></button>
         </div>
       </form>
+      <article class="card">
+        <h2 data-i18n="backup.title"></h2>
+        <p data-i18n="backup.text"></p>
+        <p class="row">
+          <button type="button" id="backup-export"><span data-i18n="backup.export"></span></button>
+          <button type="button" id="backup-import"><span data-i18n="backup.import"></span></button>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden>
+        </p>
+        <p class="alert" data-tone="info" id="backup-result" role="status" hidden></p>
+      </article>
     </section>
 
     <!-- About -->
@@ -494,6 +525,35 @@
           <button type="button" class="primary" data-wizard-open><span class="icon-host" data-icon="list-restart"></span><span data-i18n="wizard.open"></span></button>
           <button type="button" data-open="logs"><span class="icon-host" data-icon="info"></span><span data-i18n="help.title"></span></button>
         </p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="update.title"></h2>
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="update.channel"></span>
+            <select id="update-channel">
+              <option value="stable" data-i18n="update.stable"></option>
+              <option value="beta" data-i18n="update.beta"></option>
+              <option value="alpha" data-i18n="update.alpha"></option>
+            </select>
+          </label>
+          <label class="check"><input id="update-automatic" type="checkbox"> <span data-i18n="update.automatic"></span></label>
+        </div>
+        <p class="alert" data-tone="warn" id="update-experimental" hidden><span data-i18n="update.experimental"></span></p>
+        <p class="row">
+          <button type="button" id="update-check"><span class="icon-host" data-icon="list-restart"></span><span data-i18n="update.check"></span></button>
+          <button type="button" class="primary" id="update-download" hidden><span data-i18n="update.download"></span></button>
+          <button type="button" class="primary" id="update-install" hidden><span data-i18n="update.install"></span></button>
+        </p>
+        <p id="update-message" role="status"></p>
+        <progress id="update-progress" max="1" hidden data-i18n-aria="update.title"></progress>
+        <p class="alert" data-tone="info" id="update-portable" hidden><span data-i18n="update.portable"></span></p>
+        <div id="update-release" hidden>
+          <h3 data-i18n="update.notes"></h3>
+          <pre class="notes" id="update-notes" tabindex="0"></pre>
+          <p class="row small"><code id="update-page"></code>
+            <button type="button" id="update-copy"><span data-i18n="update.copy"></span></button></p>
+        </div>
+        <p class="muted small" data-i18n="update.trust"></p>
       </article>
       <article class="card half">
         <h2 data-i18n="about.status"></h2>

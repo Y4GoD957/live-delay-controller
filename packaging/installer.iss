@@ -59,6 +59,21 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\LiveDelayController.exe"; Description: "{cm:LaunchProgram,Live Delay Controller}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+{ An update started by the application: wait for it to finish closing, so the
+  check for the running application does not stop the installation. }
+function InitializeSetup: Boolean;
+var
+  I: Integer;
+begin
+  if ExpandConstant('{param:AFTEREXIT|no}') = 'yes' then
+    for I := 1 to 150 do begin
+      if not CheckForMutexes('LiveDelayControllerRunning') then
+        break;
+      Sleep(200);
+    end;
+  Result := True;
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Code: Integer;

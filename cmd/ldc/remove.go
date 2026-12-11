@@ -27,24 +27,39 @@ func removeData(configPath string) error {
 	if _, err := os.Stat(configPath); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	cfg, err := config.Load(configPath)
-	if err != nil {
-		return err
-	}
 	store, err := secrets.System()
 	if err != nil {
 		return err
 	}
+	// copies kept by recovery and import may name destinations of their own
+	copies, err := filepath.Glob(configPath + ".*")
+	if err != nil {
+		return err
+	}
 	var errs []error
-	for _, id := range control.SecretIDs(cfg) {
-		if err := store.Delete(id); err != nil && !errors.Is(err, secrets.ErrNotFound) {
-			errs = append(errs, fmt.Errorf("remove stored secret %s: %w", id, err))
+	removed := map[string]bool{}
+	for _, file := range append([]string{configPath}, copies...) {
+		cfg, err := config.Load(file)
+		if err != nil {
+			continue // damaged: the file is deleted below all the same
+		}
+		for _, id := range control.SecretIDs(cfg) {
+			if removed[id] {
+				continue
+			}
+			removed[id] = true
+			if err := store.Delete(id); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+				errs = append(errs, fmt.Errorf("remove stored secret %s: %w", id, err))
+			}
 		}
 	}
 
 	// only what the application created: the directory may hold other files
+	for _, file := range copies {
+		errs = append(errs, os.Remove(file))
+	}
 	dir := filepath.Dir(configPath)
-	for _, name := range []string{filepath.Base(configPath), "api-token", "logs", "webview2"} {
+	for _, name := range []string{filepath.Base(configPath), "api-token", "logs", "webview2", "updates"} {
 		errs = append(errs, os.RemoveAll(filepath.Join(dir, name)))
 	}
 	_ = os.Remove(dir) // succeeds only if now empty

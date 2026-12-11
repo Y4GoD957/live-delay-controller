@@ -5,6 +5,39 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-11
+
+Maturity release: updates, diagnostics and recovery. Still experimental; no real
+platform has been verified. See
+[release notes](docs/releases/v0.1.0-alpha.4.md).
+
+### Added
+
+- The diagnostic page points out when OBS's own *Stream Delay* is on, which
+  adds to the controller's delay.
+- A taken port is explained in plain words instead of a network error.
+- A *Diagnostics* page with an explanation and a fix for each check, including
+  the keyframe interval measured on what OBS sends, and a report that can be
+  copied or saved with private data removed.
+- Export and import of settings (*Settings > Settings backup*), without stream
+  keys, passwords or local file paths. Imported destinations that are new or
+  point elsewhere arrive disabled and without a key.
+- A damaged settings file no longer stops the application from opening: the last
+  good copy is restored, the damaged file is kept and a warning is shown.
+- Updates inside the application (*About > Updates*): channels with experimental
+  versions as opt-in, release notes, verified download and confirmed
+  installation, refused while on air. See
+  [ADR 0005](docs/adr/0005-graphical-updates.md).
+- The log records who asked the application to exit, whether that was cancelled
+  and how long closing took. If closing stalls for 10 s, where every task was is
+  written to `logs/shutdown-stacks.txt` (#24).
+
+### Changed
+
+- When the window cannot open because the WebView2 runtime is missing or broken,
+  the application now says so and offers Microsoft's download page or the browser,
+  instead of opening the browser without a word.
+
 ## [0.1.0-alpha.3] - 2026-12-11
 
 Security release. No change to the interface or the media path. Still

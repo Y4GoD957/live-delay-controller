@@ -607,11 +607,13 @@ func (r *run) sampleLoop(ctx context.Context) {
 
 func (r *run) sampleOnce() {
 	var st status
+	asked := time.Now()
 	if err := r.call("GET", "status", nil, &st); err != nil {
 		r.violate("the application stopped answering: %v", err)
 		r.halt("the application stopped answering")
 		return
 	}
+	answered := time.Since(asked)
 	r.mu.Lock()
 	engine, publisher, since := r.engine, r.publisher, r.publisherSince
 	r.mu.Unlock()
@@ -651,6 +653,7 @@ func (r *run) sampleOnce() {
 		State: st.Delay.State, Protection: st.Delay.Protection,
 		Requested: st.Delay.RequestedSeconds, Applied: st.Delay.AppliedSeconds,
 		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs,
+		APIMillis: float64(answered.Microseconds()) / 1000,
 	}
 	var dropped uint64
 	for _, p := range st.Platforms {

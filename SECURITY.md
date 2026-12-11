@@ -12,13 +12,19 @@ the platform immediately.
 The RTMP ingest and the control API are intended to listen on `127.0.0.1`.
 Exposing either to a network is unsupported at this stage.
 
+Outgoing connections are the destinations you add, OBS on this computer and,
+since `0.1.0-alpha.4`, GitHub when checking for updates: only on request, or
+daily if turned on. See [ADR 0005](docs/adr/0005-graphical-updates.md) for how
+downloads are verified and what that does not protect against.
+
 ## Supported versions
 
 Only the newest pre-release receives fixes. No version is stable yet.
 
 | Version       | Status |
 |---------------|--------|
-| 0.1.0-alpha.3 | current; built with Go 1.27.5 |
+| 0.1.0-alpha.4 | current; built with Go 1.27.5 |
+| 0.1.0-alpha.3 | superseded; no known vulnerability |
 | 0.1.0-alpha.2 | superseded; built with Go 1.27.4, which has the vulnerabilities below |
 | 0.1.0-alpha.1 | superseded; built with Go 1.27.4, with the same vulnerabilities |
 

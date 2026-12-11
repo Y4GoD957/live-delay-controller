@@ -17,3 +17,9 @@ type Memory struct {
 func Usage() (time.Duration, Memory, error) {
 	return 0, Memory{}, errors.New("process statistics are not implemented for this operating system")
 }
+
+// FreeMemory is unknown here.
+func FreeMemory() uint64 { return 0 }
+
+// FreeDisk is unknown here.
+func FreeDisk(string) uint64 { return 0 }

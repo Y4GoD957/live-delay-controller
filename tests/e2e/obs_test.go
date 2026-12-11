@@ -289,6 +289,13 @@ func TestRealOBSWebSocket(t *testing.T) {
 	}
 	password := hex.EncodeToString(random[:])
 	enableWebSocket(t, root, n, password)
+	// the delay of OBS itself must be noticed; one second keeps the test short
+	ini := filepath.Join(root, "config", "obs-studio", "basic", "profiles", "LDC", "basic.ini")
+	profile, err := os.ReadFile(ini)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, ini, strings.Replace(string(profile), "DelayEnable=false", "DelayEnable=true\nDelaySec=1", 1))
 
 	scenes := make(chan string, 8)
 	client := obs.New(func(s string) { scenes <- s }, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -316,10 +323,15 @@ func TestRealOBSWebSocket(t *testing.T) {
 	stop := startOBS(t, root)
 	st := wait("connect and stream", func(s obs.Status) bool { return s.Connected && s.Streaming && s.Version != "" && s.Scene != "" })
 	t.Logf("OBS %s, scene %q, scenes %v", st.Version, st.Scene, st.Scenes)
+	wait("the stream delay of OBS", func(s obs.Status) bool { return s.StreamDelay })
 	if st.Scene != "Gameplay" || len(st.Scenes) != 2 || st.Recording {
 		t.Errorf("status = %+v", st)
 	}
 
+	// OBS may announce its first scene while loading; only the switch counts
+	for len(scenes) > 0 {
+		<-scenes
+	}
 	switchScene(t, address, password, "Lobby")
 	select {
 	case got := <-scenes:

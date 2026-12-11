@@ -112,7 +112,7 @@ Buffer and memory figures are what the tool estimates before starting for
 | C    | 120 s         | 88 MB          | 1.4 GB            | 2.7 GB                   | |
 | D    | 300 s         | 220 MB         | 1.6 GB            | 2.9 GB                   | about 65 |
 | E    | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | about 185 |
-| F    | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | over the 6 hour job limit: local only |
+| F    | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | over the 6 hour job limit: local only (the workflow runs 5 h 30 min) |
 | G, H | 600 s         | 441 MB         | 1.9 GB            | 3.2 GB                   | local only |
 
 The run stops itself below 700 MB of available RAM or 2000 MB of commit
@@ -123,11 +123,13 @@ private repositories per Windows minute, from an amount included
 in the account plan; check the remaining amount in the account's billing page
 before starting a run.
 
-Without a computer that can spare the memory, push a branch named `soak/...` to
-run steps A to C on a GitHub Windows runner, or start the *Soak* workflow by hand
-(it must exist on the default branch for the button to appear). A shared virtual
-machine is not a gaming PC, so its CPU figures do not transfer; memory growth and
-continuity do.
+Without a computer that can spare the memory, start the *Soak* workflow on GitHub
+(or push a branch named `soak/...` for steps A to C only). It tests the published
+executable of the chosen release, checking its SHA-256. With *long* on, 1 h, 3 h
+and 5 h 30 min follow if A to C pass, each one continuous on its own runner. A job
+ends after 6 hours, so the 6, 12 and 24 hour steps cannot run there, and shorter
+runs added together are not equivalent to them. A shared virtual machine is not a
+gaming PC, so its CPU figures do not transfer; memory growth and continuity do.
 
 ## Why the first 30 minute run stopped
 

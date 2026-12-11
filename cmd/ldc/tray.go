@@ -39,6 +39,7 @@ var trayText = map[string][2]string{ // pt-BR, en
 	"exit":      {"Sair", "Exit"},
 	"confirm":   {"A transmissão está no ar. Sair agora encerra a live em todas as plataformas. Sair mesmo assim?", "You are broadcasting. Exiting now ends the stream on every platform. Exit anyway?"},
 	"offline":   {"sem sinal", "no signal"},
+	"update":    {"Há uma nova versão. Veja em Sobre, na janela do aplicativo.", "A new version is available. See About in the application window."},
 	"live":      {"ao vivo", "live"},
 	"delayed":   {"delay", "delay"},
 	"pending":   {"acumulando", "buffering"},
@@ -82,7 +83,7 @@ var eventMessages = map[string]bool{
 
 func newTray(c *control.Controller, configPath string, quit context.CancelFunc, log *slog.Logger) *tray {
 	t := &tray{controller: c, configPath: configPath, quit: quit, log: log, notified: map[string]time.Time{}}
-	t.icon = &desktop.Tray{State: t.state, Menu: t.menu, Quit: t.exit}
+	t.icon = &desktop.Tray{State: t.state, Menu: t.menu, Quit: func() { t.exit("operating system") }}
 	return t
 }
 
@@ -132,8 +133,13 @@ func (t *tray) open(page string) func() {
 	return t.do("open", func() error { return openWindow(t.configPath, page) })
 }
 
-func (t *tray) exit() {
-	if t.controller.Broadcasting() && !desktop.Confirm(appName, t.text("confirm")) {
+// exit quits, asking first if that would cut a broadcast. from says who asked,
+// so a report of the application not closing shows whether it was asked to.
+func (t *tray) exit(from string) {
+	broadcasting := t.controller.Broadcasting()
+	t.log.Info("exit requested", "from", from, "broadcasting", broadcasting)
+	if broadcasting && !desktop.Confirm(appName, t.text("confirm")) {
+		t.log.Info("exit cancelled by the user")
 		return
 	}
 	t.quit()
@@ -165,7 +171,7 @@ func (t *tray) menu() []desktop.MenuItem {
 		{Label: t.text("protect"), Checked: c.Protected(), Action: t.do("protect", c.ToggleProtection)},
 		{},
 		{Label: t.text("settings"), Action: t.open("settings")},
-		{Label: t.text("exit"), Action: t.exit},
+		{Label: t.text("exit"), Action: func() { t.exit("tray menu") }},
 	}
 }
 

@@ -1,6 +1,6 @@
 # Live Delay Controller: guia de uso
 
-Versão **0.1.0-alpha.3**, experimental. YouTube, Twitch, Kick e Facebook ainda
+Versão **0.1.0-alpha.4**, experimental. YouTube, Twitch, Kick e Facebook ainda
 **não foram testados** com este aplicativo: não o use pela primeira vez numa
 transmissão importante.
 
@@ -8,18 +8,18 @@ Você não precisa de terminal, programas de desenvolvimento nem arquivos de
 configuração. Tudo é feito pela janela do aplicativo.
 
 **Requisitos:** Windows 10 ou 11 de 64 bits e OBS Studio. A janela usa o
-Microsoft Edge WebView2, que já vem no Windows 11. Se ele faltar (pode acontecer
-no Windows 10), o aplicativo abre a mesma interface no seu navegador. Para ter a
-janela própria, instale o
-[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
-gratuito, da Microsoft.
+Microsoft Edge WebView2, que já vem no Windows 11. Se ele faltar ou não iniciar
+(pode acontecer no Windows 10), o aplicativo explica e deixa você escolher: abrir
+a [página de download da Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/consumer/)
+(gratuito), usar o navegador como alternativa, ou cancelar. Nada é baixado nem
+instalado sem você.
 
 As imagens são do aplicativo em uma instância de teste, com vídeo sintético e
 destinos locais.
 
 ## 1. Baixar o instalador
 
-Baixe `LiveDelayController-0.1.0-alpha.3-setup.exe` somente da página
+Baixe `LiveDelayController-0.1.0-alpha.4-setup.exe` somente da página
 *Releases* do projeto, ou use o arquivo que o responsável pelo projeto lhe
 entregou. Existe também a versão portátil (`...-portable.zip`), que não precisa
 de instalação: extraia e dê dois cliques em `LiveDelayController.exe`.
@@ -166,10 +166,24 @@ da janela encerrar o aplicativo.
 
 Escolha *Sair* na bandeja e execute o instalador novo. Configurações, destinos e
 chaves são mantidos. O instalador se recusa a continuar com o aplicativo aberto,
-para nunca derrubar uma live. Não há atualização automática.
+para nunca derrubar uma live.
+
+Há também *Sobre > Atualizações*:
+escolha o canal (versões experimentais só se você marcar), verifique, baixe e
+instale. O arquivo é conferido pelo SHA-256 publicado, e a instalação é recusada
+com o OBS enviando vídeo, transmissão no ar ou proteção ativa. Nada é instalado
+sem você confirmar.
 
 Para desinstalar, use *Configurações do Windows* > *Aplicativos*. Ele pergunta se
 deve apagar também configurações e chaves.
+
+### Backup das configurações
+
+*Configurações > Backup das configurações* exporta suas
+preferências para um arquivo e as importa de volta. O arquivo não leva chaves,
+senha do OBS nem caminhos de arquivos. Destinos novos ou com outro endereço
+entram desativados e pedem a chave. Se o arquivo de configuração se corromper, o
+aplicativo restaura a última cópia boa, guarda o arquivo danificado e avisa.
 
 ## 15. Problemas comuns
 

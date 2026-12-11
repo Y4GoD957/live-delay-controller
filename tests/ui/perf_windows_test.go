@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,6 +70,27 @@ func tree(t *testing.T, root int) usage {
 	return total
 }
 
+// rendering reads the counters the browser keeps about the page, or nil.
+func rendering(b *browser) map[string]float64 {
+	if b == nil {
+		return nil
+	}
+	var reply struct {
+		Metrics []struct {
+			Name  string
+			Value float64
+		}
+	}
+	if json.Unmarshal(b.call("Performance.getMetrics", map[string]any{}), &reply) != nil {
+		return nil
+	}
+	values := map[string]float64{}
+	for _, m := range reply.Metrics {
+		values[m.Name] = m.Value
+	}
+	return values
+}
+
 // TestInterfaceCost measures the application in LDC_UI_BIN (or this checkout)
 // and prints the figures. It only runs when LDC_UI_PERF is set.
 func TestInterfaceCost(t *testing.T) {
@@ -93,6 +115,7 @@ func TestInterfaceCost(t *testing.T) {
 	})
 
 	var window *process
+	var page *browser // set while the window is open
 	duration := 30 * time.Second
 	measure := func(phase string) {
 		time.Sleep(10 * time.Second) // let it settle
@@ -104,6 +127,7 @@ func TestInterfaceCost(t *testing.T) {
 			return
 		}
 		e0, w0 := sum()
+		r0 := rendering(page)
 		start := time.Now()
 		time.Sleep(duration)
 		e1, w1 := sum()
@@ -111,6 +135,11 @@ func TestInterfaceCost(t *testing.T) {
 		percent := func(before, after usage) float64 { return (after.cpu - before.cpu).Seconds() / elapsed * 100 }
 		t.Logf("RESULT %-28s engine %5.2f%% %4d MB | window %5.2f%% %4d MB in %d processes", phase,
 			percent(e0, e1), e1.private>>20, percent(w0, w1), w1.private>>20, w1.processes)
+		if r1 := rendering(page); r0 != nil && r1 != nil {
+			per := func(name string) float64 { return (r1[name] - r0[name]) / elapsed }
+			t.Logf("RENDER %-28s %5.1f layouts/s %5.1f style recalcs/s script %5.1f ms/s task %5.1f ms/s", phase,
+				per("LayoutCount"), per("RecalcStyleCount"), per("ScriptDuration")*1000, per("TaskDuration")*1000)
+		}
 	}
 
 	// only the engine while broadcasting, over a longer time
@@ -125,8 +154,9 @@ func TestInterfaceCost(t *testing.T) {
 	}
 
 	measure("idle, no window")
-	p, _, handle := a.openWindow(bin)
-	window = p
+	p, b, handle := a.openWindow(bin)
+	window, page = p, b
+	b.call("Performance.enable", map[string]any{})
 	measure("idle, window open")
 
 	destination := startSink(t)
@@ -136,6 +166,7 @@ func TestInterfaceCost(t *testing.T) {
 	measure("broadcasting, dashboard")
 	showWindowProc.Call(uintptr(handle), swMinimize)
 	measure("broadcasting, minimized")
+	page = nil
 	postMessageW.Call(uintptr(handle), wmClose, 0, 0)
 	waitUntil(t, 15*time.Second, "the window to close", func() bool { return !window.running() })
 	measure("broadcasting, tray only")

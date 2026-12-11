@@ -54,7 +54,9 @@ type Status struct {
 	Recording bool     `json:"recording"`
 	Scene     string   `json:"scene,omitempty"`
 	Scenes    []string `json:"scenes,omitempty"`
-	LastError string   `json:"lastError,omitempty"`
+	// StreamDelay: the delay of OBS itself is on, which adds to this one.
+	StreamDelay bool   `json:"streamDelay"`
+	LastError   string `json:"lastError,omitempty"`
 }
 
 // Client keeps a connection to OBS, reconnecting as needed.
@@ -227,9 +229,13 @@ func (c *Client) session(ctx context.Context, s Settings) (bool, error) {
 	c.log.Info("OBS WebSocket connected", "version", h.Version)
 
 	query := func(request string) error {
-		return send(ctx, conn, opRequest, map[string]any{"requestType": request, "requestId": request})
+		data := map[string]any{"requestType": request, "requestId": request}
+		if request == "GetProfileParameter" {
+			data["requestData"] = map[string]string{"parameterCategory": "Output", "parameterName": "DelayEnable"}
+		}
+		return send(ctx, conn, opRequest, data)
 	}
-	for _, request := range []string{"GetVersion", "GetSceneList", "GetStreamStatus", "GetRecordStatus"} {
+	for _, request := range []string{"GetVersion", "GetSceneList", "GetStreamStatus", "GetRecordStatus", "GetProfileParameter"} {
 		if err := query(request); err != nil {
 			return true, err
 		}
@@ -244,6 +250,12 @@ func (c *Client) session(ctx context.Context, s Settings) (bool, error) {
 		if err != nil {
 			return true, err
 		}
+		// the profile or its settings may have changed before this stream
+		if startedStreaming(m) {
+			if err := query("GetProfileParameter"); err != nil {
+				return true, err
+			}
+		}
 		if refused != "" {
 			// a failed write also fails the read above
 			time.AfterFunc(retryDelay, func() { _ = query(refused) })
@@ -257,11 +269,21 @@ func (c *Client) update(f func(*Status)) {
 	f(&c.status)
 }
 
+func startedStreaming(m envelope) bool {
+	var event struct {
+		Type string  `json:"eventType"`
+		Data payload `json:"eventData"`
+	}
+	return m.Op == opEvent && json.Unmarshal(m.Data, &event) == nil &&
+		event.Type == "StreamStateChanged" && event.Data.OutputActive
+}
+
 type payload struct {
 	OBSVersion   string `json:"obsVersion"`
 	CurrentScene string `json:"currentProgramSceneName"`
 	SceneName    string `json:"sceneName"`
 	OutputActive bool   `json:"outputActive"`
+	Value        string `json:"parameterValue"`
 	Scenes       []struct {
 		Name string `json:"sceneName"`
 	} `json:"scenes"`
@@ -308,6 +330,8 @@ func (c *Client) handle(m envelope) (refused string, err error) {
 				st.Streaming = d.OutputActive
 			case "GetRecordStatus":
 				st.Recording = d.OutputActive
+			case "GetProfileParameter":
+				st.StreamDelay = d.Value == "true"
 			}
 		})
 
