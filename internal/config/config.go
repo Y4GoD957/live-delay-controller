@@ -38,7 +38,7 @@ type Hotkey struct {
 // it: it removes the guarantee, so it is never in the default set and the
 // interface warns about it.
 var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease",
-	"openWindow", "openSettings", "openDiagnostics"}
+	"openWindow", "openSettings", "openDiagnostics", "toggleCompact", "toggleOnTop", "hideWindow", "toggleWindow"}
 
 // Interface holds desktop application preferences.
 type Interface struct {

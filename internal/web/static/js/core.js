@@ -215,6 +215,7 @@ async function refresh() {
     if (!settings) await loadPreferences();
     status = await request("GET", "status");
     sample(status);
+    followWindowCommand(status).catch(() => {});
     renderShell();
     renderShared(status);
     const page = PAGES[currentPage];

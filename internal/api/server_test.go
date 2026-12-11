@@ -253,3 +253,13 @@ func TestDefaultPreferencesCanBeSavedAgain(t *testing.T) {
 	f.expect(200, "PUT", "/api/settings", string(body.Settings))
 	f.expect(200, "PUT", "/api/transition", string(body.Transition))
 }
+
+func TestWindowCommandWithoutAWindow(t *testing.T) {
+	f := newFixture(t)
+	f.expect(http.StatusConflict, "POST", "/api/window/command", `{"action":"navigate","page":"settings"}`)
+	f.expect(http.StatusBadRequest, "POST", "/api/window/command", `{"action":"navigate","page":"../x"}`)
+	f.expect(http.StatusOK, "POST", "/api/window/ack", `{"id":99}`) // late: harmless
+	if code, _ := f.do("POST", "/api/window/command", `{"action":"compact","mode":"on"}`, ""); code != http.StatusUnauthorized {
+		t.Errorf("without a token: got %d, want 401", code)
+	}
+}

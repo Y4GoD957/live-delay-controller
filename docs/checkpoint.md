@@ -85,6 +85,18 @@ window, or only focus it when already open: it is a separate process and is not
 moved to the page). Still missing: compact and always-on-top (state lives in the window
 process, needs a channel from the engine), notifications, presets, profiles, scope.
 
+**Engine-to-window channel (branch `feature/hotkey-actions`, same PR #51):**
+`POST /api/window/command` (navigate, compact, onTop; mode on/off/toggle) rides on the
+status the window already polls (`windowCommand`), the window carries it out and
+acknowledges with `POST /api/window/ack`; the sender gets 409 if no window answered
+in 3 s, so a shortcut learns whether it worked. Shortcut actions `openSettings`,
+`openDiagnostics`, `toggleCompact`, `toggleOnTop`, `hideWindow`, `toggleWindow` use
+it (a closed window is started on the page instead). Tested: unit (channel, API) and
+a browser test that the page, compact mode and a refusal without a window work.
+**Not tested:** the native packaged window, a real key press, always-on-top (it only
+applies in compact mode, as the window frame already does), hiding while the window
+is opening. Missing: notifications page, profiles, scopes, presets.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

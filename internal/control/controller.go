@@ -43,6 +43,7 @@ type Controller struct {
 	secrets  secrets.Store
 	path     string
 	started  time.Time
+	window   windowChannel
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string

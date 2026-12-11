@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -24,6 +25,23 @@ type shortcuts struct {
 
 	cancel   context.CancelFunc
 	listener *hotkeys.Listener
+}
+
+// window carries a command out in the open window. With no window open, a
+// navigation or compact request starts one on that page; a pin has nothing to
+// act on and says so.
+func (s *shortcuts) window(cmd control.WindowCommand) error {
+	if desktop.WindowOpen(appName) {
+		desktop.FocusWindow(appName)
+		return s.controller.SendWindow(cmd)
+	}
+	switch {
+	case cmd.Action == "navigate":
+		return openWindow(s.configPath, cmd.Page)
+	case cmd.Action == "compact" && cmd.Mode != "off":
+		return openWindow(s.configPath, "compact")
+	}
+	return fmt.Errorf("the window is not open")
 }
 
 func (s *shortcuts) close() {
@@ -74,10 +92,23 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			// bring the window forward; an open window is only focused, not moved
 			// to the page
 			"openWindow":      func() error { return openWindow(s.configPath, "") },
-			"openSettings":    func() error { return openWindow(s.configPath, "settings") },
-			"openDiagnostics": func() error { return openWindow(s.configPath, "diagnostics") },
-			"increase":        func() error { return c.Step(1) },
-			"decrease":        func() error { return c.Step(-1) },
+			"openSettings":    func() error { return s.window(control.WindowCommand{Action: "navigate", Page: "settings"}) },
+			"openDiagnostics": func() error { return s.window(control.WindowCommand{Action: "navigate", Page: "diagnostics"}) },
+			"toggleCompact":   func() error { return s.window(control.WindowCommand{Action: "compact", Mode: "toggle"}) },
+			"toggleOnTop":     func() error { return s.window(control.WindowCommand{Action: "onTop", Mode: "toggle"}) },
+			"hideWindow": func() error {
+				desktop.CloseWindow(appName)
+				return nil
+			},
+			"toggleWindow": func() error {
+				if desktop.WindowOpen(appName) {
+					desktop.CloseWindow(appName)
+					return nil
+				}
+				return openWindow(s.configPath, "")
+			},
+			"increase": func() error { return c.Step(1) },
+			"decrease": func() error { return c.Step(-1) },
 		}[h.Action]
 		if action == nil {
 			continue // rejected by settings validation
