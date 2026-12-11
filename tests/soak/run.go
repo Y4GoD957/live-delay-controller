@@ -725,6 +725,9 @@ func (r *run) checkDestinations() {
 		if s.OffGrid > 0 {
 			r.violate("%s: %d video timestamp steps off the frame grid", d.name, s.OffGrid)
 		}
+		if s.SharedSlots > 0 {
+			r.violate("%s: %d video frames presented in the slot of another frame", d.name, s.SharedSlots)
+		}
 		if d.healthy && s.DriftMS > maxDriftMS {
 			r.violate("%s: media %d ms away from real time", d.name, s.DriftMS)
 		}
