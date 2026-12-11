@@ -1,6 +1,9 @@
 package e2e
 
 import (
+	"bytes"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,4 +48,54 @@ func TestProtectionRaisedFromAnAppliedDelay(t *testing.T) {
 	h.checkStream(packets)
 	h.pipeline.Outputs.Stop()
 	decodeCheck(t, rec.save(t))
+}
+
+// TestProtectionRaisedFromAnAppliedDelayLiveDecoder is the same path at 720p60,
+// with FFmpeg as a live RTMP destination decoding everything, which is what the
+// soak does and where the warnings were seen.
+func TestProtectionRaisedFromAnAppliedDelayLiveDecoder(t *testing.T) {
+	requireFFmpeg(t)
+	h := newHarness(t, withSlate)
+	addr := freeAddr(t)
+	var log bytes.Buffer
+	dec := exec.Command("ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-listen", "1",
+		"-i", "rtmp://"+addr+"/live/key", "-map", "0", "-f", "null", "-")
+	dec.Stderr = &log
+	if err := dec.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = dec.Process.Kill(); _ = dec.Wait() })
+	time.Sleep(time.Second)
+	h.add("decoder", "rtmp://"+addr+"/live")
+	h.pipeline.Outputs.Start()
+
+	pub := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-re",
+		"-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=60",
+		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
+		"-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", "6M",
+		"-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-bf", "2",
+		"-c:a", "aac", "-b:a", "160k", "-ac", "2", "-f", "flv", h.rtmpURL)
+	if err := pub.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pub.Process.Kill(); _ = pub.Wait() })
+	time.Sleep(8 * time.Second)
+
+	h.change(4*time.Second, 10*time.Second)
+	time.Sleep(3 * time.Second)
+	h.protect(25 * time.Second)
+	h.waitProtected(40 * time.Second)
+	time.Sleep(3 * time.Second)
+
+	_ = pub.Process.Kill() // ends the run: the decoder reads until the destination goes
+	h.pipeline.Outputs.Stop()
+	time.Sleep(2 * time.Second)
+	_ = dec.Process.Kill()
+	_ = dec.Wait()
+	out := log.String()
+	n := strings.Count(out, "non monotonically increasing dts")
+	t.Logf("decoder warnings: %d\n%.600s", n, out)
+	if n > 0 {
+		t.Errorf("the decoder reported %d equal or decreasing timestamps", n)
+	}
 }

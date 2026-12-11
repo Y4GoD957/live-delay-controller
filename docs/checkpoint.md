@@ -33,7 +33,7 @@ Written so a later session can resume without rebuilding the history. Last updat
 ## Reproducer attempt
 `tests/e2e/arming_test.go` raises protection from an applied delay (arming state
 seen) with short times and decodes the recording: **it passes** (no equal DTS, no
-decoder error). So the short FLV path does not reproduce it. Untested differences:
+decoder error). So the short FLV path does not reproduce it. A second test, `TestProtectionRaisedFromAnAppliedDelayLiveDecoder`, uses 720p60, 6 Mbit/s, B-frames and a live FFmpeg RTMP decoder with `-map 0 -f null -` as the soak does (delay 4 s, then protection 25 s): **0 warnings**. Both pass, so neither reproduces #48. Untested differences:
 the soak's decoder reads the live RTMP stream, at 720p60 6 Mbit/s with B-frames
 unknown, and a 60 s screen at the real frame rate.
 
