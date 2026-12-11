@@ -1,148 +1,131 @@
-# Live Delay Controller
+<p align="center">
+  <img src="internal/web/static/icon.svg" width="88" alt="Live Delay Controller logo">
+</p>
 
-A companion for OBS Studio that changes livestream delay **while the broadcast is
-running**, without stopping OBS and without reconnecting to the streaming
-platforms.
+<h1 align="center">Live Delay Controller</h1>
 
-OBS publishes to a local RTMP endpoint. The application buffers the compressed
-H.264/AAC packets and republishes them to one or more RTMP/RTMPS destinations.
-Changing the delay moves a read position inside that buffer; nothing is
-re-encoded and no output session is restarted.
+<p align="center">
+  Turn your livestream delay on, off, up or down <b>while you are live</b>,
+  without restarting OBS or reconnecting your platforms.<br>
+  <a href="README.pt-BR.md"><b>🇧🇷 Leia em português</b></a>
+</p>
 
-> **Status: experimental pre-release.** Tested locally with FFmpeg and local
-> servers, and with OBS Studio 32 (x264 and AMD AMF) publishing to a local
-> destination. **YouTube, Twitch, Kick and Facebook have not been verified.** Try
-> it on a private or unlisted broadcast first. See
-> [compatibility](docs/compatibility.md) and [ROADMAP.md](ROADMAP.md).
+<p align="center">
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe"><b>⬇ Download the Windows installer</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Portable ZIP</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Release notes and checksums</a>
+</p>
+
+<p align="center">Version 0.1.0-alpha.2 · free · no account needed</p>
+
+> [!WARNING]
+> **Experimental pre-release.** YouTube, Twitch, Kick and Facebook have **not**
+> been tested. Do not use it for the first time on a broadcast that matters.
 
 ![Overview with protection active](docs/images/after/overview-protected.png)
 
-## What works
+## What it does
 
-- Enable, disable and change delay during a stream (presets or custom)
-- Stream sniping protection: no gameplay younger than the delay is sent, with a
+OBS sends your video to this application, on your own computer, and the
+application sends it on to your platforms. It holds the video for as long as you
+ask. Nothing is re-encoded.
+
+- Delay presets or a custom value, changed during the stream
+- Stream sniping protection: nothing newer than the delay is sent, with a
   transition screen while it accumulates
-- Several destinations at once, each with its own queue and reconnection
-- RTMP and RTMPS
-- Window with a setup assistant, compact mode, dark and light themes, Portuguese
-  and English, tray icon, global hotkeys and local HTTP API
-- OBS WebSocket status and optional per-scene rules
-- Stream keys and passwords kept in Windows Credential Manager
+- Several destinations at once (RTMP and RTMPS), each reconnecting on its own
+- Setup assistant, compact mode, dark and light themes, Portuguese and English,
+  tray icon and global hotkeys
+- Stream keys kept in Windows Credential Manager
 
-Not available yet: gradual speed-up or slow-down, animation or video and
-detailed photographs on the transition screen, HEVC and AV1, automatic updates.
+| Setup assistant | Platforms | Compact mode |
+|---|---|---|
+| ![Setup assistant](docs/images/after/wizard.png) | ![Platforms](docs/images/after/platforms.png) | ![Compact mode](docs/images/after/compact.png) |
 
-The transition screen takes a text with color, size and alignment, a logo, a
-countdown, a background color or a graphic image (PNG, JPEG, WebP), and an
-optional AAC sound loop matching the stream. It never contains anything from your
-gameplay, microphone or desktop. If a file cannot be used, the plain screen is
-sent instead.
+## Requirements
+
+| System | Status |
+|---|---|
+| Windows 11, 64-bit | tested, on one computer |
+| Windows 10, 64-bit | expected to work, **not tested** |
+| macOS, Linux | not supported |
+
+You also need OBS Studio and the Microsoft Edge WebView2 runtime, which is part
+of Windows 11. No terminal, no development tools.
 
 ## Install
 
-Requires Windows 10 or 11 with the WebView2 runtime (included in Windows 11).
-See [installation](docs/install.md), [OBS setup](docs/obs-setup.md) and [troubleshooting](docs/troubleshooting.md).
-Download the installer or the portable ZIP from the repository's **Releases**
-page. They are experimental pre-releases and are not code signed. To run from
-source instead, with Go 1.26 or newer:
-
-```powershell
-winget install GoLang.Go
-git clone https://github.com/Y4GoD957/live-delay-controller.git
-cd live-delay-controller
-go build -ldflags "-H windowsgui" -o bin\ldc.exe .\cmd\ldc
-.\bin\ldc.exe
-```
-
-The window opens and an icon appears next to the clock. **Closing the window does
-not stop the broadcast**; *Exit* in the tray menu does, and asks first while you
-are on air. Starting the program again just shows the window.
-
-Killing the process, shutting Windows down or losing the network interrupts the
-stream.
+1. Download the installer with the link above.
+2. The program is **not code signed**, so Windows shows *Windows protected your
+   PC*. Download only from this page, then *More info* > *Run anyway*.
+3. *Next* > *Install* > *Finish*. No administrator rights needed.
+4. Open **Live Delay Controller** from the Start menu. The setup assistant guides
+   you.
 
 ## Set up OBS
 
-Do this before going live:
+Tip: create a new OBS profile first, so your current setup stays as it is.
 
-1. **Settings > Stream**: Service *Custom*, Server `rtmp://127.0.0.1:1935/live`,
-   Stream Key: anything (for example `obs`).
-2. **Settings > Output**: H.264 encoder, AAC audio, **keyframe interval 2 s**.
-3. **Settings > Advanced > Stream Delay**: leave **disabled**.
-4. In the application, *Platforms > Add platform* with the server URL and stream
-   key from each platform. Type the key only there.
-5. *Start Streaming* in OBS. The platforms connect automatically.
+1. *Settings > Stream*: Service **Custom**, Server `rtmp://127.0.0.1:1935/live`,
+   Stream Key `obs` (any text).
+2. *Settings > Output*: H.264, CBR, **keyframe interval 2 s**, AAC audio.
+3. *Settings > Advanced > Stream Delay*: **off**.
+4. In the application, *Platforms > Add platform*: paste each platform's server
+   address and stream key **only there**.
+5. *Start Streaming* in OBS.
 
-When you stop streaming in OBS, delayed content that is still buffered is sent
-first; the platform sessions close 30 seconds after the last frame.
+## Use
 
-To show the OBS scene and use scene rules, enable *Tools > WebSocket Server
-Settings* in OBS and enter the password on the *OBS* page. The application only
-reads from OBS: it never starts, stops or changes anything there.
+Click **Enable delay**, a preset, **Protect** or **Return to live**, or use the
+hotkeys:
 
-## Using delay
+| Shortcut | Action |
+|---|---|
+| Ctrl+Alt+F6 / F7 / F8 | 30 / 60 / 120 s delay |
+| Ctrl+Alt+F9 | Return to live |
+| Ctrl+Alt+F10 | Toggle delay |
+| Ctrl+Alt+F11 | Toggle protection |
 
-| Shortcut      | Default action    |
-|---------------|-------------------|
-| Ctrl+Alt+F6   | 30 s delay        |
-| Ctrl+Alt+F7   | 60 s delay        |
-| Ctrl+Alt+F8   | 120 s delay       |
-| Ctrl+Alt+F9   | Return to live    |
-| Ctrl+Alt+F10  | Toggle delay      |
-| Ctrl+Alt+F11  | Toggle protection |
+- Adding delay **replays** what viewers already saw; removing it **skips** what
+  was waiting.
+- Closing the window keeps you live. *Exit* in the tray menu ends the broadcast,
+  and asks first.
+- Protection cannot recall what was already sent, and each platform adds its own
+  latency.
 
-Change them on the *Hotkeys* page. They are registered with the Windows hotkey
-API: while the application runs, the combination is delivered only to it and the
-focused game does not receive it. A combination another program already took is
-reported on the same page. No keyboard hook or injection is used. They have not
-been tried inside games, with anti-cheat software or with elevated programs
-focused; **Test hotkeys** on that page shows whether yours arrive, and which
-window was in front, without changing the delay.
+## Known limitations
 
-How changes behave:
+- No real platform has been tested.
+- Not tested: a clean computer, Windows 10, display scaling above 100%, screen
+  readers, hotkeys inside games, long stability runs.
+- H.264 and AAC only. No gradual speed-up or slow-down, no automatic updates.
+- Open problem: [the application once did not exit](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 
-- **Adding delay replays** content viewers already saw.
-- **Removing delay skips** the buffered content permanently.
-- Changes take effect on the next keyframe (up to 2 s with the setting above).
-- Without protection, asking for more delay than is buffered shows **BUFFERING**
-  and viewers **do not have the new delay yet**.
+## Security and privacy
 
-### Stream sniping protection
+Everything runs on your computer. The application listens only on `127.0.0.1`,
+sends your video only to the destinations you add, and has no telemetry or
+account. Never share your stream key. See [SECURITY.md](SECURITY.md).
 
-With protection on, gameplay younger than the requested delay never leaves your
-computer: the transition screen is sent until enough has accumulated. It stays on
-across reconnections and errors until you turn it off.
+## Help
 
-It cannot recall what was already sent, and each platform adds its own latency on
-top of this delay.
+[Troubleshooting](docs/troubleshooting.md) ·
+[OBS setup](docs/obs-setup.md) ·
+[Installation and updates](docs/install.md) ·
+[Stream Deck and Streamer.bot](docs/integrations.md) ·
+[Report a problem](https://github.com/Y4GoD957/live-delay-controller/issues)
 
-## Settings
+## License
 
-`%APPDATA%\LiveDelayController\config.json`, created on first run (see
-[config/config.example.json](config/config.example.json)). Most settings can
-be changed in the application; restart after editing the file by hand. Logs are
-in the `logs` folder beside it.
-
-The buffer always keeps up to `maxDelaySeconds` (default 300) of video, so memory
-use is roughly bitrate × duration: about 300 MB at 8 Mbps. `maxBufferMB` is a hard
-cap.
-
-## Automation
-
-See [docs/api.md](docs/api.md) for the API, Stream Deck and Streamer.bot.
+The source is public, but this is **not an open source project**: no license has
+been granted, and all rights are reserved by the author. Third party components
+and their licenses are listed in `THIRD_PARTY_NOTICES.txt`, installed with the
+application.
 
 ## Development
 
-```powershell
-go test ./internal/...                  # unit tests
-go test -v -timeout 10m ./tests/e2e     # streaming tests, needs FFmpeg
-go test -v ./tests/ui                   # interface tests, needs Edge and FFmpeg
-.\scripts\benchmark.ps1                 # resource measurements
-```
-
-- [Architecture](docs/architecture.md)
-- [Architecture decision records](docs/adr/)
-- [Benchmarks](docs/benchmarks.md)
-- [Releasing, updating and signing](docs/releasing.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security](SECURITY.md)
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) ·
+[Decision records](docs/adr/) · [API](docs/api.md) ·
+[Compatibility](docs/compatibility.md) · [Roadmap](ROADMAP.md)

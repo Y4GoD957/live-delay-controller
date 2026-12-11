@@ -5,25 +5,17 @@ Windows 11).
 
 ## Get the files
 
-Open the project's **Releases** page (if the repository is private, sign in with
-an account that has access), or run:
-
-```powershell
-gh release download v0.1.0-alpha.2 --repo Y4GoD957/live-delay-controller --dir ldc
-```
+No account is needed. Download from the
+[release page](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2):
+the installer (`...-setup.exe`) or the portable ZIP. The *Source code* archives
+are not the application.
 
 ## Check them
 
-```powershell
-Get-FileHash ldc\LiveDelayController-* -Algorithm SHA256
-Get-Content ldc\SHA256SUMS.txt
-```
-
-The hashes must match. They show the download is intact; they do not replace a
-signature.
-
-Without a terminal, follow the Portuguese [user guide](first-use.pt-BR.md),
-installed with the application.
+Optional. `SHA256SUMS.txt` lists the expected SHA-256 of each file. Windows does
+not show it in its own windows; the free [7-Zip](https://www.7-zip.org/) does:
+right click the file > *7-Zip* > *CRC SHA* > *SHA-256*. A matching hash shows the
+download is intact; it does not replace a signature.
 
 ## Windows warning
 
