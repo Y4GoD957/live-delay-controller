@@ -136,6 +136,8 @@ the redesign was validated locally only.
 |---|---|---|
 | ![Assistant](images/after/wizard.png) | ![Test](images/after/wizard-test.png) | ![About](images/after/about.png) |
 
+![Installer](images/after/installer.png)
+
 ### How it was checked
 
 `tests/ui` drives the real application, in headless Microsoft Edge and, opted in
