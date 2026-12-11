@@ -34,6 +34,7 @@ func startWithTray(t *testing.T, bin, dir string, settings map[string]any, args 
 		cfg[k] = v
 	}
 	path := writeConfig(t, dir, cfg)
+	attachLog(t, dir)
 	_ = os.Remove(filepath.Join(dir, "api-token"))
 	app := &trayApp{instance: a, engine: startProcess(t, nil, bin, append([]string{"-config", path, "-no-window"}, args...)...)}
 	a.waitReady()
