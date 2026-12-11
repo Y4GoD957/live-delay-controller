@@ -132,6 +132,16 @@ own endpoints (`/api/delay/disable`, `/api/protection/disable|toggle`, `/api/del
 are what the window uses with the same token, so anything holding the token can still use
 them; closing that needs per-integration scoped credentials (next milestone).
 
+**Scoped integration credentials (branch `feature/command-safety`):** `internal/api/grants.go`
+(issue, revoke, list; hashed; scopes read/delay/protect/window/sensitive), enforced in the
+authentication middleware: a credential reaches only listed routes, and the legacy
+`/api/delay/*` and `/api/protection/*` routes are answered through the catalog for it, so
+protection cannot be dropped by it. Tests (api, race): ordinary change works, going live
+or lowering under protection 403 with the body unable to grant, `sensitive` allowed,
+isolation from settings/backup/logs, revocation. **Not done:** no screen to issue credentials,
+not persisted, the window's own token still has every power (documented in `docs/api.md`),
+`/api/window/command` is closed to credentials (window scope not wired).
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
