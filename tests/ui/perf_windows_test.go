@@ -139,4 +139,31 @@ func TestInterfaceCost(t *testing.T) {
 	postMessageW.Call(uintptr(handle), wmClose, 0, 0)
 	waitUntil(t, 15*time.Second, "the window to close", func() bool { return !window.running() })
 	measure("broadcasting, tray only")
+
+	// the same minute with the delay going up and down every few seconds
+	done := make(chan struct{})
+	changed := make(chan struct{})
+	go func() {
+		defer close(changed)
+		for i := 0; ; i++ {
+			var err error
+			if i%2 == 0 {
+				err = a.call("POST", "delay/set", map[string]any{"seconds": 10}, nil)
+			} else {
+				err = a.call("POST", "delay/disable", map[string]any{}, nil)
+			}
+			if err != nil {
+				t.Error(err)
+			}
+			select {
+			case <-done:
+				return
+			case <-time.After(6 * time.Second):
+			}
+		}
+	}()
+	duration = time.Minute
+	measure("delay changing, tray only")
+	close(done)
+	<-changed
 }
