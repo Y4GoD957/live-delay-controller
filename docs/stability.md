@@ -193,6 +193,47 @@ does not disconnect.
 These steps also predate the fix that keeps delay changes on the frame grid.
 Steps D to H have not been run.
 
+## Extended results for the published v0.1.0-alpha.3 executable
+
+This is **alpha.3** evidence, not alpha.4. Run
+[48812946457](https://github.com/Y4GoD957/live-delay-controller/actions/runs/48812946457),
+2026-12-11, application commit `5808644`, harness commit `796d386`, GitHub runner
+image win25-vs2026 20261207.335.1, 4 logical processors, 720p60 at 6 Mbit/s, three
+destinations, injected faults. Each step is its own job on its own runner; they
+are not one continuous run.
+
+| Step | Planned | Ran | Result |
+|------|---------|-----|--------|
+| A, B, C | 5, 15, 30 min | complete | passed |
+| D | 1 h | complete | passed: 215929 frames decoded, 0 decoder errors, 0 timeline repairs, 8 of 8 destination failures recovered, CPU 3.2 % mean, no unexpected reconnection of a healthy destination |
+| E | 3 h | 2 h 59 min 55 s | **FAILED** (below) |
+| L | 5 h 30 min | not finished when this was written | not reported |
+
+**Step E failed on two checks, both at the very end of the run**, after the
+publisher had disconnected for 10 s at 10723 s and come back at 10733 s with
+protection at 60 s:
+
+- the FFmpeg decoder logged 1198 lines `non monotonically increasing dts to
+  muxer in stream 0` (the timestamp equal to the previous one, e.g.
+  329130 >= 329130, then 329133 >= 329133, and so on), plus an I/O error when the
+  application was stopped;
+- `healthy1` was 3308 ms away from real time.
+
+The tool's own per-destination count reported **0 DTS violations** for all three
+destinations, so the two measurements disagree. This is **not explained**. It is
+tracked in a separate issue. Until it is understood, the 3 h run must not be
+called passed, and the guarantee "output DTS is strictly increasing" is shown by
+the unit and end-to-end tests and the shorter runs, not by this run.
+
+Other figures of step E (after the buffer filled, delays 60, 300 and 600 s,
+buffer limit 660 MB): 648032 frames decoded; 7 publisher disconnections and 7
+reconnections confirmed; 14 of 14 destination failures recovered; 0 unexpected
+reconnections of healthy destinations; private memory 705.5 to 714.5 MB (peak
+722.5 MB, +10.6 MB per hour), buffer 451.7 to 451.9 MB, goroutines flat at 19,
+handles 232 to 234, CPU 1.6 % (peak 31.3 %), worst audio/video gap 55 ms, API
+response 1.1 ms (peak 23.6 ms); 48375 packets dropped on the failing
+destinations. Artifacts: `soak-E`, `soak-D`, `soak-ABC` of that run.
+
 ## Earlier local results
 
 Rows below were produced by the previous version of the tool.
