@@ -20,6 +20,7 @@ func TestExitClosesAWindowThatIsStillOpening(t *testing.T) {
 			a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 			writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 				"interface": map[string]any{"setupDone": true, "notifications": false}})
+			attachLog(t, dir)
 			engine := startProcess(t, nil, bin, "-config", filepath.Join(dir, "config.json"), "-no-hotkeys")
 			var tray windows.HWND
 			waitUntil(t, 15*time.Second, "the tray", func() bool {
@@ -71,6 +72,7 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 		a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 		writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 			"interface": map[string]any{"setupDone": true, "notifications": false}})
+		attachLog(t, dir)
 		engine := startProcess(t, nil, bin, "-config", filepath.Join(dir, "config.json"), "-no-hotkeys")
 		pid := engine.cmd.Process.Pid
 		var tray windows.HWND
