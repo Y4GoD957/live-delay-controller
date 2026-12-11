@@ -14,5 +14,6 @@ Exposing either to a network is unsupported at this stage.
 
 ## Reporting a vulnerability
 
-Open a private security advisory on the GitHub repository. Do not include real
-stream keys in the report.
+The repository is public, and so are its issues. Open an issue that only says you
+found a security problem and ask for a private way to send the details; do not
+describe the problem there. Never include a stream key, password or token.
