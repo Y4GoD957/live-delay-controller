@@ -104,7 +104,12 @@ $("s-defaults").onclick = async () => {
   toast(t("transition.resetDone"));
 };
 
-PAGES.settings = { load: loadSettings };
+PAGES.settings = {
+  // coming back to the page keeps what was not saved yet
+  async load() {
+    if ($("s-dirty").hidden) await loadSettings();
+  },
+};
 
 // ---- about ----
 

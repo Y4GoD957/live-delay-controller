@@ -120,16 +120,30 @@ async function copyText(value) {
   }
 }
 
+// One question at a time. It is answered by the button or key itself, not by
+// the dialog's close event: that one arrives later and could hand the answer of
+// a new question to an old one.
+let answer = null;
+
+function settle(value) {
+  const resolve = answer;
+  answer = null;
+  if (resolve) resolve(value);
+}
+
+$("confirm-dialog").querySelector("form").addEventListener("submit", (event) => settle(event.submitter.value === "yes"));
+$("confirm-dialog").addEventListener("cancel", () => settle(false));
+
 // confirmAction asks before something that cannot be undone. Cancel has the
 // focus, so Enter does not confirm by accident.
 function confirmAction(message, label = t("action.confirm")) {
   const dialog = $("confirm-dialog");
+  settle(false);
+  if (dialog.open) dialog.close();
   $("confirm-text").textContent = message;
   $("confirm-yes").textContent = label;
-  dialog.returnValue = "no";
   dialog.showModal();
-  return new Promise((resolve) =>
-    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }));
+  return new Promise((resolve) => (answer = resolve));
 }
 
 // ---- pages ----
