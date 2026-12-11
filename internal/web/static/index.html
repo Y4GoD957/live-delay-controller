@@ -480,13 +480,35 @@
 
     <!-- About -->
     <section class="page" data-name="about">
-      <div class="panel wide">
-        <h2>Live Delay Controller</h2>
-        <p><span data-i18n="about.version"></span> <span id="version">–</span></p>
+      <article class="card">
+        <div class="about-head">
+          <img src="icon.svg" alt="" width="72" height="72">
+          <div>
+            <h2>Live Delay Controller</h2>
+            <p class="muted"><span data-i18n="about.version"></span> <span id="version">–</span></p>
+          </div>
+        </div>
         <p data-i18n="about.text"></p>
-        <p class="hint" data-i18n="about.limits"></p>
-        <p><button type="button" data-wizard-open><span data-i18n="wizard.open"></span></button></p>
-      </div>
+        <p class="row">
+          <button type="button" class="primary" data-wizard-open><span class="icon-host" data-icon="list-restart"></span><span data-i18n="wizard.open"></span></button>
+          <button type="button" data-open="logs"><span class="icon-host" data-icon="info"></span><span data-i18n="help.title"></span></button>
+        </p>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="about.status"></h2>
+        <ul class="stack tight">
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="wizard.experimental"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="info"></span><span data-i18n="about.limits"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="radio"></span><span data-i18n="wizard.unvalidated"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="about.unsigned"></span></li>
+        </ul>
+      </article>
+      <article class="card half">
+        <h2 data-i18n="about.licenses"></h2>
+        <p data-i18n="about.free"></p>
+        <p data-i18n="about.components"></p>
+        <p class="muted small" data-i18n="about.notices"></p>
+      </article>
     </section>
     </main>
 

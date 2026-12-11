@@ -469,6 +469,12 @@ const MESSAGES = {
   "wizard.next": ["Avançar", "Next"],
   "wizard.finish": ["Concluir", "Finish"],
   "wizard.open": ["Abrir o assistente de configuração", "Open the setup assistant"],
+  "about.status": ["Situação desta versão", "State of this version"],
+  "about.unsigned": ["O executável não é assinado: o Windows pode avisar antes de abrir. Confira o SHA-256 publicado com o download.", "The executable is not signed: Windows may warn before opening it. Check the SHA-256 published with the download."],
+  "about.licenses": ["Gratuito e de código aberto por dentro", "Free, built on open source"],
+  "about.free": ["Sem assinatura, conta, ativação ou telemetria.", "No subscription, account, activation or telemetry."],
+  "about.components": ["Usa bibliotecas Go de código aberto, o Microsoft Edge WebView2 e ícones Lucide.", "Uses open source Go libraries, Microsoft Edge WebView2 and Lucide icons."],
+  "about.notices": ["As licenças completas acompanham o programa no arquivo THIRD_PARTY_NOTICES.txt, na pasta de instalação.", "The full licenses ship with the program in THIRD_PARTY_NOTICES.txt, in the installation folder."],
 };
 
 let language = "pt-BR";

@@ -347,6 +347,8 @@ th { color: var(--muted); font-size: 12px; font-weight: 600; }
 details > summary { cursor: pointer; padding: var(--space-2) 0; font-weight: 600; }
 details + details { border-top: 1px solid var(--border); }
 
+.about-head { display: flex; align-items: center; gap: var(--space-3); }
+
 /* ---- settings ---- */
 
 fieldset { border: 1px solid var(--border); margin: 0; }

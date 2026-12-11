@@ -1,6 +1,6 @@
 ; Per-user installer: no administrator rights. Build with scripts/package.ps1.
 #ifndef Version
-  #error Define Version, SourceDir and OutputDir (see scripts/package.ps1)
+  #error Define Version, SourceDir, OutputDir and IconFile (see scripts/package.ps1)
 #endif
 
 [Setup]
@@ -25,6 +25,7 @@ OutputBaseFilename=LiveDelayController-{#Version}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile={#IconFile}
 
 [Languages]
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"

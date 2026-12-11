@@ -70,7 +70,7 @@ try {
         "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
     ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if ($iscc) {
-        & $iscc /Qp "/DVersion=$Version" "/DSourceDir=$app" "/DOutputDir=$dist" packaging\installer.iss
+        & $iscc /Qp "/DVersion=$Version" "/DSourceDir=$app" "/DOutputDir=$dist" "/DIconFile=$work\icon.ico" packaging\installer.iss
     } elseif ($RequireInstaller) {
         throw 'Inno Setup 6 was not found'
     } else {
