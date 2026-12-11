@@ -10,15 +10,16 @@
   <a href="README.pt-BR.md"><b>🇧🇷 Leia em português</b></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe"><b>⬇ Download the Windows installer</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Portable ZIP</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Release notes and checksums</a>
-</p>
+<h3 align="center">
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
+</h3>
 
-<p align="center">Version 0.1.0-alpha.2 · free · no account needed</p>
+<p align="center">
+  Version <b>0.1.0-alpha.2</b> · 6 MB · free · no account needed<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Portable ZIP</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/SHA256SUMS.txt">Checksums</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Release notes</a>
+</p>
 
 > [!WARNING]
 > **Experimental pre-release.** YouTube, Twitch, Kick and Facebook have **not**
@@ -26,7 +27,15 @@
 
 ![Overview with protection active](docs/images/after/overview-protected.png)
 
-## What it does
+## What it is
+
+A standalone Windows desktop application for people who stream with OBS Studio.
+Free to download and use, with no subscription, no account and no cloud service:
+your video is processed on your own computer. It lives in the system tray, is
+operated entirely through its window, and needs no connection to GitHub to run.
+
+It is built to keep your platform connections open while the delay changes. That
+has been verified against local test servers, **not yet against real platforms**.
 
 OBS sends your video to this application, on your own computer, and the
 application sends it on to your platforms. It holds the video for as long as you
@@ -54,6 +63,14 @@ ask. Nothing is re-encoded.
 
 You also need OBS Studio and the Microsoft Edge WebView2 runtime, which is part
 of Windows 11. No terminal, no development tools.
+
+## Quick start
+
+1. **Install** and open it from the Start menu.
+2. **Point OBS at it** (server `rtmp://127.0.0.1:1935/live`).
+3. **Add your platform** in the application, with its stream key.
+4. **Start Streaming** in OBS.
+5. **Control the delay** from the window, the tray or the hotkeys.
 
 ## Install
 
@@ -95,6 +112,29 @@ hotkeys:
 - Protection cannot recall what was already sent, and each platform adds its own
   latency.
 
+## Questions
+
+**Is it free?** Yes. No subscription, no paid service, no account.
+
+**Do I need GitHub, Git or a terminal?** No. Download the installer and use the
+window.
+
+**Does it replace OBS?** No. OBS still captures and encodes; this application
+sends the result to your platforms.
+
+**Will my live drop when I change the delay?** The application does not
+reconnect for a delay change. A network or platform failure can still drop it,
+and real platforms have not been tested yet.
+
+**Why does Windows warn me?** The program is not code signed: a certificate is
+paid.
+
+**Is my stream key safe?** It is stored in Windows Credential Manager and sent
+only to the platform you entered it for.
+
+**How do I update or remove it?** Choose *Exit* in the tray, then run the new
+installer; settings and keys stay. Remove it in *Windows Settings > Apps*.
+
 ## Known limitations
 
 - No real platform has been tested.
@@ -115,6 +155,7 @@ account. Never share your stream key. See [SECURITY.md](SECURITY.md).
 [OBS setup](docs/obs-setup.md) ·
 [Installation and updates](docs/install.md) ·
 [Stream Deck and Streamer.bot](docs/integrations.md) ·
+[First real platform test (Portuguese)](docs/platform-test.pt-BR.md) ·
 [Report a problem](https://github.com/Y4GoD957/live-delay-controller/issues)
 
 ## License

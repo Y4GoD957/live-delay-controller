@@ -10,15 +10,16 @@
   <a href="README.md">Read in English</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe"><b>⬇ Baixar o instalador para Windows</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Versão portátil (ZIP)</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Notas e SHA-256</a>
-</p>
+<h3 align="center">
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
+</h3>
 
-<p align="center">Versão 0.1.0-alpha.2 · grátis · não precisa de conta</p>
+<p align="center">
+  Versão <b>0.1.0-alpha.2</b> · 6 MB · grátis · não precisa de conta<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/LiveDelayController-0.1.0-alpha.2-portable.zip">Versão portátil (ZIP)</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.2/SHA256SUMS.txt">SHA-256</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.2">Notas da versão</a>
+</p>
 
 > [!WARNING]
 > **Versão experimental.** YouTube, Twitch, Kick e Facebook **não foram
@@ -26,7 +27,16 @@
 
 ![Visão geral com a proteção ativa](docs/images/after/overview-protected.png)
 
-## O que faz
+## O que é
+
+Um programa de Windows, independente, para quem transmite com o OBS Studio.
+Grátis para baixar e usar, sem assinatura, sem conta e sem serviço na nuvem: o
+vídeo é processado no seu computador. Fica na bandeja do sistema, é controlado
+inteiramente pela janela e não depende do GitHub para funcionar.
+
+Ele foi feito para manter as conexões com as plataformas abertas enquanto o delay
+muda. Isso foi verificado com servidores de teste locais, **ainda não com
+plataformas reais**.
 
 O OBS envia o vídeo para este programa, no seu próprio computador, e o programa o
 repassa às plataformas, segurando-o pelo tempo que você pedir. Nada é
@@ -54,6 +64,14 @@ recodificado.
 
 Você também precisa do OBS Studio e do Microsoft Edge WebView2, que já vem no
 Windows 11. Sem terminal e sem programas de desenvolvimento.
+
+## Começo rápido
+
+1. **Instale** e abra pelo menu Iniciar.
+2. **Aponte o OBS para ele** (servidor `rtmp://127.0.0.1:1935/live`).
+3. **Adicione sua plataforma** no programa, com a chave de transmissão.
+4. **Iniciar transmissão** no OBS.
+5. **Controle o delay** pela janela, pela bandeja ou pelos atalhos.
 
 ## Instalar
 
@@ -100,6 +118,34 @@ Clique em **Ativar delay**, num dos botões de segundos, em **Proteger** ou em
   e pede confirmação antes.
 - A proteção não recolhe o que já foi enviado, e cada plataforma ainda soma a
   própria latência.
+
+## Perguntas frequentes
+
+**É grátis?** Sim. Sem assinatura, serviço pago ou conta.
+
+**Preciso de GitHub, Git ou terminal?** Não. Baixe o instalador e use a janela.
+
+**Substitui o OBS?** Não. O OBS continua capturando e codificando; este programa
+envia o resultado às plataformas.
+
+**A live cai quando mudo o delay?** O programa não reconecta para mudar o delay.
+Falhas de rede ou da plataforma ainda podem derrubar a live, e plataformas reais
+ainda não foram testadas.
+
+**Por que o Windows mostra um aviso?** O programa não é assinado digitalmente (o
+certificado é pago).
+
+**Minha chave fica segura?** Ela fica no Gerenciador de Credenciais do Windows e
+é enviada somente à plataforma para a qual você a digitou.
+
+**Como atualizo ou removo?** *Sair* na bandeja e execute o instalador novo;
+configurações e chaves são mantidas. Para remover, *Configurações do Windows >
+Aplicativos*.
+
+## Testar numa plataforma real
+
+[Roteiro do primeiro teste](docs/platform-test.pt-BR.md): YouTube, Twitch, Kick
+e Facebook, uma de cada vez.
 
 ## Limitações conhecidas
 
