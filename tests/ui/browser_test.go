@@ -195,13 +195,6 @@ func (b *browser) is(expression string) bool {
 	return ok
 }
 
-func (b *browser) text(selector string) string {
-	b.t.Helper()
-	var s string
-	b.eval(fmt.Sprintf("(document.querySelector(%q)?.textContent || '').trim()", selector), &s)
-	return s
-}
-
 func (b *browser) until(what, expression string) {
 	b.t.Helper()
 	waitUntil(b.t, 20*time.Second, what, func() bool { return b.is(expression) })

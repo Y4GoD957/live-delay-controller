@@ -24,7 +24,6 @@ type instance struct {
 	t                  *testing.T
 	ingest, api, token string
 	dir                string
-	platforms          []string
 	kill               func() // ends the application at once
 }
 
