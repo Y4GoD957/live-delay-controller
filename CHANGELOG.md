@@ -20,6 +20,12 @@ All notable changes are recorded here, following
   and how long closing took. If closing stalls for 10 s, where every task was is
   written to `logs/shutdown-stacks.txt` (#24).
 
+### Changed
+
+- When the window cannot open because the WebView2 runtime is missing or broken,
+  the application now says so and offers Microsoft's download page or the browser,
+  instead of opening the browser without a word.
+
 ## [0.1.0-alpha.3] - 2026-12-11
 
 Security release. No change to the interface or the media path. Still
