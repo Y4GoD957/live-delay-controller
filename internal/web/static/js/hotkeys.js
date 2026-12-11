@@ -5,6 +5,8 @@ const HOTKEY_ACTIONS = ["enable", "disable", "toggle", "protect", "protectOn", "
   "openWindow", "openSettings", "openDiagnostics", "toggleCompact", "toggleOnTop", "hideWindow", "toggleWindow"];
 // actions that remove a guarantee: shown with a warning
 const RISKY = ["protectOff"];
+// actions that need the user's confirmation to be able to remove protection
+const CONFIRMED = ["protect", "protectOff"];
 // actions that take a number of seconds
 const TIMED = ["enable", "protect", "protectOn"];
 
@@ -67,15 +69,21 @@ function hotkeyRow(hotkey) {
   action.addEventListener("change", timed);
   timed();
   const active = element("input", { type: "checkbox", checked: !hotkey.disabled, onchange: () => markConflicts() });
+  const confirmed = element("input", { type: "checkbox", checked: !!hotkey.confirmed });
+  const confirmLabel = element("label", { className: "check", title: t("hotkey.risky") }, confirmed, element("span", { textContent: t("hotkey.confirm") }));
+  const showConfirm = () => (confirmLabel.hidden = !CONFIRMED.includes(action.value));
+  action.addEventListener("change", showConfirm);
+  showConfirm();
   const remove = element("button", { type: "button", className: "icon-only", title: t("platform.remove") }, icon("trash-2"));
   remove.setAttribute("aria-label", t("platform.remove"));
   const row = element("div", { className: "hotkey" }, action, keys, time,
-    element("label", { className: "check" }, active, element("span", { textContent: t("hotkey.active") })), remove);
+    element("label", { className: "check" }, active, element("span", { textContent: t("hotkey.active") })), confirmLabel, remove);
   remove.onclick = () => {
     row.remove();
     markConflicts();
   };
-  row.read = () => ({ keys: combo, action: action.value, seconds: TIMED.includes(action.value) ? Number(time.value) : 0, disabled: !active.checked });
+  row.read = () => ({ keys: combo, action: action.value, seconds: TIMED.includes(action.value) ? Number(time.value) : 0, disabled: !active.checked,
+    confirmed: CONFIRMED.includes(action.value) && confirmed.checked });
   return row;
 }
 

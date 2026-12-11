@@ -125,6 +125,7 @@ const MESSAGES = {
   "action.name.openDiagnostics": ["Abrir o diagnóstico", "Open diagnostics"],
   "action.name.protectOn": ["Ativar proteção", "Activate protection"],
   "action.name.protectOff": ["⚠ Desativar proteção", "⚠ Deactivate protection"],
+  "hotkey.confirm": ["pode desativar a proteção", "may remove protection"],
   "hotkey.risky": ["Este atalho tira a proteção contra stream sniping. Não faz parte do padrão: use só se for isso mesmo que você quer.", "This shortcut removes stream sniping protection. It is not in the defaults: use it only if that is what you want."],
   "action.name.protect": ["Alternar proteção", "Toggle protection"],
   "action.name.increase": ["Aumentar delay", "Increase delay"],

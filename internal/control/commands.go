@@ -1,6 +1,7 @@
 package control
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"sync"
@@ -95,6 +96,25 @@ func (c *Controller) Commands() []CommandInfo {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
+}
+
+// ErrForbidden is returned when a caller may not run a command.
+var ErrForbidden = errors.New("not permitted")
+
+// ExecuteExternal runs a command for a caller that is not the user at the
+// interface: the local API and, later, control surfaces and automation. A token
+// proves who is asking, not that the user agreed to let it remove protection, so
+// commands of risk "protection" are refused until an integration has its own
+// scoped permission.
+func (c *Controller) ExecuteExternal(id string, args Args) error {
+	c.registerBuiltins()
+	c.commands.mu.Lock()
+	cmd, ok := c.commands.byID[id]
+	c.commands.mu.Unlock()
+	if ok && cmd.Risk == RiskProtection {
+		return fmt.Errorf("%w: %s can remove protection and has no permission for this caller", ErrForbidden, id)
+	}
+	return c.Execute(id, args)
 }
 
 // Execute runs a command through the same handlers the interface uses. Unknown

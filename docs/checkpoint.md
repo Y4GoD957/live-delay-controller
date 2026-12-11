@@ -114,6 +114,14 @@ declared parameters; race detector clean. **Known gap:** the default set still b
 risk classes; risk is descriptive, not yet enforced anywhere. No UI reads the catalog yet,
 `notifications.open` and `presets.*` do not exist, native packaged validation not done.
 
+**Risk enforcement (branch `feature/command-safety`, from `f6fd207`; not pushed on #51 so its CI can finish):**
+`Hotkey.Confirmed` (set only in the settings screen, cleared on every backup import);
+legacy `protect` arms only until confirmed; `protectOff` refused unconfirmed;
+`POST /api/commands/{id}` answers 403 for risk `protection` commands (`ExecuteExternal`).
+Tests: unit, API, import, browser hotkey page. Gaps: `delay.live` (the `disable` shortcut)
+is not gated; no scoped integration permission yet; the editor still has its own action
+list; native packaged validation not done.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck

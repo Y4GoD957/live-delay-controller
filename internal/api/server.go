@@ -195,6 +195,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 
 func fail(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, control.ErrForbidden):
+		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, control.ErrNoWindow):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, control.ErrInvalid):

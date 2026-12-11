@@ -7,6 +7,7 @@ All notable changes are recorded here, following
 
 ### Added
 
+- **Changed behavior:** the shortcut "toggle protection" (Ctrl+Alt+F11 by default) now only arms protection until you tick *may remove protection* for it in the shortcut settings. A shortcut that removes protection is refused without that tick, a settings file you import never carries it, and the command API refuses commands that can remove protection (403).
 - The engine can move the open window to a page or in and out of compact mode and learns whether it happened (`/api/window/command`). Shortcuts to open settings or diagnostics, toggle compact mode or the pin, and show or hide the window use it.
 - Shortcut actions to only arm protection and to only leave it. Leaving protection is never in the defaults and is shown with a warning.
 

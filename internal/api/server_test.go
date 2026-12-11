@@ -279,3 +279,11 @@ func TestCommandCatalogOverTheAPI(t *testing.T) {
 		t.Errorf("without a token: got %d, want 401", code)
 	}
 }
+
+func TestTokenDoesNotGrantProtectionRemoval(t *testing.T) {
+	f := newFixture(t)
+	for _, id := range []string{"protection.disable", "protection.toggle", "delay.live"} {
+		f.expect(http.StatusForbidden, "POST", "/api/commands/"+id, "")
+	}
+	f.expect(http.StatusOK, "POST", "/api/commands/delay.toggle", "") // ordinary commands still work
+}
