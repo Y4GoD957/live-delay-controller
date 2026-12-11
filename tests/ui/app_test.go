@@ -61,14 +61,7 @@ func startApp(t *testing.T, settings map[string]any) *instance {
 	for k, v := range settings {
 		cfg[k] = v
 	}
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(a.dir, "config.json")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	path := writeConfig(t, a.dir, cfg)
 	cmd := exec.Command(executable(t), "-config", path, "-no-tray", "-no-hotkeys")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -87,7 +80,26 @@ func startApp(t *testing.T, settings map[string]any) *instance {
 		}
 		a.kill()
 	})
-	waitUntil(t, 15*time.Second, "the application", func() bool {
+	a.waitReady()
+	return a
+}
+
+func writeConfig(t *testing.T, dir string, cfg map[string]any) (path string) {
+	t.Helper()
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(dir, "config.json")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func (a *instance) waitReady() {
+	a.t.Helper()
+	waitUntil(a.t, 15*time.Second, "the application", func() bool {
 		token, err := os.ReadFile(filepath.Join(a.dir, "api-token"))
 		if err != nil {
 			return false
@@ -95,7 +107,6 @@ func startApp(t *testing.T, settings map[string]any) *instance {
 		a.token = strings.TrimSpace(string(token))
 		return a.call("GET", "health", nil, nil) == nil
 	})
-	return a
 }
 
 func (a *instance) url() string { return "http://" + a.api + "/#token=" + a.token }
