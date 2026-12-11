@@ -474,6 +474,10 @@ const MESSAGES = {
   "about.licenses": ["Gratuito, feito com código aberto", "Free, built on open source"],
   "nav.logs": ["Registros", "Logs"],
   "wizard.defaultScreenText": ["Proteção contra Stream Sniping ativada. A transmissão retornará em instantes.", "Stream sniping protection is on. The broadcast will be back shortly."],
+  "alerts.title": ["Avisos", "Notifications"],
+  "alerts.new": ["Avisos novos: {count}", "New notifications: {count}"],
+  "alerts.times": ["{count} vezes", "{count} times"],
+  "alerts.all": ["Ver todos os registros", "See all logs"],
 };
 
 let language = "pt-BR";

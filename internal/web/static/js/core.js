@@ -220,6 +220,7 @@ async function refresh() {
     const page = PAGES[currentPage];
     if (page && page.render) page.render(status);
     renderWizard();
+    checkAlerts().catch(() => {});
   } catch (error) {
     // never keep showing a state the engine no longer confirms
     status = null;

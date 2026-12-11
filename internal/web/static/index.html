@@ -16,6 +16,7 @@
   <script src="js/compact.js" defer></script>
   <script src="js/performance.js" defer></script>
   <script src="js/logs.js" defer></script>
+  <script src="js/alerts.js" defer></script>
   <script src="js/platforms.js" defer></script>
   <script src="js/wizard.js" defer></script>
   <script src="js/obs.js" defer></script>
@@ -57,7 +58,7 @@
       <span class="badge" id="top-video"></span>
       <span class="badge" id="top-broadcast"></span>
       <span class="badge optional" id="top-obs" hidden></span>
-      <button type="button" class="quiet" id="alerts" hidden></button>
+      <button type="button" class="icon-only" id="alerts" popovertarget="alerts-panel" hidden><span class="icon-host" data-icon="bell"></span><span id="alerts-count" aria-hidden="true"></span></button>
       <button type="button" class="icon-only" id="compact" data-i18n-aria="nav.compact" data-i18n-title="nav.compact"><span class="icon-host" data-icon="picture-in-picture-2"></span></button>
       <span class="muted small optional" id="top-version"></span>
     </header>
@@ -638,6 +639,12 @@
       </div>
     </div>
   </dialog>
+
+  <div id="alerts-panel" popover role="dialog" aria-labelledby="alerts-title">
+    <h2 id="alerts-title" data-i18n="alerts.title"></h2>
+    <ul class="rows" id="alerts-list"></ul>
+    <button type="button" id="alerts-all" data-i18n="alerts.all"></button>
+  </div>
 
   <dialog id="platform-dialog" aria-labelledby="dialog-title">
     <form id="platform-form" method="dialog">

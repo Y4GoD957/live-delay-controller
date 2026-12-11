@@ -206,6 +206,16 @@ dialog {
 dialog::backdrop { background: var(--backdrop); }
 dialog form, dialog .body { display: flex; flex-direction: column; gap: var(--space-3); }
 
+#alerts-count { margin-left: 4px; font-weight: 700; font-size: 12px; }
+#alerts-count:empty { display: none; }
+#alerts-panel {
+  position: fixed; inset: 56px var(--space-3) auto auto; margin: 0; width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px); overflow-y: auto; padding: var(--space-3);
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+}
+#alerts-panel > * + * { margin-top: var(--space-2); }
+#alerts-list li { display: grid; justify-content: stretch; gap: 2px; overflow-wrap: anywhere; }
+
 #toast {
   position: fixed; right: var(--space-3); bottom: 48px; z-index: 5; max-width: min(420px, calc(100vw - 32px));
   background: var(--elevated);
