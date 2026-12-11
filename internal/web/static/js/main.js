@@ -3,6 +3,7 @@
 // Starts the interface once every page has registered itself.
 
 for (const host of document.querySelectorAll("[data-icon]")) host.replaceChildren(icon(host.dataset.icon));
+for (const link of document.querySelectorAll("[data-open]")) link.onclick = () => showPage(link.dataset.open);
 for (const item of document.querySelectorAll("#nav [data-page]")) item.onclick = () => showPage(item.dataset.page);
 
 // The sidebar can be collapsed by hand; it collapses by itself in small windows.

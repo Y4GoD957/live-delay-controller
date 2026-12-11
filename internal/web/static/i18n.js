@@ -45,19 +45,6 @@ const MESSAGES = {
   "action.confirm": ["Confirmar", "Confirm"],
   "saved": ["Salvo.", "Saved."],
 
-  "delay.title": ["Delay", "Delay"],
-  "delay.custom": ["Personalizado (segundos)", "Custom (seconds)"],
-  "delay.apply": ["Aplicar", "Apply"],
-  "delay.applyProtected": ["Aplicar com proteção", "Apply with protection"],
-  "delay.rewind": [
-    "Aumentar o delay repete o que o público já viu; reduzir pula o trecho guardado para sempre. A troca acontece no próximo keyframe. No modo ACUMULANDO sem proteção, o público ainda vê a transmissão SEM o delay novo.",
-    "Adding delay replays what viewers already saw; removing it skips the buffered part for good. Changes apply on the next keyframe. While BUFFERING without protection, viewers still see the stream WITHOUT the new delay."],
-  "delay.protection": [
-    "Com a proteção, nenhum trecho do jogo mais novo que o delay pedido é enviado: enquanto não houver conteúdo suficiente, vai a tela de transição.",
-    "With protection, no gameplay younger than the requested delay is sent: until enough is buffered, the transition screen goes out instead."],
-  "delay.published": [
-    "O que já foi transmitido antes de ativar não pode ser recolhido.",
-    "What was sent before activating cannot be taken back."],
 
   "platform.name": ["Nome", "Name"],
   "platform.server": ["Servidor", "Server"],
@@ -296,6 +283,19 @@ const MESSAGES = {
   "advice.transition": ["Revise os arquivos em Tela de transição ou restaure o padrão.", "Check the files in Transition screen or restore the defaults."],
   "advice.websocket": ["Confira se o OBS está aberto, com o WebSocket ligado e a senha correta.", "Check that OBS is open, its WebSocket enabled and the password correct."],
   "advice.port": ["A porta já está em uso por outro programa.", "Another program is already using the port."],
+  "delay.editLimits": ["Alterar predefinições e limites", "Change presets and limits"],
+  "delay.buffer": ["Buffer", "Buffer"],
+  "delay.applied": ["Delay aplicado", "Applied delay"],
+  "delay.maximum": ["Delay máximo", "Maximum delay"],
+  "delay.memoryUsed": ["Memória usada", "Memory used"],
+  "delay.memoryEstimate": ["Estimativa para o delay", "Estimate for the delay"],
+  "delay.memoryShort": ["O limite de memória não comporta este delay no bitrate atual.", "The memory limit cannot hold this delay at the current bitrate."],
+  "delay.consequences": ["O que acontece ao mudar", "What happens on a change"],
+  "delay.raise": ["Aumentar o delay repete o que o público já viu, ou mostra a tela de transição quando a proteção está ligada.", "Raising the delay replays what viewers already saw, or shows the transition screen when protection is on."],
+  "delay.lower": ["Reduzir o delay pula o trecho guardado, que não será transmitido.", "Lowering the delay skips the held part, which is never sent."],
+  "delay.latency": ["O delay vale neste computador. Cada plataforma soma a própria latência.", "The delay is applied on this computer. Each platform adds its own latency."],
+  "delay.sessions": ["As conexões com as plataformas continuam abertas durante a mudança, que ocorre no próximo keyframe.", "Platform connections stay open during the change, which happens on the next keyframe."],
+  "delay.custom": ["Outro valor em segundos", "Another value in seconds"],
 };
 
 let language = "pt-BR";

@@ -89,9 +89,30 @@
     <!-- Delay -->
     <section class="page" data-name="delay">
       <article class="card hero" data-hero></article>
-      <article class="card">
+      <article class="card two-thirds">
         <h2 data-i18n="overview.controls"></h2>
         <div class="stack" data-controls></div>
+        <p><button type="button" class="quiet" data-open="settings"><span class="icon-host" data-icon="settings"></span><span data-i18n="delay.editLimits"></span></button></p>
+      </article>
+      <article class="card third">
+        <h2 data-i18n="delay.buffer"></h2>
+        <dl class="stats">
+          <div><dt data-i18n="delay.applied"></dt><dd id="d-applied">–</dd></div>
+          <div><dt data-i18n="delay.maximum"></dt><dd id="d-maximum">–</dd></div>
+          <div><dt data-i18n="delay.memoryUsed"></dt><dd id="d-memory">–</dd></div>
+          <div><dt data-i18n="delay.memoryEstimate"></dt><dd id="d-estimate">–</dd></div>
+        </dl>
+        <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" id="d-meter" data-i18n-aria="delay.memoryUsed"><div></div></div>
+        <p class="alert small" data-tone="warn" id="d-short" hidden><span class="icon-host" data-icon="triangle-alert"></span><span></span></p>
+      </article>
+      <article class="card">
+        <h2 data-i18n="delay.consequences"></h2>
+        <ul class="stack tight">
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="delay.raise"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="arrow-right"></span><span data-i18n="delay.lower"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="clock"></span><span data-i18n="delay.latency"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="radio-tower"></span><span data-i18n="delay.sessions"></span></li>
+        </ul>
       </article>
     </section>
 

@@ -50,7 +50,22 @@ PAGES.overview = {
   },
 };
 
-PAGES.delay = {};
+PAGES.delay = {
+  render({ delay, buffer, metrics }) {
+    text("d-applied", delay.covering ? "—" : seconds(delay.appliedSeconds));
+    text("d-maximum", seconds(delay.maxSeconds));
+    text("d-memory", fill("count.of", { count: megabytes(buffer.bytes), total: megabytes(buffer.maxBytes) }));
+    // what the requested delay (or the default) needs at the current bitrate
+    const wanted = delay.requestedSeconds || (settings ? settings.defaultDelaySeconds : 0);
+    const needed = (metrics.ingestBps / 8) * wanted;
+    text("d-estimate", needed ? "≈ " + megabytes(needed) + " (" + seconds(wanted) + ")" : "–");
+    const used = Math.min(100, (buffer.bytes / buffer.maxBytes) * 100);
+    $("d-meter").firstElementChild.style.width = used + "%";
+    $("d-meter").setAttribute("aria-valuenow", Math.round(used));
+    $("d-short").hidden = needed <= buffer.maxBytes;
+    text($("d-short").lastElementChild, t("delay.memoryShort"));
+  },
+};
 
 PAGES.performance = {
   render({ delay, buffer, metrics }) {
