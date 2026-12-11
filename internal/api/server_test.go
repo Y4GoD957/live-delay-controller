@@ -226,3 +226,16 @@ func TestProfilingIsOffByDefaultAndNeedsTheToken(t *testing.T) {
 		t.Errorf("with token: %d", code)
 	}
 }
+
+func TestOBSInstallReport(t *testing.T) {
+	for path, want := range map[string]string{"": `{"found":false,"path":""}`, `C:\obs`: `{"found":true,"path":"C:\\obs"}`} {
+		h := Handler(nil, "secret-token", nil, Extras{FindOBS: func() string { return path }})
+		r := httptest.NewRequest("GET", "http://127.0.0.1/api/obs/install", nil)
+		r.Header.Set("Authorization", "Bearer secret-token")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if got := strings.TrimSpace(w.Body.String()); got != want {
+			t.Errorf("%q: %s, want %s", path, got, want)
+		}
+	}
+}

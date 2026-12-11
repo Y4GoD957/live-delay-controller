@@ -265,7 +265,7 @@ func run(o options) error {
 	go controller.RunOBS(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
-	extras := api.Extras{Version: version, Logs: ring.Entries, Profiling: o.profiling}
+	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling}
 	if o.profiling {
 		runtime.SetMutexProfileFraction(100)
 		runtime.SetBlockProfileRate(int(time.Millisecond))

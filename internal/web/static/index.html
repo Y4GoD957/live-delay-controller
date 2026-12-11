@@ -193,32 +193,53 @@
 
     <!-- OBS -->
     <section class="page" data-name="obs">
-      <div class="panel">
-        <h2 data-i18n="obs.stream"></h2>
-        <p data-i18n="obs.setup"></p>
-        <p><code id="server"></code></p>
-        <p class="hint" data-i18n="obs.encoder"></p>
-      </div>
-      <div class="panel">
-        <h2>OBS WebSocket</h2>
-        <p id="obs-status">–</p>
-        <form id="obs-form">
+      <article class="card half">
+        <div class="card-head"><h2 data-i18n="obs.stream"></h2><span class="spacer"></span><span class="badge" id="obs-video" role="status"></span></div>
+        <dl class="stats">
+          <div><dt data-i18n="perf.in"></dt><dd id="obs-bitrate">–</dd></div>
+          <div><dt data-i18n="overview.uptime"></dt><dd id="obs-uptime">–</dd></div>
+          <div><dt data-i18n="obs.installed"></dt><dd id="obs-install">–</dd></div>
+        </dl>
+        <div class="field">
+          <span class="label" data-i18n="obs.server"></span>
+          <div class="copy"><code id="server"></code><button type="button" id="copy-server"><span class="icon-host" data-icon="copy"></span><span data-i18n="action.copy"></span></button></div>
+        </div>
+        <ol class="steps">
+          <li data-i18n="obs.step1"></li>
+          <li data-i18n="obs.step2"></li>
+          <li data-i18n="obs.step3"></li>
+          <li data-i18n="obs.step4"></li>
+        </ol>
+        <p class="alert small" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="obs.noDelay"></span></p>
+      </article>
+      <article class="card half">
+        <div class="card-head"><h2 data-i18n="obs.websocket"></h2><span class="spacer"></span><span class="badge" id="obs-status" role="status"></span></div>
+        <p class="muted small" data-i18n="obs.websocketHelp"></p>
+        <dl class="stats" id="obs-details" hidden>
+          <div><dt data-i18n="about.version"></dt><dd id="obs-version">–</dd></div>
+          <div><dt data-i18n="obs.scene"></dt><dd id="obs-scene">–</dd></div>
+          <div><dt data-i18n="obs.streamingLabel"></dt><dd id="obs-streaming">–</dd></div>
+          <div><dt data-i18n="obs.recordingLabel"></dt><dd id="obs-recording">–</dd></div>
+        </dl>
+        <p class="alert small" data-tone="warn" id="obs-error" hidden></p>
+        <form class="form" id="obs-form">
           <label class="check"><input id="obs-enabled" type="checkbox"> <span data-i18n="obs.enable"></span></label>
-          <label><span data-i18n="obs.address"></span><input id="obs-address" required></label>
-          <label><span data-i18n="obs.password"></span><input id="obs-password" type="password" autocomplete="off"></label>
+          <label class="field"><span class="label" data-i18n="obs.address"></span><input id="obs-address" required></label>
+          <label class="field"><span class="label" data-i18n="obs.password"></span><input id="obs-password" type="password" autocomplete="off"><span class="help" data-i18n="obs.passwordHelp"></span></label>
           <label class="check"><input id="obs-forget" type="checkbox"> <span data-i18n="obs.forget"></span></label>
           <label class="check"><input id="obs-automation" type="checkbox"> <span data-i18n="obs.automation"></span></label>
-          <h2 data-i18n="obs.rules"></h2>
-          <div id="obs-rules"></div>
+          <h3 data-i18n="obs.rules"></h3>
+          <div class="stack tight" id="obs-rules"></div>
           <datalist id="obs-scenes"></datalist>
           <div class="row">
-            <button type="button" id="obs-add-rule" data-i18n="obs.addRule"></button>
+            <button type="button" id="obs-add-rule"><span class="icon-host" data-icon="plus"></span><span data-i18n="obs.addRule"></span></button>
             <span class="spacer"></span>
+            <button type="button" id="obs-test"><span class="icon-host" data-icon="wifi"></span><span data-i18n="obs.test"></span></button>
             <button type="submit" class="primary" data-i18n="action.save"></button>
           </div>
-          <p class="hint" data-i18n="obs.ruleHint"></p>
+          <p class="muted small" data-i18n="obs.ruleHint"></p>
         </form>
-      </div>
+      </article>
     </section>
 
     <!-- Transition screen -->

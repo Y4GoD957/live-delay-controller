@@ -64,3 +64,6 @@ func CloseWindow(string) {}
 
 // Focus is not implemented outside Windows.
 func Focus() (title, screen string) { return "", "" }
+
+// FindOBS finds nothing here.
+func FindOBS() string { return "" }

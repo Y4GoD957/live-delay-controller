@@ -35,8 +35,10 @@ type Autostart interface {
 // Extras are the parts of the API provided by the application around the
 // pipeline. Any of them may be left empty.
 type Extras struct {
-	Version   string
-	Logs      func() []logring.Entry
+	Version string
+	Logs    func() []logring.Entry
+	// FindOBS returns where OBS Studio is installed, or "".
+	FindOBS   func() string
 	Autostart Autostart
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
@@ -83,6 +85,13 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
 	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
 	api.HandleFunc("PUT /api/obs", s.setOBS)
+	api.HandleFunc("GET /api/obs/install", s.get(func() any {
+		path := ""
+		if extras.FindOBS != nil {
+			path = extras.FindOBS()
+		}
+		return map[string]any{"found": path != "", "path": path}
+	}))
 	api.HandleFunc("POST /api/platforms", s.createPlatform)
 	api.HandleFunc("PUT /api/platforms/{id}", s.updatePlatform)
 	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
