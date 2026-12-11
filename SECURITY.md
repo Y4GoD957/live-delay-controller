@@ -12,8 +12,35 @@ the platform immediately.
 The RTMP ingest and the control API are intended to listen on `127.0.0.1`.
 Exposing either to a network is unsupported at this stage.
 
+## Supported versions
+
+Only the newest pre-release receives fixes. No version is stable yet.
+
+| Version       | Status |
+|---------------|--------|
+| 0.1.0-alpha.3 | current; built with Go 1.27.5 |
+| 0.1.0-alpha.2 | superseded; built with Go 1.27.4, which has the vulnerabilities below |
+| 0.1.0-alpha.1 | superseded; built with Go 1.27.4, with the same vulnerabilities |
+
+Standard library vulnerabilities fixed in Go 1.27.5
+([#26](https://github.com/Y4GoD957/live-delay-controller/issues/26)):
+
+| Advisory | CVE | Component | What it takes | In this application |
+|---|---|---|---|---|
+| [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) | CVE-2026-97047 | HTTP reverse proxy and HTTP/2 | a hostile server behind a reverse proxy | no reverse proxy is used |
+| [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) | CVE-2026-97044 | `net/http` | a long, invalid host name | the HTTP clients connect only to this computer |
+| [GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049) | CVE-2026-97053 | `net/http` | a hostile HTTPS proxy | requests to this computer do not use a proxy |
+| [GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039) | CVE-2026-97049 | `mime/multipart` | a crafted multipart upload | no form or upload is parsed |
+| [GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038) | CVE-2026-97050 | `encoding/json` | crafted JSON | JSON comes from the local settings file, the local OBS and the token protected local API |
+| [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037) | CVE-2026-97048 | media type parsing | a crafted request header, sent to form parsing | no form or upload is parsed |
+
+The last column is the project's reading of its own code, not a proof: the
+vulnerability scanner reports all six as reachable, so update. No way to exploit
+them from another computer was identified.
+
 ## Reporting a vulnerability
 
-The repository is public, and so are its issues. Open an issue that only says you
-found a security problem and ask for a private way to send the details; do not
-describe the problem there. Never include a stream key, password or token.
+Use **[Report a vulnerability](https://github.com/Y4GoD957/live-delay-controller/security/advisories/new)**
+(the *Security* tab of the repository). The report is private; it needs a GitHub
+account. Do not describe a vulnerability in a public issue, and never include a
+stream key, password or token.
