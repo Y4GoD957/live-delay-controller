@@ -17,6 +17,7 @@
   <script src="js/performance.js" defer></script>
   <script src="js/logs.js" defer></script>
   <script src="js/platforms.js" defer></script>
+  <script src="js/wizard.js" defer></script>
   <script src="js/obs.js" defer></script>
   <script src="js/transition.js" defer></script>
   <script src="js/hotkeys.js" defer></script>
@@ -484,6 +485,7 @@
         <p><span data-i18n="about.version"></span> <span id="version">–</span></p>
         <p data-i18n="about.text"></p>
         <p class="hint" data-i18n="about.limits"></p>
+        <p><button type="button" data-wizard-open><span data-i18n="wizard.open"></span></button></p>
       </div>
     </section>
     </main>
@@ -533,6 +535,87 @@
       </form>
     </div>
   </template>
+
+  <dialog id="wizard" aria-labelledby="w-title">
+    <div class="body">
+      <ul class="progress-steps" id="w-progress" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+      <div class="card-head"><h2 id="w-title"></h2><span class="spacer"></span><span class="muted small" id="w-count"></span></div>
+
+      <div class="stack" data-step="welcome">
+        <p data-i18n="wizard.intro"></p>
+        <ul class="stack tight">
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="check"></span><span data-i18n="wizard.free"></span></li>
+          <li class="alert" data-tone="info"><span class="icon-host" data-icon="hard-drive"></span><span data-i18n="wizard.local"></span></li>
+          <li class="alert" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="wizard.experimental"></span></li>
+        </ul>
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="settings.language"></span>
+            <select id="w-language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option></select></label>
+          <label class="field"><span class="label" data-i18n="settings.theme"></span>
+            <select id="w-theme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select></label>
+        </div>
+      </div>
+
+      <div class="stack" data-step="obs">
+        <p id="w-install"></p>
+        <div class="field">
+          <span class="label" data-i18n="obs.server"></span>
+          <div class="copy"><code id="w-server"></code><button type="button" id="w-copy"><span class="icon-host" data-icon="copy"></span><span data-i18n="action.copy"></span></button></div>
+        </div>
+        <ol class="steps"><li data-i18n="obs.step1"></li><li data-i18n="obs.step2"></li><li data-i18n="obs.step3"></li></ol>
+        <p class="alert small" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="obs.noDelay"></span></p>
+        <p class="muted small" data-i18n="wizard.noChanges"></p>
+        <p><span class="badge" id="w-video" role="status"></span></p>
+      </div>
+
+      <div class="stack" data-step="platforms">
+        <p data-i18n="wizard.platformsHelp"></p>
+        <ul class="rows" id="w-platforms"></ul>
+        <p><button type="button" id="w-add-platform"><span class="icon-host" data-icon="plus"></span><span data-i18n="platform.add"></span></button></p>
+        <p class="alert small" data-tone="warn"><span class="icon-host" data-icon="triangle-alert"></span><span data-i18n="wizard.unvalidated"></span></p>
+      </div>
+
+      <div class="stack" data-step="delay">
+        <form class="stack" id="w-delay-form">
+          <div class="row">
+            <label class="field"><span class="label" data-i18n="settings.defaultDelay"></span><input id="w-default" type="number" min="1" required></label>
+            <label class="field"><span class="label" data-i18n="settings.protectionDelay"></span><input id="w-protection" type="number" min="1" required></label>
+          </div>
+          <label class="field"><span class="label" data-i18n="wizard.screenText"></span><textarea id="w-text" rows="2" maxlength="300"></textarea></label>
+        </form>
+        <p class="muted small" data-i18n="wizard.protectionHelp"></p>
+        <p class="muted small" data-i18n="wizard.memoryHelp"></p>
+      </div>
+
+      <div class="stack" data-step="hotkeys">
+        <p data-i18n="wizard.hotkeysHelp"></p>
+        <ul class="rows" id="w-hotkeys"></ul>
+        <p class="alert small" data-tone="warn" id="w-problems" hidden></p>
+      </div>
+
+      <div class="stack" data-step="test">
+        <p data-i18n="wizard.testHelp"></p>
+        <ul class="stack tight" aria-live="polite">
+          <li><span class="badge" id="w-test-engine"></span></li>
+          <li><span class="badge" id="w-test-safe"></span></li>
+          <li><span class="badge" id="w-test-video"></span></li>
+        </ul>
+        <p class="muted small" data-i18n="wizard.testStop"></p>
+      </div>
+
+      <div class="stack" data-step="done">
+        <ul class="rows" id="w-summary"></ul>
+        <p class="muted small" data-i18n="wizard.again"></p>
+      </div>
+
+      <div class="row">
+        <button type="button" class="quiet" data-wizard="skip" data-i18n="wizard.skip"></button>
+        <span class="spacer"></span>
+        <button type="button" id="w-back" data-i18n="wizard.back"></button>
+        <button type="button" class="primary" id="w-next"></button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="platform-dialog" aria-labelledby="dialog-title">
     <form id="platform-form" method="dialog">

@@ -55,7 +55,7 @@ function hotkeyRow(hotkey) {
     element("option", { value, textContent: t("action.name." + value) })));
   action.value = hotkey.action || "toggle";
   action.setAttribute("aria-label", t("hotkey.action"));
-  const time = element("input", { type: "number", min: 0, value: hotkey.seconds || 0, title: t("hotkey.secondsHelp") });
+  const time = element("input", { type: "number", min: 0, value: hotkey.seconds || "", placeholder: t("hotkey.default"), title: t("hotkey.secondsHelp") });
   time.setAttribute("aria-label", t("hotkey.seconds"));
   const timed = () => (time.style.visibility = TIMED.includes(action.value) ? "" : "hidden");
   action.addEventListener("change", timed);

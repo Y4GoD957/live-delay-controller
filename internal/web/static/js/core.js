@@ -177,7 +177,9 @@ function renderShell() {
   barItem("bar-delay", "timer", fill("bar.delay", { delay: delay.covering ? "—" : seconds(delay.appliedSeconds) }));
 
   const warning = delay.warning ? t(delay.warning) : "";
-  const message = actionError ? t("error.command") + " " + actionError : warning || ingest.lastError || "";
+  const held = status.outputsHeld && !outputsRunning && ingest.publishing ? t("banner.held") : "";
+  const message = actionError ? t("error.command") + " " + actionError : warning || ingest.lastError || held;
+  $("banner").dataset.tone = actionError || warning || ingest.lastError ? "bad" : "warn";
   text("banner", message);
   $("banner").hidden = !message;
 }
@@ -203,6 +205,7 @@ async function refresh() {
     renderShared(status);
     const page = PAGES[currentPage];
     if (page && page.render) page.render(status);
+    renderWizard();
   } catch (error) {
     // never keep showing a state the engine no longer confirms
     status = null;

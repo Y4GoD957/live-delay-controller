@@ -56,7 +56,7 @@ func freeAddress(t *testing.T) string {
 func startApp(t *testing.T, settings map[string]any) *instance {
 	t.Helper()
 	a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: t.TempDir()}
-	cfg := map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api, "hotkeys": []any{}}
+	cfg := map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api}
 	for k, v := range settings {
 		cfg[k] = v
 	}

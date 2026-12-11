@@ -92,6 +92,7 @@ type Status struct {
 	Buffer         BufferStatus     `json:"buffer"`
 	Ingest         IngestStatus     `json:"ingest"`
 	OutputsRunning bool             `json:"outputsRunning"`
+	OutputsHeld    bool             `json:"outputsHeld"` // stopped on purpose
 	Platforms      []PlatformStatus `json:"platforms"`
 	Metrics        Metrics          `json:"metrics"`
 	OBS            obs.Status       `json:"obs"`
@@ -240,6 +241,7 @@ func (c *Controller) Status() Status {
 		Buffer:         c.Buffer(),
 		Ingest:         is,
 		OutputsRunning: c.pipeline.Outputs.Running(),
+		OutputsHeld:    c.outputsHeld(),
 		Platforms:      c.PlatformStatuses(),
 		Metrics:        metrics,
 		OBS:            c.obs.Status(),

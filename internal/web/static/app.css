@@ -360,6 +360,8 @@ fieldset { border: 1px solid var(--border); margin: 0; }
 /* ---- wizard ---- */
 
 #wizard { width: min(640px, calc(100vw - 32px)); }
+/* the buttons stay put from step to step */
+#wizard [data-step] { min-height: min(300px, 45vh); align-content: start; }
 .progress-steps { display: flex; gap: var(--space-1); }
 .progress-steps li { flex: 1; height: 4px; border-radius: 999px; background: var(--elevated); }
 .progress-steps li[data-done] { background: var(--accent); }

@@ -24,7 +24,14 @@ func TestScreenshots(t *testing.T) {
 	// a wizard, if there is one, comes first
 	if b.is("document.querySelector('#wizard[open]')") {
 		b.screenshot("wizard")
-		b.click("#wizard [data-wizard=skip]")
+		for _, step := range []string{"obs", "platforms", "delay", "hotkeys", "test", "done"} {
+			b.click("#w-next")
+			b.until("step "+step, "!document.querySelector('#wizard [data-step="+step+"]').hidden")
+			time.Sleep(700 * time.Millisecond)
+			b.screenshot("wizard-" + step)
+		}
+		b.click("#w-next")
+		b.until("the wizard closed", "!document.querySelector('#wizard[open]')")
 	}
 	b.screenshot("overview-empty")
 

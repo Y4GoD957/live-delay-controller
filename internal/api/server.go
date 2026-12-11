@@ -110,6 +110,7 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("DELETE /api/platforms/{id}", s.deletePlatform)
 	api.HandleFunc("POST /api/outputs/start", s.startOutputs)
 	api.HandleFunc("POST /api/outputs/stop", s.stopOutputs)
+	api.HandleFunc("POST /api/outputs/hold", s.holdOutputs)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
@@ -408,6 +409,20 @@ func (s *server) deletePlatform(w http.ResponseWriter, r *http.Request) {
 func (s *server) startOutputs(w http.ResponseWriter, _ *http.Request) {
 	s.control.StartOutputs()
 	writeJSON(w, http.StatusOK, map[string]bool{"running": true})
+}
+
+func (s *server) holdOutputs(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Hold bool `json:"hold"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := s.control.HoldOutputs(body.Hold); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"held": body.Hold})
 }
 
 // stopOutputs ends the broadcast on every platform, so it demands confirmation.

@@ -39,6 +39,10 @@ async function start() {
     // the banner already says the engine is unreachable
   }
   loop();
+  // only on a new installation: someone with destinations is already set up
+  if (status && !settings.interface.setupDone && status.platforms.length === 0 && currentPage !== "compact") {
+    openWizard().catch((error) => toast(error.message));
+  }
 }
 
 start();
