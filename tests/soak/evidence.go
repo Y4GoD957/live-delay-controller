@@ -249,7 +249,11 @@ func (r *run) startDecoder() error {
 	}
 	d.cmd = exec.Command("ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-stats_period", "5",
 		"-progress", d.progress, "-listen", "1", "-i", "rtmp://"+addr+"/live/"+fakeKey,
-		"-map", "0", "-f", "null", "-")
+		// two outputs: decoded frames ("null" in the log), and the packets exactly as
+		// received, copied ("md5" in the log). A timestamp warning from "md5" is in
+		// what the application sent; one only from "null" comes from decoding.
+		"-map", "0", "-f", "null", "-",
+		"-map", "0", "-c", "copy", "-f", "md5", "-")
 	d.cmd.Stderr = d.logFile
 	d.cmd.WaitDelay = 2 * time.Second
 	if err := d.cmd.Start(); err != nil {
