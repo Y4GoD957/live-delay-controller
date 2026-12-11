@@ -88,6 +88,13 @@ func (c *Controller) SetSettings(s Settings) error {
 	return nil
 }
 
+// Config returns the configuration as it is now, for reading.
+func (c *Controller) Config() config.Config {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg
+}
+
 // apply puts the preferences into next.
 func apply(next *config.Config, s Settings) {
 	next.DefaultDelaySeconds = s.DefaultDelaySeconds

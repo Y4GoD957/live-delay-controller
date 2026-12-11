@@ -24,6 +24,7 @@
   <script src="js/hotkeys.js" defer></script>
   <script src="js/settings.js" defer></script>
   <script src="js/update.js" defer></script>
+  <script src="js/diagnostics.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -46,6 +47,7 @@
       <div class="nav-group" role="group">
         <p class="nav-title" data-i18n="group.system"></p>
         <button type="button" data-page="performance"><span class="icon-host" data-icon="gauge"></span><span data-i18n="nav.performance"></span></button>
+        <button type="button" data-page="diagnostics"><span class="icon-host" data-icon="circle-check"></span><span data-i18n="nav.diagnostics"></span></button>
         <button type="button" data-page="logs"><span class="icon-host" data-icon="scroll-text"></span><span data-i18n="nav.logs"></span></button>
         <button type="button" data-page="settings"><span class="icon-host" data-icon="settings"></span><span data-i18n="nav.settings"></span></button>
         <button type="button" data-page="about"><span class="icon-host" data-icon="info"></span><span data-i18n="nav.about"></span></button>
@@ -379,6 +381,24 @@
     </section>
 
     <!-- Logs -->
+    <section class="page" data-name="diagnostics">
+      <article class="card">
+        <h2 data-i18n="diag.title"></h2>
+        <p id="diag-summary" role="status"></p>
+        <p class="row">
+          <button type="button" class="primary" id="diag-run"><span class="icon-host" data-icon="list-restart"></span><span data-i18n="diag.again"></span></button>
+          <button type="button" id="diag-copy"><span data-i18n="diag.copy"></span></button>
+          <button type="button" id="diag-save"><span data-i18n="diag.save"></span></button>
+        </p>
+        <p class="muted small" data-i18n="diag.private"></p>
+        <ul class="diag" id="diag-list"></ul>
+        <details>
+          <summary data-i18n="diag.preview"></summary>
+          <pre class="notes" id="diag-report" tabindex="0"></pre>
+        </details>
+      </article>
+    </section>
+
     <section class="page" data-name="logs">
       <article class="card">
         <div class="toolbar">

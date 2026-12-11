@@ -321,6 +321,7 @@ func run(o options) error {
 	}
 	extras.Updates = newUpdater(filepath.Join(dir, "updates"), controller, extras.Quit, log)
 	go checkUpdates(ctx, extras.Updates, controller, tray)
+	extras.Diagnose = diagnose(controller, store, dir, token, ring.Entries)
 	server := newHTTPServer(api.Handler(controller, token, ui, extras), log)
 	serveErr := make(chan error, 1)
 	go func() {
