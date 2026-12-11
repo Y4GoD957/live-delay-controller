@@ -57,6 +57,7 @@ localhost are refused.
 | POST   | `/api/update/download`  | downloads and verifies it              |
 | POST   | `/api/update/install`   | `409 busy` while on air or protected   |
 | GET    | `/api/backup`           | settings file without secrets          |
+| GET    | `/api/diagnostics`      | checks and a redacted text report      |
 | POST   | `/api/backup`           | imports it; `409 busy` while on air    |
 
 Holding keeps the platforms from receiving anything while the OBS connection is
