@@ -18,7 +18,7 @@ page. It does not contain stream keys; read it before sharing it anyway.
 | No notifications | Enabled in *Settings*; Windows "do not disturb" is off. |
 | Stream dropped when the PC slept or the network failed | Expected: outputs reconnect, but the platform may have ended the broadcast. |
 
-Versions after `0.1.0-alpha.3` have a *Diagnostics* page that checks OBS, the
+Since `0.1.0-alpha.4` a *Diagnostics* page checks OBS, the
 ingest port, keyframe interval, memory, disk, WebView2, the credential store,
 destinations and hotkeys, and builds a report with keys, passwords, names,
 folders and server addresses removed. Nothing is sent anywhere.
