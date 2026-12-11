@@ -20,6 +20,18 @@ grid.
 | 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
 | 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
 
+### v0.1.0-alpha.3
+
+2026-12-11, with the application code of this version, built with Go 1.27.5.
+REAL OBS VALIDATED:
+
+- the three rows of the table above (x264 and AMF at 1080p60 and at 720p60
+  without B-frames, AMF at 1440p60) and OBS WebSocket;
+- the packaged executable at 720p60, 2500 kbps x264, controlled only through its
+  API: protection with 40 s, delay of 30, 60, 120, 30 and 0 s measured per packet
+  within 70 ms of the request, one destination session, the window opened and
+  ended twice on air, audio and video aligned.
+
 ### Packaged v0.1.0-alpha.2
 
 720p60, 2500 kbps, x264, 2 B-frames, 2026-12-11. OBS published to the packaged
