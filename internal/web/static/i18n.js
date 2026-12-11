@@ -473,6 +473,7 @@ const MESSAGES = {
   "about.limits": ["Encerrar o aplicativo, desligar o Windows ou perder a internet interrompe a transmissão.", "Quitting the application, shutting down Windows or losing the network interrupts the broadcast."],
   "about.licenses": ["Gratuito, feito com código aberto", "Free, built on open source"],
   "nav.logs": ["Registros", "Logs"],
+  "wizard.defaultScreenText": ["Proteção contra Stream Sniping ativada. A transmissão retornará em instantes.", "Stream sniping protection is on. The broadcast will be back shortly."],
 };
 
 let language = "pt-BR";

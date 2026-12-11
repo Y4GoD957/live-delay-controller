@@ -125,7 +125,12 @@ $("w-back").onclick = () => {
 };
 $("wizard").querySelector("[data-wizard=skip]").onclick = () => $("wizard").close();
 $("wizard").addEventListener("close", closeWizard);
-$("w-language").onchange = () => savePreference({ language: $("w-language").value });
+// an untouched default screen text follows the language
+$("w-language").onchange = async () => {
+  const untouched = $("w-text").value === t("wizard.defaultScreenText");
+  await savePreference({ language: $("w-language").value });
+  if (untouched) $("w-text").value = t("wizard.defaultScreenText");
+};
 $("w-theme").onchange = () => savePreference({ theme: $("w-theme").value });
 $("w-copy").onclick = () => copyText($("w-server").textContent);
 $("w-add-platform").onclick = () => openPlatform(null);

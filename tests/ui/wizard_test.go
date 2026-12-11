@@ -51,6 +51,7 @@ func TestSetupAssistantNeverStartsABroadcast(t *testing.T) {
 	app.publish()
 	waitUntil(t, 30*time.Second, "the destination", func() bool { return destination.count() > 0 })
 
+	b.open("about:blank") // only the fragment would not reload
 	b.open(app.url())
 	b.until("the interface", "document.querySelector('#nav [data-page]')")
 	time.Sleep(2 * time.Second)

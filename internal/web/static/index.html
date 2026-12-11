@@ -260,7 +260,7 @@
           <div class="field">
             <label class="label" for="t-background" data-i18n="transition.image"></label>
             <div class="input-group">
-              <input id="t-background" placeholder="C:\…\fundo.png" spellcheck="false">
+              <input id="t-background" placeholder="C:\…\background.png" spellcheck="false">
               <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
               <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
             </div>
@@ -276,7 +276,7 @@
           <div class="field">
             <label class="label" for="t-audio" data-i18n="transition.audio"></label>
             <div class="input-group">
-              <input id="t-audio" placeholder="C:\…\som.aac" spellcheck="false">
+              <input id="t-audio" placeholder="C:\…\sound.aac" spellcheck="false">
               <button type="button" data-browse hidden><span class="icon-host" data-icon="folder-open"></span><span data-i18n="action.browse"></span></button>
               <button type="button" class="icon-only" data-clear data-i18n-aria="action.clear" data-i18n-title="action.clear"><span class="icon-host" data-icon="x"></span></button>
             </div>
@@ -667,7 +667,7 @@
     </form>
   </dialog>
 
-  <dialog id="confirm-dialog">
+  <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-text">
     <p id="confirm-text"></p>
     <form method="dialog" class="row">
       <span class="spacer"></span>
