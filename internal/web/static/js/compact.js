@@ -3,18 +3,24 @@
 // Compact mode: the essentials in a small window. The native window offers two
 // functions; in a plain browser only the layout changes.
 
-let pinned = false;
+let pinned = null; // unknown until the window says what was remembered
+
+async function readPin() {
+  if (pinned === null) pinned = (await window.ldcWindowState()).onTop;
+}
 
 // applyWindow tells the native window which mode and theme are showing.
-function applyWindow() {
-  if (!window.ldcWindow) return;
+async function applyWindow() {
+  // before the first page is shown there is nothing to tell
+  if (!window.ldcWindow || !currentPage) return;
+  await readPin();
   window.ldcWindow(currentPage === "compact", pinned, document.documentElement.dataset.theme !== "light");
 }
 
 PAGES.compact = {
   async load() {
     if (!window.ldcWindowState) return;
-    pinned = (await window.ldcWindowState()).onTop;
+    await readPin();
     $("c-pin").hidden = false;
     showPin();
   },
