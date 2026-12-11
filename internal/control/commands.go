@@ -63,13 +63,19 @@ type command struct {
 }
 
 type commandSet struct {
-	mu   sync.Mutex
-	byID map[string]command
+	mu       sync.Mutex
+	byID     map[string]command
+	builtins sync.Once
 }
 
 // Register adds or replaces a command. The desktop process registers the ones
 // that need it (showing the window, for example).
 func (c *Controller) Register(info CommandInfo, run func(Args) error) {
+	c.registerBuiltins() // so that a registration replaces a built-in, not the reverse
+	c.add(info, run)
+}
+
+func (c *Controller) add(info CommandInfo, run func(Args) error) {
 	c.commands.mu.Lock()
 	defer c.commands.mu.Unlock()
 	if c.commands.byID == nil {
@@ -115,25 +121,21 @@ func (c *Controller) Execute(id string, args Args) error {
 
 var seconds = []Param{{Name: "seconds", Kind: "seconds", Optional: true, Min: 0, Max: 1e6}}
 
-func (c *Controller) registerBuiltins() {
-	c.commands.mu.Lock()
-	done := c.commands.byID["delay.enable"].run != nil
-	c.commands.mu.Unlock()
-	if done {
-		return
-	}
+func (c *Controller) registerBuiltins() { c.commands.builtins.Do(c.addBuiltins) }
+
+func (c *Controller) addBuiltins() {
 	d := func(a Args) (time.Duration, error) {
 		s, err := a.seconds("seconds", 0)
 		return time.Duration(s * float64(time.Second)), err
 	}
-	c.Register(CommandInfo{ID: "delay.enable", Risk: RiskDelay, Params: seconds}, func(a Args) error {
+	c.add(CommandInfo{ID: "delay.enable", Risk: RiskDelay, Params: seconds}, func(a Args) error {
 		v, err := d(a)
 		if err != nil {
 			return err
 		}
 		return c.Enable(v)
 	})
-	c.Register(CommandInfo{ID: "delay.set", Risk: RiskDelay, Params: []Param{{Name: "seconds", Kind: "seconds", Max: 1e6}}}, func(a Args) error {
+	c.add(CommandInfo{ID: "delay.set", Risk: RiskDelay, Params: []Param{{Name: "seconds", Kind: "seconds", Max: 1e6}}}, func(a Args) error {
 		if _, ok := a["seconds"]; !ok {
 			return fmt.Errorf("%w: seconds is required", ErrInvalid)
 		}
@@ -143,33 +145,33 @@ func (c *Controller) registerBuiltins() {
 		}
 		return c.SetDelay(v)
 	})
-	c.Register(CommandInfo{ID: "delay.toggle", Risk: RiskDelay}, func(Args) error { return c.Toggle() })
-	c.Register(CommandInfo{ID: "delay.increase", Risk: RiskDelay}, func(Args) error { return c.Step(1) })
-	c.Register(CommandInfo{ID: "delay.decrease", Risk: RiskDelay}, func(Args) error { return c.Step(-1) })
+	c.add(CommandInfo{ID: "delay.toggle", Risk: RiskDelay}, func(Args) error { return c.Toggle() })
+	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay}, func(Args) error { return c.Step(1) })
+	c.add(CommandInfo{ID: "delay.decrease", Risk: RiskDelay}, func(Args) error { return c.Step(-1) })
 	// going live shows current gameplay: not for a shortcut bound by default
-	c.Register(CommandInfo{ID: "delay.live", Risk: RiskProtection}, func(Args) error { return c.Disable() })
-	c.Register(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds}, func(a Args) error {
+	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection}, func(Args) error { return c.Disable() })
+	c.add(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds}, func(a Args) error {
 		v, err := d(a)
 		if err != nil {
 			return err
 		}
 		return c.Protect(v)
 	})
-	c.Register(CommandInfo{ID: "protection.disable", Risk: RiskProtection}, func(Args) error { return c.Unprotect() })
-	c.Register(CommandInfo{ID: "protection.toggle", Risk: RiskProtection}, func(Args) error { return c.ToggleProtection() })
+	c.add(CommandInfo{ID: "protection.disable", Risk: RiskProtection}, func(Args) error { return c.Unprotect() })
+	c.add(CommandInfo{ID: "protection.toggle", Risk: RiskProtection}, func(Args) error { return c.ToggleProtection() })
 	page := []Param{{Name: "page", Kind: "text"}}
-	c.Register(CommandInfo{ID: "window.navigate", Risk: RiskNone, Params: page}, func(a Args) error {
+	c.add(CommandInfo{ID: "window.navigate", Risk: RiskNone, Params: page}, func(a Args) error {
 		p, _ := a["page"].(string)
 		return c.SendWindow(WindowCommand{Action: "navigate", Page: p})
 	})
-	c.Register(CommandInfo{ID: "window.compact", Risk: RiskNone, Params: []Param{{Name: "mode", Kind: "text", Optional: true}}}, func(a Args) error {
+	c.add(CommandInfo{ID: "window.compact", Risk: RiskNone, Params: []Param{{Name: "mode", Kind: "text", Optional: true}}}, func(a Args) error {
 		m, _ := a["mode"].(string)
 		if m == "" {
 			m = "toggle"
 		}
 		return c.SendWindow(WindowCommand{Action: "compact", Mode: m})
 	})
-	c.Register(CommandInfo{ID: "window.onTop", Risk: RiskNone, Params: []Param{{Name: "mode", Kind: "text", Optional: true}}}, func(a Args) error {
+	c.add(CommandInfo{ID: "window.onTop", Risk: RiskNone, Params: []Param{{Name: "mode", Kind: "text", Optional: true}}}, func(a Args) error {
 		m, _ := a["mode"].(string)
 		if m == "" {
 			m = "toggle"

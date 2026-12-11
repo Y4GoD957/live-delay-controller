@@ -105,6 +105,15 @@ dispatcher (`cmd/ldc/hotkeys.go`) still has its own table; show/hide window and
 presets are not registered; no UI lists the catalog. Next: move the hotkey table onto
 `Execute`, then profiles, scopes, presets.
 
+**Hotkeys now run through the catalog (same branch):** `commandFor` in `cmd/ldc/hotkeys.go`
+maps every stored action to a catalog id; the desktop process registers
+`window.show|hide|toggle|navigate|compact|onTop` (a closed window is started instead of
+refused). Test: every `config.HotkeyActions` entry maps to a registered command with
+declared parameters; race detector clean. **Known gap:** the default set still binds
+`protect` (toggle protection, risk `protection`) to Ctrl+Alt+F11 because it predates the
+risk classes; risk is descriptive, not yet enforced anywhere. No UI reads the catalog yet,
+`notifications.open` and `presets.*` do not exist, native packaged validation not done.
+
 Not started: theme tokens and editor (`Settings > Appearance`), delay presets,
 Aitum Multistream research (needs the official documentation; no undocumented API
 is to be assumed), unified chat (read-only, simulated adapters first), Stream Deck
