@@ -280,6 +280,7 @@ main > .alert { max-width: 1120px; margin: 0 auto var(--space-3); }
 .hero .figure { text-align: right; }
 .hero .figure strong { display: block; font-size: 40px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hero .figure span { color: var(--muted); font-size: 12px; }
+.hero [data-role="applied"].none { color: var(--muted); font-size: 24px; }
 .hero > .wide { grid-column: 1 / -1; }
 
 .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: var(--space-2); }

@@ -92,6 +92,8 @@ function renderHero(host, current) {
   }
   text(role(host, "description"), describe(mode, delay));
   text(role(host, "applied"), delay.covering ? "—" : seconds(delay.appliedSeconds));
+  // while the transition screen is on air there is no gameplay delay to show
+  role(host, "applied").classList.toggle("none", delay.covering);
 
   progress.hidden = !(delay.progress < 1 && delay.requestedSeconds > 0);
   progress.firstElementChild.style.width = delay.progress * 100 + "%";
