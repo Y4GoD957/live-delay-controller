@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -417,5 +418,72 @@ func TestHotkeyEditorUsesTheEngineCatalog(t *testing.T) {
 	}
 	if b.is("document.querySelector('#hotkey-rows select').options.length > 1") {
 		t.Error("an action list was offered without the catalog")
+	}
+}
+
+// Authorizing, replacing and revoking an integration from the settings screen:
+// the token is shown once, works until replaced or revoked, and a sensitive
+// permission is never ticked by default.
+func TestIntegrationsScreen(t *testing.T) {
+	app, b := openInterface(t, nil)
+	b.click("#nav [data-page=settings]")
+	b.until("the integrations card", "document.querySelector('#integration-add')")
+	b.click("#integration-add")
+	b.until("the dialog", "document.querySelector('#integration-dialog').open")
+	if b.is("document.querySelector('#integration-scopes input[value=sensitive]').checked") {
+		t.Fatal("the sensitive permission is ticked by default")
+	}
+	b.eval(`(() => { const s = document.querySelector('#integration-scopes input[value=sensitive]'); s.click(); })()`, nil)
+	b.until("the warning", "!document.querySelector('#integration-warn').hidden")
+	b.eval(`document.querySelector('#integration-scopes input[value=sensitive]').click()`, nil)
+	b.fill("#integration-name", "Desk deck")
+	b.eval(`document.querySelector('#integration-scopes input[value=delay]').click()`, nil)
+	b.eval(`document.querySelector('#integration-form').requestSubmit()`, nil)
+	b.until("the review", "document.querySelector('#confirm-dialog').open")
+	b.click("#confirm-yes")
+	b.until("the credential", "document.querySelector('#credential-dialog').open && document.querySelector('#credential-value').value.length > 20")
+	var token string
+	b.eval("document.querySelector('#credential-value').value", &token)
+
+	// the credential works, with the scopes chosen, and is listed without its token
+	call := func(tok, path string) int {
+		req, _ := http.NewRequest("GET", "http://"+app.api+"/api/"+path, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := call(token, "status"); code != http.StatusOK {
+		t.Fatalf("read with the new credential: %d", code)
+	}
+	b.click("#credential-close")
+	b.until("the row", "document.querySelector('#integrations-list li')")
+	if b.is("document.body.innerHTML.includes('" + token + "')") {
+		t.Error("the token is still on the page after it was shown")
+	}
+	b.until("the state", "document.querySelector('#integrations-list li').textContent.includes('Desk deck')")
+
+	// replacing it ends the old token and shows a new one
+	b.eval(`[...document.querySelectorAll('#integrations-list button')].find(x => !x.classList.contains('danger')).click()`, nil)
+	b.until("the question", "document.querySelector('#confirm-dialog').open")
+	b.click("#confirm-yes")
+	b.until("the new credential", "document.querySelector('#credential-dialog').open && document.querySelector('#credential-value').value.length > 20")
+	var next string
+	b.eval("document.querySelector('#credential-value').value", &next)
+	b.click("#credential-close")
+	if next == token || call(token, "status") != http.StatusUnauthorized || call(next, "status") != http.StatusOK {
+		t.Fatal("replacing the credential did not switch tokens")
+	}
+
+	// revoking it ends it
+	b.eval(`document.querySelector('#integrations-list button.danger').click()`, nil)
+	b.until("the question", "document.querySelector('#confirm-dialog').open")
+	b.click("#confirm-yes")
+	b.until("an empty list", "document.querySelectorAll('#integrations-list li').length === 0")
+	if call(next, "status") != http.StatusUnauthorized {
+		t.Fatal("a revoked credential still works")
 	}
 }

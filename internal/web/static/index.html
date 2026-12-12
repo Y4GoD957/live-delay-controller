@@ -23,6 +23,7 @@
   <script src="js/transition.js" defer></script>
   <script src="js/hotkeys.js" defer></script>
   <script src="js/settings.js" defer></script>
+  <script src="js/integrations.js" defer></script>
   <script src="js/update.js" defer></script>
   <script src="js/diagnostics.js" defer></script>
   <script src="js/main.js" defer></script>
@@ -510,6 +511,15 @@
         </p>
         <p class="alert" data-tone="info" id="backup-result" role="status" hidden></p>
       </article>
+
+      <article class="card" id="integrations-card">
+        <h2 data-i18n="integrations.title"></h2>
+        <p class="muted" data-i18n="integrations.text"></p>
+        <p class="alert" data-tone="bad" id="integrations-problem" role="alert" hidden></p>
+        <p class="muted" id="integrations-empty" data-i18n="integrations.none" hidden></p>
+        <ul class="rows" id="integrations-list"></ul>
+        <p class="row"><button type="button" id="integration-add"><span class="icon-host" data-icon="plus"></span><span data-i18n="integrations.add"></span></button></p>
+      </article>
     </section>
 
     <!-- About -->
@@ -736,6 +746,36 @@
     </form>
   </dialog>
 
+  <dialog id="integration-dialog" aria-labelledby="integration-title">
+    <form class="stack" id="integration-form" method="dialog">
+      <h2 id="integration-title" data-i18n="integrations.addTitle"></h2>
+      <label class="field"><span class="label" data-i18n="integrations.name"></span>
+        <input id="integration-name" maxlength="64" required autocomplete="off"></label>
+      <label class="field"><span class="label" data-i18n="integrations.type"></span>
+        <select id="integration-type"></select></label>
+      <fieldset class="stack"><legend data-i18n="integrations.permissions"></legend>
+        <div id="integration-scopes" class="stack"></div></fieldset>
+      <p class="alert" data-tone="warn" id="integration-warn" hidden data-i18n="integrations.sensitiveWarn"></p>
+      <p class="alert" data-tone="bad" id="integration-error" role="alert" hidden></p>
+      <div class="row">
+        <span class="spacer"></span>
+        <button type="button" id="integration-cancel" data-i18n="action.cancel"></button>
+        <button type="submit" class="primary" data-i18n="integrations.authorize"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="credential-dialog" aria-labelledby="credential-title">
+    <div class="stack">
+      <h2 id="credential-title" data-i18n="integrations.credentialTitle"></h2>
+      <p data-i18n="integrations.credentialText"></p>
+      <input id="credential-value" readonly aria-labelledby="credential-title">
+      <div class="row">
+        <button type="button" id="credential-copy"><span data-i18n="action.copy"></span></button>
+        <span class="spacer"></span>
+        <button type="button" class="primary" id="credential-close" data-i18n="action.done"></button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-text">
     <p id="confirm-text"></p>
     <form method="dialog" class="row">

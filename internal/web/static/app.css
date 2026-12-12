@@ -418,6 +418,7 @@ fieldset { border: 1px solid var(--border); margin: 0; }
 }
 
 /* updates */
+#confirm-text { white-space: pre-line; }
 .notes { max-height: 14rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: var(--space-3); background: var(--elevated); border-radius: 8px; font-size: 12px; }
 #update-message:empty { display: none; }
 #update-message[data-tone="bad"] { color: var(--error); }

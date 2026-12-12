@@ -6,6 +6,7 @@ All notable changes are recorded here, following
 ## [Unreleased]
 
 ### Added
+- Settings > Integrations: authorize, replace and revoke the credentials of control surfaces and tools, each with chosen permissions; they survive restarts.
 - Always on top works in any window mode, not only compact, and is remembered.
 - The shortcut editor lists its actions from the engine's command catalog.
 

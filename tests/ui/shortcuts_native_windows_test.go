@@ -244,6 +244,56 @@ func TestNativeShortcuts(t *testing.T) {
 		s.windowGone(t, "the window to hide")
 	})
 
+	t.Run("window process crash with a command pending", func(t *testing.T) {
+		press(t, fShow)
+		_, b := s.window(t)
+		b.until("the overview", "currentPage === 'overview'")
+		before := s.delay()
+		kill := func() {
+			for _, pid := range children(s.engine.cmd.Process.Pid) {
+				_ = exec.Command("taskkill", "/F", "/PID", strconv.Itoa(pid)).Run() // a window process this test started
+			}
+		}
+		// the command may or may not have reached the window before it died; either way
+		// the answer must not claim it ran, and it must never run in the next window
+		code := make(chan int, 1)
+		go func() {
+			req, _ := http.NewRequest("POST", "http://"+s.api+"/api/window/command", strings.NewReader(`{"action":"navigate","page":"logs"}`))
+			req.Header.Set("Authorization", "Bearer "+s.token)
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				code <- 0
+				return
+			}
+			res.Body.Close()
+			code <- res.StatusCode
+		}()
+		kill()
+		got := <-code
+		t.Logf("answer for a command to a dying window: %d", got)
+		if got == http.StatusOK {
+			t.Log("the command was acknowledged before the process died")
+		} else if got != http.StatusConflict && got != http.StatusGatewayTimeout {
+			t.Errorf("the answer for a command to a dead window was %d, want 409 (not run) or 504 (uncertain)", got)
+		}
+		s.processGone(t)
+		if err := s.call("GET", "health", nil, nil); err != nil || s.delay() != before {
+			t.Fatalf("a window crash disturbed the engine: %v %+v -> %+v", err, before, s.delay())
+		}
+		// a new window starts at the overview, not at a page a dead window was asked for
+		press(t, fShow)
+		_, b = s.window(t)
+		b.until("the overview", "currentPage === 'overview'")
+		if got != http.StatusOK && b.is("currentPage === 'logs'") {
+			t.Error("a command meant for the dead window ran in the new one")
+		}
+		press(t, fSettings)
+		b.until("settings in the new window", "currentPage === 'settings'")
+		press(t, fHide)
+		s.windowGone(t, "the window to hide")
+		s.processGone(t)
+	})
+
 	t.Run("tray only: delay and protection authorization", func(t *testing.T) {
 		s.windowGone(t, "no window")
 		press(t, fEnable)

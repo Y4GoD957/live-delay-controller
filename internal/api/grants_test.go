@@ -11,7 +11,7 @@ import (
 
 func (f *fixture) credential(scopes ...string) (id, tok string) {
 	f.t.Helper()
-	id, tok, err := f.grants.Issue("test plugin", scopes)
+	id, tok, err := f.grants.Issue("test plugin", "other", scopes)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -77,8 +77,8 @@ func TestScopedCredentialsAreIsolatedAndRevocable(t *testing.T) {
 	if code, _ := f.do("POST", "/api/delay/set", `{"seconds":10}`, tok); code != http.StatusForbidden {
 		t.Errorf("a read-only credential changed the delay: %d", code)
 	}
-	if !f.grants.Revoke(id) {
-		t.Fatal("not revoked")
+	if ok, err := f.grants.Revoke(id); !ok || err != nil {
+		t.Fatalf("not revoked: %v", err)
 	}
 	if code, _ := f.do("GET", "/api/status", "", tok); code != http.StatusUnauthorized {
 		t.Errorf("after revocation: got %d, want 401", code)
@@ -91,11 +91,11 @@ func TestGrantsValidationAndStorage(t *testing.T) {
 		name   string
 		scopes []string
 	}{{"", []string{ScopeRead}}, {"x", nil}, {"x", []string{"admin"}}, {strings.Repeat("n", 65), []string{ScopeRead}}} {
-		if _, _, err := g.Issue(c.name, c.scopes); err == nil {
+		if _, _, err := g.Issue(c.name, "other", c.scopes); err == nil {
 			t.Errorf("%+v was accepted", c)
 		}
 	}
-	_, tok, err := g.Issue("ok", []string{ScopeRead})
+	_, tok, err := g.Issue("ok", "other", []string{ScopeRead})
 	if err != nil {
 		t.Fatal(err)
 	}

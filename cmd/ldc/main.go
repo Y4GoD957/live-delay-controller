@@ -308,7 +308,13 @@ func run(o options) error {
 	go controller.RunOBS(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
-	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling}
+	// integration credentials live in their own file, outside the settings, so
+	// backups and exports never carry them
+	grants := api.LoadGrants(filepath.Join(dir, "integrations.json"))
+	if grants.LoadErr != nil {
+		log.Warn("integrations are refused until new credentials are issued", "error", grants.LoadErr)
+	}
+	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling, Grants: grants}
 	if o.profiling {
 		runtime.SetMutexProfileFraction(100)
 		runtime.SetBlockProfileRate(int(time.Millisecond))
