@@ -281,6 +281,7 @@ func run(o options) error {
 			MaxAttempts:    cfg.RetryMaxAttempts,
 		},
 		Logger: log,
+		Second: cfg.Vertical.Enabled,
 	})
 	controller, err := control.New(pipeline, cfg, o.config, store)
 	if err != nil {
@@ -290,6 +291,14 @@ func run(o options) error {
 	ingestListener, err := net.Listen("tcp", cfg.IngestAddress)
 	if err != nil {
 		return portError(cfg.Interface.Language, "ingest", cfg.IngestAddress, err)
+	}
+	var verticalListener net.Listener
+	if cfg.Vertical.Enabled {
+		verticalListener, err = net.Listen("tcp", cfg.Vertical.Address)
+		if err != nil {
+			ingestListener.Close()
+			return portError(cfg.Interface.Language, "ingest", cfg.Vertical.Address, err)
+		}
 	}
 	apiListener, err := net.Listen("tcp", cfg.APIAddress)
 	if err != nil {
@@ -384,7 +393,7 @@ func run(o options) error {
 		defer close(engineClosing)
 		end.step("media engine")
 	})
-	runErr := pipeline.Run(ctx, ingestListener)
+	runErr := pipeline.RunLanes(ctx, ingestListener, verticalListener)
 	stop()
 	<-engineClosing
 	end.step("tray icon")

@@ -21,7 +21,18 @@ type Platform struct {
 	Name    string `json:"name"`
 	URL     string `json:"url"`
 	Enabled bool   `json:"enabled"`
+	// Vertical sends this destination the second video instead of the main one.
+	Vertical bool `json:"vertical,omitempty"`
 }
+
+// Vertical is the optional second video input, for a vertical canvas.
+type Vertical struct {
+	Enabled bool   `json:"enabled"`
+	Address string `json:"address"` // loopback only, with the same app name
+}
+
+// DefaultVertical is off, on the port after the main ingest.
+func DefaultVertical() Vertical { return Vertical{Address: "127.0.0.1:1936"} }
 
 // Hotkey binds a global key combination to an action.
 type Hotkey struct {
@@ -181,6 +192,7 @@ type Config struct {
 	Updates                Updates     `json:"updates"`
 	OBS                    OBS         `json:"obs"`
 	Streamerbot            Streamerbot `json:"streamerbot"`
+	Vertical               Vertical    `json:"vertical"`
 	Presets                []int       `json:"presets"` // delays in seconds offered as buttons
 	Hotkeys                []Hotkey    `json:"hotkeys"`
 	Platforms              []Platform  `json:"platforms"`
@@ -214,6 +226,7 @@ func Default() Config {
 		Interface:              Interface{Language: "pt-BR", Theme: "dark", CloseToTray: true, Notifications: true, NotifyDelay: true, NotifyConnections: true},
 		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300},
 		Streamerbot:            DefaultStreamerbot(),
+		Vertical:               DefaultVertical(),
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
 		Transition: Transition{
 			BackgroundColor: fmt.Sprintf("#%02x%02x%02x", style.Background.R, style.Background.G, style.Background.B),
@@ -256,6 +269,17 @@ func (c Config) Validate() error {
 		for _, scope := range b.Scopes {
 			if !slices.Contains([]string{"read", "delay", "protect", "window", "sensitive"}, scope) {
 				errs = append(errs, fmt.Errorf("streamerbot: unknown permission %q", scope))
+			}
+		}
+	}
+	if v := c.Vertical; v.Enabled {
+		if err := requireLoopback(v.Address); err != nil {
+			errs = append(errs, fmt.Errorf("vertical.address: %w", err))
+		}
+		_, port, _ := net.SplitHostPort(v.Address)
+		for _, taken := range []string{c.IngestAddress, c.APIAddress} {
+			if _, other, _ := net.SplitHostPort(taken); port == other {
+				errs = append(errs, errors.New("vertical.address needs a port of its own"))
 			}
 		}
 	}

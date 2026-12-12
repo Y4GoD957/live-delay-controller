@@ -37,6 +37,8 @@ type Settings struct {
 	RetryMaxAttempts    int    `json:"retryMaxAttempts"`
 	AutoStartOutputs    bool   `json:"autoStartOutputs"`
 	LogLevel            string `json:"logLevel"`
+	// the second video input; applied on the next start
+	Vertical config.Vertical `json:"vertical"`
 }
 
 // Defaults are the initial preferences, for restoring them in the interface.
@@ -74,6 +76,7 @@ func settingsOf(c config.Config) Settings {
 		Themes:                 append([]config.Theme{}, c.Themes...),
 		ActiveTheme:            c.ActiveTheme,
 		Chat:                   c.Chat,
+		Vertical:               c.Vertical,
 	}
 }
 
@@ -126,6 +129,9 @@ func apply(next *config.Config, s Settings) {
 	}
 	if s.Chat.History != 0 {
 		next.Chat = s.Chat
+	}
+	if s.Vertical.Address != "" {
+		next.Vertical = s.Vertical
 	}
 	next.DefaultDelaySeconds = s.DefaultDelaySeconds
 	next.ProtectionDelaySeconds = s.ProtectionDelaySeconds

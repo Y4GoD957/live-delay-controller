@@ -247,3 +247,26 @@ func TestStreamerbotIsConnectedFromSettings(t *testing.T) {
 	b.click("#nav [data-page=chat]")
 	b.until("the chat message", "document.querySelector('#chat-feed').textContent.includes('from twitch')")
 }
+
+func TestVerticalVideoIsSetUpInTheInterface(t *testing.T) {
+	address := freeAddress(t)
+	app, b := openInterface(t, map[string]any{"vertical": map[string]any{"enabled": true, "address": address}})
+	b.click("#nav [data-page=settings]")
+	b.until("the card", "document.querySelector('#s-vertical').checked && !document.querySelector('#vertical-state').hidden")
+	if !b.is("document.querySelector('#vertical-state').textContent.includes('" + address + "')") {
+		t.Error("the card does not say where to publish")
+	}
+	b.click("#nav [data-page=platforms]")
+	b.click("#add-platform")
+	b.until("the choice of video", "!document.querySelector('#p-vertical-row').hidden")
+	b.fill("#p-name", "Tall")
+	b.fill("#p-url", "rtmp://127.0.0.1:1/live")
+	b.fill("#p-key", "test-key")
+	b.click("#p-vertical")
+	b.click("#platform-form [type=submit]")
+	b.until("the vertical destination", "status.platforms.length === 1 && status.platforms[0].vertical && document.querySelector('p.url').textContent.startsWith('Vertical')")
+	var list []struct{ Vertical bool }
+	if err := app.call("GET", "platforms", nil, &list); err != nil || len(list) != 1 || !list[0].Vertical {
+		t.Fatalf("platforms = %+v, %v", list, err)
+	}
+}

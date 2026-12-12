@@ -194,7 +194,9 @@ function renderShell() {
   const held = status.outputsHeld && !outputsRunning && ingest.publishing ? t("banner.held") : "";
   // video leaving OBS around this application is not delayed or protected
   const others = status.obs.otherOutputs || [];
-  const bypass = others.length ? fill("banner.bypass", { names: others.join(", ") }) : "";
+  // with a vertical input, an output may well be feeding it: say what is unknown
+  const bypass = others.length ? fill(status.vertical ? "banner.bypassVertical" : "banner.bypass",
+    { names: others.join(", "), server: status.vertical && status.vertical.server }) : "";
   const message = actionError ? t("error.command") + " " + actionError : bypass || warning || ingest.lastError || held;
   $("banner").dataset.tone = actionError || bypass || warning || ingest.lastError ? "bad" : "warn";
   text("banner", message);

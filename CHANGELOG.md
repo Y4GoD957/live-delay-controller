@@ -30,6 +30,9 @@ All notable changes are recorded here, following
 - The Stream Deck plugin ships with the application and is installed from
   Settings; keys have icons and editable text, a deleted preset is named on its
   key, and a preset dial was added.
+- Optional second video input for a vertical canvas (off by default). Delay and
+  protection apply to both videos; each destination chooses which it takes.
+  Tested with a test publisher, not with the Aitum plugin.
 - Streamer.bot connection over its WebSocket server: chat, commands from action
   names within chosen permissions, and state changes, plus C# snippets as an
   alternative. Tested only against a simulated server and a stub.

@@ -511,6 +511,22 @@
           <label class="field"><span class="label"><span data-i18n="settings.maxDelay"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
           <label class="field"><span class="label"><span data-i18n="settings.maxMemory"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxmemory" type="number" min="32" max="8192" required><span class="help" data-i18n="settings.maxMemoryHelp"></span></label>
         </fieldset>
+        <fieldset class="card half" id="vertical-card">
+          <legend class="sr-only" data-i18n="vertical.title"></legend>
+          <h2 aria-hidden="true" data-i18n="vertical.title"></h2>
+          <p class="muted small" data-i18n="vertical.text"></p>
+          <label class="check"><input id="s-vertical" type="checkbox"> <span><span data-i18n="vertical.enable"></span> <span class="badge" data-i18n="settings.nextStart"></span></span></label>
+          <label class="field"><span class="label" data-i18n="vertical.address"></span><input id="s-vertical-address" maxlength="100" spellcheck="false" required></label>
+          <p class="alert small" data-tone="info" id="vertical-state" role="status" hidden></p>
+          <details><summary data-i18n="vertical.how"></summary>
+            <ol>
+              <li data-i18n="vertical.step1"></li>
+              <li data-i18n="vertical.step2"></li>
+              <li data-i18n="vertical.step3"></li>
+              <li data-i18n="vertical.step4"></li>
+            </ol>
+          </details>
+        </fieldset>
         <fieldset class="card half">
           <legend class="sr-only" data-i18n="settings.security"></legend>
           <h2 aria-hidden="true" data-i18n="settings.security"></h2>
@@ -870,6 +886,7 @@
         <span class="help" data-i18n="platform.hint"></span>
       </div>
       <label class="check"><input id="p-enabled" type="checkbox" checked> <span data-i18n="platform.enabled"></span></label>
+      <label class="check" id="p-vertical-row" hidden><input id="p-vertical" type="checkbox"> <span data-i18n="vertical.destination"></span></label>
       <p class="alert" data-tone="bad" id="p-error" role="alert" hidden></p>
       <div class="row">
         <span class="spacer"></span>

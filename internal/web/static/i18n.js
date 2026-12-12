@@ -830,3 +830,23 @@ Object.assign(MESSAGES, {
   "deck.noSoftware": ["O aplicativo do Stream Deck não foi encontrado neste computador.", "The Stream Deck application was not found on this computer."],
   "deck.opened": ["Plugin enviado ao Stream Deck. Confirme a instalação lá.", "Plugin sent to Stream Deck. Confirm the installation there."],
 });
+Object.assign(MESSAGES, {
+  "vertical.title": ["Vídeo vertical (segunda entrada)", "Vertical video (second input)"],
+  "vertical.text": ["Recebe um segundo vídeo, como um canvas vertical, e aplica a ele o mesmo delay e a mesma proteção. Usa mais memória. Testado com um publicador de teste; ainda não com o plugin Aitum.", "Takes a second video, such as a vertical canvas, and applies the same delay and protection to it. Uses more memory. Tested with a test publisher; not yet with the Aitum plugin."],
+  "vertical.enable": ["Receber um vídeo vertical", "Accept a vertical video"],
+  "vertical.address": ["Endereço (neste computador)", "Address (on this computer)"],
+  "vertical.how": ["Como configurar no Aitum Multistream", "How to set it up in Aitum Multistream"],
+  "vertical.step1": ["Ligue a opção acima, salve e reabra o Live Delay Controller.", "Turn the option on above, save and reopen Live Delay Controller."],
+  "vertical.step2": ["No Aitum, abra as configurações, página do canvas vertical, “Add Output” > “Other service”.", "In Aitum, open its settings, the vertical canvas page, “Add Output” > “Other service”."],
+  "vertical.step3": ["Servidor: rtmp://127.0.0.1:1936/live (o endereço acima). Chave: qualquer texto, por exemplo “vertical”.", "Server: rtmp://127.0.0.1:1936/live (the address above). Key: any text, for example “vertical”."],
+  "vertical.step4": ["Em Plataformas, adicione o destino com “Vídeo vertical” marcado. Remova do Aitum os destinos que forem direto para a plataforma: eles não têm delay nem proteção.", "In Platforms, add the destination with “Vertical video” ticked. Remove from Aitum any output that goes straight to a platform: it has neither delay nor protection."],
+  "vertical.receiving": ["Recebendo vídeo vertical em {server}.", "Receiving vertical video on {server}."],
+  "vertical.waiting": ["Aguardando vídeo vertical em {server}.", "Waiting for vertical video on {server}."],
+  "vertical.destination": ["Vídeo vertical", "Vertical video"],
+  "vertical.badge": ["Vertical", "Vertical"],
+  "vertical.noVideo": ["Nenhum vídeo vertical está chegando.", "No vertical video is arriving."],
+  "vertical.off": ["A entrada de vídeo vertical está desligada; este destino não transmite.", "The vertical video input is off; this destination does not stream."],
+});
+Object.assign(MESSAGES, {
+  "banner.bypassVertical": ["O OBS tem outra saída ativa ({names}) e não dá para verificar o destino dela. Só está protegida a que enviar para {server}.", "OBS has another active output ({names}) and its destination cannot be checked. Only one sending to {server} is protected."],
+});

@@ -39,6 +39,7 @@ type PlatformInput struct {
 	URL       string `json:"url"`
 	StreamKey string `json:"streamKey"`
 	Enabled   bool   `json:"enabled"`
+	Vertical  *bool  `json:"vertical,omitempty"` // omitted keeps what it was
 }
 
 // Controller owns the settings and drives the pipeline.
@@ -124,7 +125,7 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 }
 
 func destination(p config.Platform, key string) output.Destination {
-	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled}
+	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled, Vertical: p.Vertical}
 }
 
 // SetDelay requests a delay; zero returns to live.
@@ -372,6 +373,11 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	}
 
 	p := config.Platform{ID: id, Name: strings.TrimSpace(in.Name), URL: strings.TrimSpace(in.URL), Enabled: in.Enabled}
+	if in.Vertical != nil {
+		p.Vertical = *in.Vertical
+	} else if !create {
+		p.Vertical = c.cfg.Platforms[i].Vertical
+	}
 	key := strings.TrimSpace(in.StreamKey)
 	if key == "" && !create {
 		stored, err := c.secrets.Get(id)
@@ -386,7 +392,7 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 		return config.Platform{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 
-	if pointsAt(p.URL, c.cfg.IngestAddress) {
+	if pointsAt(p.URL, c.cfg.IngestAddress) || c.cfg.Vertical.Enabled && pointsAt(p.URL, c.cfg.Vertical.Address) {
 		return config.Platform{}, fmt.Errorf("%w: this destination is the application's own ingest, which would loop the stream", ErrInvalid)
 	}
 
