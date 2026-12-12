@@ -48,6 +48,8 @@ try {
     Copy-Item CHANGELOG.md $app
     # optional, for Stream Deck and Streamer.bot
     Copy-Item scripts\ldc-control.ps1, docs\integrations.md $app
+    New-Item -ItemType Directory -Force "$app\streamerbot" | Out-Null
+    Copy-Item plugins\streamerbot\*.cs "$app\streamerbot"
 
     # the user guide as one page that opens with a double click, pictures inside
     $guide = (ConvertFrom-Markdown -Path docs\first-use.pt-BR.md).Html
@@ -94,6 +96,22 @@ try {
         throw 'Inno Setup 6 was not found'
     } else {
         Write-Warning 'Inno Setup 6 was not found: no installer built'
+    }
+
+    # the optional Stream Deck plugin, a separate download
+    if (Get-Command npm -ErrorAction SilentlyContinue) {
+        Push-Location plugins\streamdeck
+        try {
+            npm ci --no-fund --no-audit
+            npm run pack
+        } finally {
+            Pop-Location
+        }
+        Copy-Item plugins\streamdeck\dist\*.streamDeckPlugin "$dist\LiveDelayController-$Version.streamDeckPlugin"
+    } elseif ($RequireInstaller) {
+        throw 'npm was not found: the Stream Deck plugin cannot be built'
+    } else {
+        Write-Warning 'npm was not found: no Stream Deck plugin built'
     }
 
     Get-ChildItem $dist -File | ForEach-Object {
