@@ -5,6 +5,19 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - unreleased
+
+Reliability candidate: fixes only. See
+[release notes](docs/releases/v0.1.0-alpha.5.md).
+
+### Fixed
+
+- Pictures could share one instant at a destination that decodes at a constant
+  frame rate, after the publisher reconnected under delay (#48).
+- Output timestamps ran ahead of the clock at each such reconnection.
+- The tray menu and global shortcuts could lower or drop strict protection
+  without confirmation.
+
 ## [0.1.0-alpha.4] - 2026-12-11
 
 Maturity release: updates, diagnostics and recovery. Still experimental; no real
