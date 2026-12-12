@@ -127,6 +127,11 @@ func exitWithTray(t *testing.T, which string) {
 	}
 	before := requests()
 	for attempt := 1; attempt <= 3 && requests() == before; attempt++ {
+		// versions before alpha.4 do not log the request: a tray that is gone
+		// means they took it and are still closing
+		if attempt > 1 && topWindow("LiveDelayControllerTray", false, engine) == 0 {
+			break
+		}
 		if attempt > 1 {
 			t.Logf("%s did not receive the choice; opening the menu again", which)
 			time.Sleep(2 * time.Second)
