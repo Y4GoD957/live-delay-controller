@@ -19,7 +19,8 @@ function describe(kind, settings) {
   const mode = modeOf(client);
   const look = MODES[mode];
   const state = client.state;
-  const view = { title: "", value: "", footer: look.label, color: look.color, accent: settings.color };
+  const view = { title: "", value: "", footer: look.label, color: look.color, accent: settings.color,
+    icon: settings.icon === "none" ? "" : settings.icon || kind };
   const delay = state ? seconds(state.requestedSeconds) : "–";
 
   switch (kind) {
@@ -35,10 +36,15 @@ function describe(kind, settings) {
       break;
     case "preset": {
       const preset = state?.presets.find((p) => p.id === settings.preset);
-      view.title = preset?.name || "Preset";
-      view.value = preset ? seconds(preset.seconds) : "?";
+      view.title = preset?.name || settings.presetName || "Preset";
+      view.value = preset ? seconds(preset.seconds) : "–";
       // lit only while the engine holds exactly this preset
       if (preset && state.requestedSeconds === preset.seconds) view.title = "● " + view.title;
+      // say what is wrong with the key, and keep the name it had
+      if (state && !preset) {
+        view.value = settings.preset ? "DELETED" : "CHOOSE";
+        view.color = MODES.degraded.color;
+      }
       break;
     }
     case "protection": {
@@ -64,7 +70,11 @@ function describe(kind, settings) {
       } else if (target === "destination") {
         const destination = state?.destinations.find((d) => d.id === settings.destination);
         view.title = destination?.name || "Destination";
-        view.value = destination ? (destination.enabled ? destination.state : "off") : "?";
+        view.value = destination ? (destination.enabled ? destination.state : "off") : "–";
+        if (state && !destination) {
+          view.value = settings.destination ? "REMOVED" : "CHOOSE";
+          view.color = MODES.degraded.color;
+        }
         if (destination?.enabled && destination.state !== "connected") view.color = MODES.degraded.color;
       } else {
         view.title = "Status";
@@ -72,12 +82,21 @@ function describe(kind, settings) {
       }
     }
   }
+  // the user's own words for the top line
+  if (settings.label) view.title = settings.label;
   return view;
 }
 
 async function draw(action, kind, settings) {
   const view = describe(kind, settings);
-  if (action.isDial()) {
+  if (action.isDial() && kind === "preset") {
+    const preset = chosen(action.id, settings);
+    await action.setFeedback({
+      title: preset ? preset.name || "Preset" : view.footer,
+      value: preset ? seconds(preset.seconds) : "–",
+      indicator: { value: preset ? Math.min(100, Math.round(preset.seconds / 3)) : 0 },
+    });
+  } else if (action.isDial()) {
     const state = client.state;
     await action.setFeedback({
       title: view.footer,
@@ -87,6 +106,15 @@ async function draw(action, kind, settings) {
   } else {
     await action.setImage(keyImage(view));
   }
+}
+
+// the preset each preset dial points at, until it is pressed or turned again
+const dialChoice = new Map();
+
+function chosen(actionId, settings) {
+  const presets = client.state?.presets ?? [];
+  const id = dialChoice.get(actionId) ?? settings.preset;
+  return presets.find((p) => p.id === id) ?? presets[0];
 }
 
 // commandFor is what a press sends, and whether it must be held.
@@ -188,12 +216,24 @@ class LiveDelayAction extends SingletonAction {
   }
 
   onDialRotate(ev) {
+    if (this.kind === "preset") {
+      // turning only chooses; nothing changes until the dial is pressed
+      const presets = client.state?.presets ?? [];
+      const current = presets.indexOf(chosen(ev.action.id, ev.payload.settings));
+      const next = presets[Math.min(presets.length - 1, Math.max(0, current + ev.payload.ticks))];
+      if (next) dialChoice.set(ev.action.id, next.id);
+      return draw(ev.action, this.kind, ev.payload.settings);
+    }
     const step = Math.abs(ev.payload.ticks) * Number(ev.payload.settings.seconds || 5);
     return run(ev.action, { id: ev.payload.ticks > 0 ? "delay.increase" : "delay.decrease", args: { seconds: step } });
   }
 
   // pressing the dial only ever adds a delay: it cannot take one away by accident
   onDialDown(ev) {
+    if (this.kind === "preset") {
+      const preset = chosen(ev.action.id, ev.payload.settings);
+      return preset ? run(ev.action, { id: "delay.preset", args: { preset: preset.id } }) : ev.action.showAlert();
+    }
     return run(ev.action, { id: "delay.enable", args: {} });
   }
 

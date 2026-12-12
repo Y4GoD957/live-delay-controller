@@ -34,6 +34,12 @@
     <label data-for="status"><span data-t="monitor"></span><select name="target">
       <option value="mode" data-t="mode"></option><option value="obs">OBS</option><option value="destination" data-t="destination"></option></select></label>
     <label data-for="status"><span data-t="destination"></span><select name="destination"></select></label>
+    <p id="missing" hidden role="alert"></p>
+    <label><span data-t="label"></span><input name="label" maxlength="20"></label>
+    <label><span data-t="icon"></span><select name="icon">
+      <option value="" data-t="iconDefault"></option><option value="none" data-t="iconNone"></option><option value="delay" data-t="iconClock"></option>
+      <option value="protection" data-t="iconShield"></option><option value="live" data-t="iconLive"></option><option value="preset" data-t="iconBookmark"></option>
+      <option value="window" data-t="iconWindow"></option><option value="status" data-t="iconPulse"></option></select></label>
     <label><span data-t="color"></span><span class="row"><input name="useColor" type="checkbox"><input name="color" type="color" value="#374151"></span></label>
     <p data-for="live protection delay" data-t="hold"></p>
   </form>

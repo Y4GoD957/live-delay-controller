@@ -18,6 +18,15 @@ Requires Stream Deck 7.1 or newer on Windows.
    Integrations) and approve. Tick **Sensitive** only if the deck should be able
    to remove protection or return to live.
 
+Keys show an icon, a value and the state; the key text, icon and color can be
+changed in the Property Inspector. A preset key whose preset was deleted says
+`DELETED` and keeps its name until another is chosen. On Stream Deck +, turning
+the dial of a preset action chooses and pressing applies. `UPDATE APP` or
+`UPDATE PLUGIN` means the two versions do not match.
+
+There are no ready-made profiles: Elgato only documents exporting them from the
+Stream Deck application, which has not been available here.
+
 Returning to live and removing protection need the key held. A key shows
 `PROTECTED` only while the engine is enforcing the protected age.
 

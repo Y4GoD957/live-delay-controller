@@ -167,6 +167,50 @@ test("removing protection needs a hold and the sensitive permission", async () =
   assert.ok((await call("GET", "delay")).requestedSeconds > 0);
 });
 
+test("a deleted preset is named on the key, and a press changes nothing", async () => {
+  const before = (await call("GET", "delay")).requestedSeconds;
+  appear("preset", "k-gone", { preset: "removed-id", presetName: "Ranked" });
+  await until("the message on the key", () => shown("k-gone").startsWith("Ranked|DELETED"));
+  press("preset", "k-gone");
+  await until("the alert", () => sent.some((m) => m.event === "showAlert" && m.context === "k-gone"));
+  assert.equal((await call("GET", "delay")).requestedSeconds, before);
+
+  appear("preset", "k-new", {});
+  await until("an unset key asks for a choice", () => shown("k-new").includes("CHOOSE"));
+});
+
+test("the key text is the user's own when given", async () => {
+  appear("status", "k-label", { label: "Meu delay", icon: "none", color: "#ffffff" });
+  await until("the label", () => shown("k-label").startsWith("Meu delay|"));
+});
+
+test("the preset dial chooses by turning and applies by pressing", async () => {
+  const dial = (event, payload = {}) => socket.send(JSON.stringify({ event, action: `${id}.preset`, context: "d-preset", device: "dev1",
+    payload: { settings: { preset: "p15" }, controller: "Encoder", coordinates: { column: 1, row: 0 }, ...payload } }));
+  appear("preset", "d-preset", { preset: "p15" }, "Encoder");
+  const display = () => sent.findLast((m) => m.event === "setFeedback" && m.context === "d-preset")?.payload.value;
+  await until("the first preset", () => display() === "15 s");
+  const before = (await call("GET", "delay")).requestedSeconds;
+  dial("dialRotate", { ticks: 1, pressed: false });
+  await until("the next preset", () => display() !== "15 s");
+  assert.equal((await call("GET", "delay")).requestedSeconds, before, "turning changed the delay");
+  // protection is still armed from the test above: a lower preset is refused
+  const alerts = () => sent.filter((m) => m.event === "showAlert" && m.context === "d-preset").length;
+  dial("dialDown");
+  await until("the lower preset refused", () => alerts() === 1);
+  assert.equal((await call("GET", "delay")).requestedSeconds, before);
+
+  dial("dialRotate", { ticks: 50, pressed: false });
+  await until("the last preset", async () => {
+    const { presets } = await call("GET", "integration/state").then((r) => r.state);
+    return Number.parseInt(display(), 10) === presets.at(-1).seconds && presets.at(-1).seconds;
+  });
+  const highest = Number.parseInt(display(), 10);
+  assert.ok(highest > before, `no preset above ${before} s`);
+  dial("dialDown");
+  await until("the preset applied", async () => (await call("GET", "delay")).requestedSeconds === highest);
+});
+
 test("revoking the integration stops the plugin at once", async () => {
   const { integrations } = await call("GET", "integrations");
   await call("DELETE", `integrations/${integrations[0].id}`);

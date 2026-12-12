@@ -3,6 +3,8 @@
 
 export const DEFAULT_ADDRESS = "127.0.0.1:8750";
 export const SCOPES = ["read", "delay", "protect", "window", "sensitive"];
+// the version of the integration state this plugin understands
+export const STATE_VERSION = 1;
 
 // loopback refuses any address that is not this computer, so the credential can
 // never be sent elsewhere by a mistyped or imported setting.
@@ -26,7 +28,8 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 export class Client {
   address = DEFAULT_ADDRESS;
   token = "";
-  // link is "online", "offline" or "unpaired"; state is null unless online
+  // link is "online", "offline", "unpaired", "oldApp" or "oldPlugin"; state is
+  // null unless online
   link = "unpaired";
   state = null;
   #listeners = new Set();
@@ -78,6 +81,12 @@ export class Client {
           signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
         });
         backoff = 500;
+        if (data.state.version !== STATE_VERSION) {
+          const link = data.state.version > STATE_VERSION ? "oldPlugin" : "oldApp";
+          if (this.link !== link) this.#publish(link, null);
+          await sleep(5000, signal);
+          continue;
+        }
         if (data.revision !== revision || this.link !== "online") {
           revision = data.revision;
           this.#publish("online", data.state);
@@ -87,7 +96,9 @@ export class Client {
         // a revoked credential is not retried; the engine being closed is
         if (error.status === 401) return this.#publish("unpaired", null);
         revision = "";
-        if (this.link !== "offline") this.#publish("offline", null);
+        // an application from before this route exists answers "not found"
+        const link = error.status === 404 ? "oldApp" : "offline";
+        if (this.link !== link) this.#publish(link, null);
         await sleep(backoff, signal);
         backoff = Math.min(backoff * 2, 5000);
       }
