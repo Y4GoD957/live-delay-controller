@@ -10,7 +10,7 @@ import (
 func TestHubBoundsCleansAndRefuses(t *testing.T) {
 	now := time.Unix(1000, 0)
 	h := New([]string{"twitch"})
-	msg := Message{Platform: "twitch", Author: "a‮b", Text: "  one\r\ntwo\x00 " + strings.Repeat("x", 900)}
+	msg := Message{Platform: "twitch", Author: "a\u202eb", Text: "  one\r\ntwo\x00 " + strings.Repeat("x", 900)}
 	if err := h.Publish(msg, now); !errors.Is(err, ErrDisabled) {
 		t.Fatalf("disabled hub took a message: %v", err)
 	}

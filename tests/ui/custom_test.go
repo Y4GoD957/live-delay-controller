@@ -137,7 +137,7 @@ func TestChatShowsUntrustedTextAsText(t *testing.T) {
 	b.click("#nav [data-page=chat]")
 	b.until("the switch", "document.querySelector('#chat-enabled')")
 	b.click("#chat-enabled")
-	b.until("the chat on", "!document.querySelector('#chat-simulate').disabled")
+	b.until("the chat on", "settings.chat.enabled && !document.querySelector('#chat-simulate').disabled")
 	if code, out := send(t, app, "POST", "chat/messages", map[string]string{
 		"platform": "twitch", "author": `<img src=x onerror="window.owned=1">`, "text": "<script>window.owned=1</script>",
 	}, map[string]string{"Authorization": "Bearer " + app.token}); code != http.StatusAccepted {
