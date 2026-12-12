@@ -11,14 +11,14 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
 </h3>
 
 <p align="center">
-  Versão <b>0.1.0-alpha.3</b> · 6 MB · grátis · não precisa de conta<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-portable.zip">Versão portátil (ZIP)</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt">SHA-256</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3">Notas da versão</a>
+  Versão <b>0.1.0-alpha.4</b> · 6 MB · grátis · não precisa de conta<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-portable.zip">Versão portátil (ZIP)</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/SHA256SUMS.txt">SHA-256</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.4">Notas da versão</a>
 </p>
 
 > [!IMPORTANT]
@@ -92,7 +92,7 @@ gratuito, devolve a janela do programa.
    guia completo com imagens também fica no menu Iniciar.
 
 Para conferir se o arquivo não foi alterado, compare o SHA-256 com o publicado
-nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3).
+nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.4).
 O programa gratuito [7-Zip](https://www.7-zip.org/) mostra o código: botão direito
 no arquivo > *7-Zip* > *CRC SHA* > *SHA-256*.
 
@@ -159,9 +159,8 @@ e Facebook, uma de cada vez.
 
 - Nenhuma plataforma real foi testada.
 - Não testado: computador limpo, Windows 10, escala de tela acima de 100%, leitor
-  de tela, atalhos dentro de jogos e execuções longas.
-- Somente H.264 e AAC. Sem aceleração ou desaceleração gradual e sem atualização
-  automática.
+  de tela, atalhos dentro de jogos e execuções de 6 horas ou mais.
+- Somente H.264 e AAC. Sem aceleração ou desaceleração gradual.
 - NVIDIA NVENC e Intel Quick Sync não foram testados.
 - Problema em aberto: [uma vez o aplicativo não encerrou](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 

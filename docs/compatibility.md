@@ -20,6 +20,15 @@ grid.
 | 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
 | 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
 
+### v0.1.0-alpha.4
+
+2026-12-11, with the published files. REAL OBS VALIDATED: the packaged executable at
+720p60, 2500 kbps x264, controlled only through its API (protection with the
+transition screen; delay of 30 s, 1 min, 2 min and 30 s; one destination session;
+recording decoded), plus OBS WebSocket with stream delay detection and x264
+1280x720 in the end-to-end tests. The encoder matrix was not repeated; NVENC and
+Quick Sync remain NOT TESTED.
+
 ### v0.1.0-alpha.3
 
 2026-12-11, with the application code of this version, built with Go 1.27.5.

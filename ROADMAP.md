@@ -35,6 +35,7 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 | Packaged alpha.2 with OBS: delays up to 120 s         | Real OBS |
 | Alpha.3 security release (Go 1.27.5), same coverage   | Real OBS |
 | Automated upgrade test from alpha.1 and alpha.2       | Local    |
+| Alpha.4: updates in the app, diagnostics, backup, recovery | Real OBS |
 
 ## Partly validated
 
@@ -46,21 +47,21 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 
 ## Now: product maturity
 
-Reliability before new features. Order of work; each item is done only when the
-validation in the last column has actually happened.
+Reliability before new features. Status as of v0.1.0-alpha.4 (2026-12-11); an
+item is done only when the validation in the last column has actually happened.
 
 | # | Item | Done when |
 |---|------|-----------|
-| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | runs on GitHub runners passed and recorded |
-| 2 | Exit reliability and shutdown diagnostics (#24) | exit scenarios covered by tests |
-| 3 | Resource baseline of engine and window | measured; optimized only where a problem shows |
-| 4 | Clear handling of a missing WebView2 | tested with the runtime absent |
-| 5 | Graphical updates with verified downloads | update from the app tested, refused on air |
-| 6 | Diagnostic center with a redacted report | tests prove no secret appears in it |
-| 7 | Settings backup, restore and recovery from a damaged file | tests for each path |
-| 8 | OBS setup checks (codecs, keyframe interval, stream delay) | tested with real OBS |
-| 9 | Fuzzing and more protection regression tests | in CI |
-| 10 | Next experimental release | its exact files validated |
+| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked |
+| 2 | Exit reliability and shutdown diagnostics (#24) | **done for diagnostics and tests**; the problem itself is not reproduced and #24 stays open; native exit tests are occasionally flaky |
+| 3 | Resource baseline of engine and window | **measured** (docs/benchmarks.md); nothing optimized: no problem shown |
+| 4 | Clear handling of a missing WebView2 | **done**, simulated absence only; not a computer that really lacks it |
+| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; installing from alpha.4 to a later release not yet seen |
+| 6 | Diagnostic center with a redacted report | **done** |
+| 7 | Settings backup, restore and recovery from a damaged file | **done** |
+| 8 | OBS setup checks (codecs, keyframe interval, stream delay) | **done**, tested with real OBS |
+| 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
+| 10 | Next experimental release | **v0.1.0-alpha.4 published** after its exact files were validated |
 
 ## Waiting for something outside this project
 
@@ -72,6 +73,7 @@ validation in the last column has actually happened.
   enabled on the development computer; enabling it needs an administrator and a
   restart.
 - Continuous 6, 12 and 24 hour soak (#4): longer than a GitHub job.
+- Display scaling and screen reader checks on the native window: not done.
 - Code signing: needs a paid certificate.
 
 ## Later
@@ -98,5 +100,6 @@ validation in the last column has actually happened.
 
 ## Technical debt
 
-- `cmd/ldc` has no automated tests; its lifecycle was checked by script.
+- The native exit tests drive a real tray menu under the real mouse pointer and fail now and then without an application fault.
+- The transition screen was not changed in this phase.
 - The installer, upgrade and interface tests run only on a developer machine.
