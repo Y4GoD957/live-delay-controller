@@ -33,6 +33,12 @@ jobs:
           go-version-file: go.mod
       - name: Install FFmpeg and Inno Setup
         run: choco install ffmpeg innosetup --no-progress -y
+      - name: Use the real FFmpeg, not the launcher that survives when killed
+        shell: pwsh
+        run: |
+          $bin = 'C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin'
+          if (-not (Test-Path "$bin\ffmpeg.exe")) { throw "ffmpeg not found in $bin" }
+          $bin >> $env:GITHUB_PATH
       - name: Build the candidate
         shell: pwsh
         run: |
@@ -84,3 +90,32 @@ jobs:
             if ($LASTEXITCODE) { $failed += "upgrade from alpha.$n" }
           }
           if ($failed) { throw "failed: $($failed -join ', ')" }
+
+  # issue #24: many exits right after the window appears
+  exit:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          path: application
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the candidate
+        shell: pwsh
+        run: |
+          Set-Location application
+          git tag "v$env:CANDIDATE"
+          ./scripts/package.ps1 -Version $env:CANDIDATE
+          (Get-FileHash build/app/LiveDelayController.exe).Hash.ToLower() | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+      - name: Exit 200 times
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+          LDC_UI_EXIT_ATTEMPTS: '200'
+        run: |
+          $env:LDC_UI_BIN = "$env:GITHUB_WORKSPACE\application\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 35m -v -run 'TestExitJustAfterTheWindowAppears' ./tests/ui
