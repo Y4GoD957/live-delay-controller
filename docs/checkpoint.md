@@ -6,15 +6,15 @@ Written so a later session can resume without rebuilding the history. Last updat
 ## State
 - Published: v0.1.0-alpha.4 (tag at `b3536aa`). No new release is authorized.
   Its notes state the known timestamp limitation; its binaries are unchanged.
-- PR #55 (first feature batch) is merged into `develop`.
-- Branch `feature/complete-remaining`: screen splice drift fix, Streamer.bot
+- PR #55 and PR #56 are merged into `develop`.
+- PR #56: screen splice drift fix, Streamer.bot
   WebSocket connection, Stream Deck improvements and bundled plugin, vertical
   video second input (ADR 0008), protection and hotkey-capture fixes,
   credential file access lists.
 - Branch `reliability/alpha.5` (from the alpha.4 tag): media fixes only, the
   Alpha.5 candidate. Keep it free of new features.
 - **#48**: two decoder/drift causes found and fixed (ADR 0006). Soak runs
-  48995073547 (old harness, drift violations expected) and 48999798474
+  48995073547 (old harness; A to D passed, E and L running) and 49007364091
   (`reliability/alpha.5`) must be collected. Keep open until long soaks pass.
 - **#24**: not reproduced, cause unknown, no production change.
 
