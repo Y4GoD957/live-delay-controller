@@ -3,28 +3,72 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State
-- Published: v0.1.0-alpha.4 (tag at `b3536aa`). No new release is authorized.
-  Its notes state the known timestamp limitation; its binaries are unchanged.
-- PR #55 and PR #56 are merged into `develop`.
-- PR #56: screen splice drift fix, Streamer.bot
-  WebSocket connection, Stream Deck improvements and bundled plugin, vertical
-  video second input (ADR 0008), protection and hotkey-capture fixes,
-  credential file access lists.
-- Branch `reliability/alpha.5` (from the alpha.4 tag): media fixes only, the
-  Alpha.5 candidate. Keep it free of new features.
-- **#48**: two decoder/drift causes found and fixed (ADR 0006). Soak runs
-  48995073547 (old harness; A to D passed, E and L running) and 49007364091
-  (`reliability/alpha.5`) must be collected. Keep open until long soaks pass.
-- **#24**: not reproduced, cause unknown, no production change.
+## Paused 2026-12-12, about 21:00 UTC: continue from here
 
-## Next
-1. Collect the soak results and update #48.
-2. Alpha.5 needs: soak of the exact candidate (1 h uninterrupted, then the
-   original failure conditions), installer, portable and upgrade checks, and the
-   maintainer's go-ahead.
-3. Try Stream Deck, Streamer.bot and Aitum with the real products.
-4. External platforms only when the maintainer authorizes it.
+Task in progress: final reliability validation and release readiness of
+Alpha.5 (maintainer's request of 2026-12-12: exact candidate, soaks, #48, #24,
+installer and upgrades, release materials, final report in PT-BR classifying
+the candidate as BLOCKED, VALIDATION PENDING or READY FOR AUTHORIZATION).
+No release, tag or publication is authorized.
+
+### Candidate (frozen: do not add commits)
+- `reliability/alpha.5` at `af3a26cc61e82f38dc268f3c7ddadd95a0efd486`
+  (merge of `main`; no application code from it). Draft PR #57 into `main`,
+  mergeable, CI run 49014651284 passed. Do not merge without authorization.
+- Executable as the release would build it (with tag v0.1.0-alpha.5), SHA-256
+  `4d3e06f4f0ea6c9b253370e941de6221a071d99eff6ad1398407b8deabeaea77`; the same on
+  a runner and locally. Reproduce: fresh `--no-tags` clone, local tag (never
+  pushed), `scripts/package.ps1 -Version 0.1.0-alpha.5`, delete the tag.
+- Local copy of packages: `dist/alpha.5-candidate/` (installer and ZIP hashes
+  change per build; the executable does not).
+
+### Branches
+- `validate/alpha.5` (7814b28, pushed): test and workflow changes only; builds
+  and tests the frozen candidate. Never merge into the candidate.
+- `fix/tray-protection` (this branch, PR #58 into `develop`, CI passed at its
+  pushed head): tray protection fix for `develop`. This checkpoint and
+  `docs/practical-testing.md` are committed locally, **not pushed**.
+
+### Done on the exact executable
+- Fix added to the candidate: tray and global shortcuts could lower or drop
+  strict protection (defect present in Alpha.4).
+- Local: real OBS 32 packaged broadcast (0-120 s, one session, A/V 0),
+  govulncheck binary clean. On the same application source (before the merge of
+  `main`): gofmt, vet, Staticcheck, race, long e2e, govulncheck source, real OBS
+  x264 and AMF, OBS WebSocket.
+- Runner: browser, window, tray, packaged broadcast, clean installation,
+  installer waits while on air, upgrades from Alpha.1-4 all passed (run
+  49017616898 upgrades, 49018850652 native job).
+- #24: about 1000 exits on idle runners, no real failure. Two flagged attempts
+  had reached the application and it had ended; one was proven a false positive
+  (csrss/wininit counted as children through a reused PID), fixed in the test.
+  Window/exit code is identical to Alpha.4. Keep #24 open; assessed as not
+  release blocking.
+- Soak A, B, C of the candidate passed (run 49014652392, same SHA-256): healthy
+  destination drift 42, 107, 44 ms (before: 443, 1083, 1478 ms), 0 DTS, grid or
+  shared slot violations, 0 decoder errors.
+
+### Running remotely (leave them; read once, no background watcher)
+- 49014652392: candidate soaks D (1 h), E (3 h), L (5 h 30).
+- 49020103044: latest validation (exit job passed; native job was running).
+- 48995073547: old build 628b94c (without the pacing fix and with the burst
+  publisher). D passed; E **failed** as expected from those causes (healthy drift
+  4444 ms, everything else clean); L running. Superseded evidence.
+
+### Next
+1. Read the three runs; record SHA-256, drift, violations, memory, CPU,
+   goroutines (old `events.log` artifacts hold the rest).
+2. If candidate D, E and L pass with drift not growing with reconnections:
+   document it on #48 and propose closing; otherwise investigate, keep open.
+   Acceptance: healthy drift under 2000 ms (one 2 s keyframe interval, where
+   cuts happen); measured tens of ms.
+3. Write `docs/releases/v0.1.0-alpha.5-validation.md` (here or a docs branch),
+   noting that the frozen release notes' #24 paragraph may be updated in the
+   draft release before publishing.
+4. Port the test fixes of `validate/alpha.5` to `develop` (debug port by policy,
+   child process age, cleanup wait, upgrade retry, diagnostics).
+5. Comment on #48 and #24, push this branch, check its CI, merge PR #58.
+6. Final report in PT-BR. Publishing needs the maintainer's authorization.
 
 ## Historical notes
 
