@@ -12,6 +12,9 @@ All notable changes are recorded here, following
 - The `delay.decrease` command could lower the delay that strict protection
   holds.
 - A destination that is the application's own ingest is refused.
+- Under a delay, each reconnection of the publisher could leave the output up to
+  a frame ahead of real time when the transition screen was spliced in (#48).
+- The popped-out chat window stopped updating while covered by another window.
 
 ### Added
 - Named delay presets: create, rename, reorder, duplicate, choose a default and
@@ -23,7 +26,9 @@ All notable changes are recorded here, following
   It does not connect to any platform by itself.
 - Stream Deck plugin (tested only with simulated Stream Deck software), pairing
   approved in the window, and a state endpoint for integrations.
-- Streamer.bot snippets for commands and chat (not tried inside Streamer.bot).
+- Streamer.bot connection over its WebSocket server: chat, commands from action
+  names within chosen permissions, and state changes, plus C# snippets as an
+  alternative. Tested only against a simulated server and a stub.
 - A warning when OBS streams through another output or to another place, which
   the delay and protection do not cover.
 

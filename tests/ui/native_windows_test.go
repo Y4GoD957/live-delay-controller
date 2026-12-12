@@ -118,8 +118,21 @@ func (p *process) running() bool {
 	}
 }
 
+// openWindowWithPort also returns the DevTools port, to reach further windows.
+func (a *instance) openWindowWithPort(bin string) (*process, *browser, string) {
+	a.t.Helper()
+	p, b, _, port := a.open(bin)
+	return p, b, port
+}
+
 // openWindow starts the window process of an instance with DevTools open.
 func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
+	a.t.Helper()
+	p, b, handle, _ := a.open(bin)
+	return p, b, handle
+}
+
+func (a *instance) open(bin string) (*process, *browser, windows.HWND, string) {
 	a.t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -127,6 +140,16 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 	}
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	l.Close()
+	// the browser processes of the window release their files a moment after it
+	// ends; this runs after the process is stopped and before the folder goes
+	a.t.Cleanup(func() {
+		for range 50 {
+			if os.RemoveAll(filepath.Join(a.dir, "webview2")) == nil {
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	})
 	p := startProcess(a.t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port},
 		bin, "ui", "-config", filepath.Join(a.dir, "config.json"))
 	b := attach(a.t, port)
@@ -137,7 +160,7 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 		handle = windowOf(p.cmd.Process.Pid, "")
 		return handle != 0
 	})
-	return p, b, handle
+	return p, b, handle, port
 }
 
 func (a *instance) setInterface(change map[string]any) {

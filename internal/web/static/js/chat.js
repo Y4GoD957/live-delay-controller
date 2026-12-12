@@ -115,5 +115,7 @@ PAGES.chat = {
 };
 
 setInterval(() => {
-  if (currentPage === "chat" && !document.hidden) pollChat().catch(() => {});
+  // the chat window keeps reading while covered: it may be on screen in a capture
+  const own = document.body.classList.contains("popout");
+  if (currentPage === "chat" && (own || !document.hidden)) pollChat().catch(() => {});
 }, 1000);
