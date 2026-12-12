@@ -93,6 +93,22 @@ func startProcess(t *testing.T, env []string, bin string, args ...string) *proce
 	return p
 }
 
+// attachLog prints the application's log, and the stacks it wrote if closing
+// stalled, when the test fails: what a report of "it did not exit" needs.
+func attachLog(t *testing.T, dir string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		for _, name := range []string{"ldc.log", "shutdown-stacks.txt"} {
+			if data, err := os.ReadFile(filepath.Join(dir, "logs", name)); err == nil {
+				t.Logf("%s:\n%s", name, data)
+			}
+		}
+	})
+}
+
 func (p *process) running() bool {
 	select {
 	case <-p.exited:
@@ -111,6 +127,16 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 	}
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	l.Close()
+	// the browser processes of the window release their files a moment after it
+	// ends; this runs after the process is stopped and before the folder goes
+	a.t.Cleanup(func() {
+		for range 50 {
+			if os.RemoveAll(filepath.Join(a.dir, "webview2")) == nil {
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	})
 	p := startProcess(a.t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port},
 		bin, "ui", "-config", filepath.Join(a.dir, "config.json"))
 	b := attach(a.t, port)
