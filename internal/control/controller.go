@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
+	"github.com/Y4GoD957/live-delay-controller/internal/chat"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"github.com/Y4GoD957/live-delay-controller/internal/obs"
@@ -45,6 +46,7 @@ type Controller struct {
 	started  time.Time
 	window   windowChannel
 	commands commandSet
+	chat     *chat.Hub
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -80,6 +82,10 @@ type rates struct {
 // New loads the stored destinations into the pipeline. A platform whose stream
 // key is missing is loaded with an empty key.
 func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (*Controller, error) {
+	cfg.Normalize()
+	if cfg.Chat.History == 0 {
+		cfg.Chat = config.DefaultChat()
+	}
 	c := &Controller{
 		pipeline: p,
 		secrets:  store,
@@ -89,6 +95,8 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
 	}
 	c.obs = obs.New(c.sceneChanged, p.Logger)
+	c.chat = chat.New(config.ChatPlatforms)
+	c.chat.Configure(cfg.Chat.Enabled, cfg.Chat.History)
 	if err := c.connectOBS(); err != nil {
 		return nil, err
 	}

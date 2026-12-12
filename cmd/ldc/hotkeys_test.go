@@ -29,7 +29,7 @@ func TestEveryHotkeyActionIsACatalogCommand(t *testing.T) {
 		}
 	}
 	for _, action := range config.HotkeyActions {
-		id, args, ok := commandFor(config.Hotkey{Action: action, Seconds: 30})
+		id, args, ok := control.CommandFor(config.Hotkey{Action: action, Seconds: 30})
 		if !ok {
 			t.Errorf("%s has no command", action)
 			continue
@@ -72,11 +72,11 @@ func TestRiskyActionsKeepTheirRisk(t *testing.T) {
 // The legacy toggle can only arm protection until the user confirms it, and a
 // shortcut that removes protection is refused without that confirmation.
 func TestLegacyProtectionShortcutNeedsConfirmation(t *testing.T) {
-	id, _, _ := commandFor(config.Hotkey{Action: "protect"})
+	id, _, _ := control.CommandFor(config.Hotkey{Action: "protect"})
 	if id != "protection.enable" {
 		t.Errorf("unconfirmed toggle runs %s, want protection.enable", id)
 	}
-	id, _, _ = commandFor(config.Hotkey{Action: "protect", Confirmed: true})
+	id, _, _ = control.CommandFor(config.Hotkey{Action: "protect", Confirmed: true})
 	if id != "protection.toggle" {
 		t.Errorf("confirmed toggle runs %s, want protection.toggle", id)
 	}

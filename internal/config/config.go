@@ -33,7 +33,17 @@ type Hotkey struct {
 	// Confirmed is the user's choice, made in the settings screen, to let this
 	// shortcut remove protection. It is never taken from an imported backup.
 	Confirmed bool `json:"confirmed,omitempty"`
+	// Scope is "global" (the default) or "app": only while the window has focus.
+	Scope string `json:"scope,omitempty"`
+	// Preset is the preset the "preset" action applies.
+	Preset string `json:"preset,omitempty"`
 }
+
+// Shortcut scopes.
+const (
+	ScopeGlobal = "global"
+	ScopeApp    = "app"
+)
 
 // HotkeyActions are the actions a shortcut can run.
 //
@@ -41,7 +51,8 @@ type Hotkey struct {
 // it: it removes the guarantee, so it is never in the default set and the
 // interface warns about it.
 var HotkeyActions = []string{"enable", "disable", "toggle", "protect", "protectOn", "protectOff", "increase", "decrease",
-	"openWindow", "openSettings", "openDiagnostics", "toggleCompact", "toggleOnTop", "hideWindow", "toggleWindow"}
+	"openWindow", "openSettings", "openDiagnostics", "toggleCompact", "toggleOnTop", "hideWindow", "toggleWindow",
+	"preset", "openOverview", "openAlerts", "openIntegrations", "openChat", "openTransition", "openPlatforms"}
 
 // Interface holds desktop application preferences.
 type Interface struct {
@@ -158,6 +169,15 @@ type Config struct {
 	Presets                []int      `json:"presets"` // delays in seconds offered as buttons
 	Hotkeys                []Hotkey   `json:"hotkeys"`
 	Platforms              []Platform `json:"platforms"`
+
+	PresetList []Preset `json:"presetList,omitempty"`
+	// AdjustStepSeconds is what increase and decrease add; 0 steps through presets.
+	AdjustStepSeconds   int             `json:"adjustStepSeconds"`
+	HotkeyProfiles      []HotkeyProfile `json:"hotkeyProfiles,omitempty"`
+	ActiveHotkeyProfile string          `json:"activeHotkeyProfile,omitempty"`
+	Themes              []Theme         `json:"themes,omitempty"`
+	ActiveTheme         string          `json:"activeTheme"` // empty uses interface.theme
+	Chat                Chat            `json:"chat"`
 }
 
 // Default returns the initial settings.
@@ -198,6 +218,7 @@ func Default() Config {
 			{Keys: "Ctrl+Alt+F11", Action: "protect"},
 		},
 		Platforms: []Platform{},
+		Chat:      DefaultChat(),
 	}
 }
 
@@ -233,14 +254,8 @@ func (c Config) Validate() error {
 	if c.RetryInitialSeconds < 1 || c.RetryMaxSeconds < c.RetryInitialSeconds || c.RetryMaxAttempts < 0 {
 		errs = append(errs, errors.New("invalid retry policy"))
 	}
-	for _, h := range c.Hotkeys {
-		switch {
-		case !slices.Contains(HotkeyActions, h.Action):
-			errs = append(errs, fmt.Errorf("hotkey %s: unknown action %q", h.Keys, h.Action))
-		case h.Seconds < 0 || h.Seconds > c.MaxDelaySeconds:
-			errs = append(errs, fmt.Errorf("hotkey %s: delay exceeds maxDelaySeconds", h.Keys))
-		}
-	}
+	errs = append(errs, validateHotkeys(c.Hotkeys, c.MaxDelaySeconds)...)
+	errs = append(errs, c.validateCustom()...)
 	scenes := map[string]bool{}
 	for _, r := range c.OBS.SceneRules {
 		switch {
@@ -262,7 +277,7 @@ func (c Config) Validate() error {
 	if c.Interface.Language != "pt-BR" && c.Interface.Language != "en" {
 		errs = append(errs, errors.New(`interface.language must be "pt-BR" or "en"`))
 	}
-	if len(c.Presets) == 0 || len(c.Presets) > 12 || slices.Min(c.Presets) < 1 || !slices.IsSorted(c.Presets) {
+	if len(c.Presets) == 0 || len(c.Presets) > MaxPresets || slices.Min(c.Presets) < 1 || !slices.IsSorted(c.Presets) {
 		errs = append(errs, errors.New("presets must be 1 to 12 positive delays in increasing order"))
 	}
 	return errors.Join(errs...)
@@ -312,6 +327,7 @@ func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		c := Default()
+		c.Normalize()
 		return c, Save(path, c)
 	}
 	if err != nil {
@@ -319,11 +335,19 @@ func Load(path string) (Config, error) {
 	}
 
 	c := Default()
+	// decoding into the default shortcuts would leave their fields behind in the
+	// file's ones
+	defaults := c.Hotkeys
+	c.Hotkeys = nil
 	if err := json.Unmarshal(data, &c); err != nil {
 		return Config{}, &DamagedError{fmt.Errorf("parse %s: %w", path, err)}
 	}
+	if c.Hotkeys == nil {
+		c.Hotkeys = defaults
+	}
 	// files written before these settings existed keep working
 	c.ProtectionDelaySeconds = min(c.ProtectionDelaySeconds, max(c.MaxDelaySeconds, 1))
+	c.Normalize()
 	if err := c.Validate(); err != nil {
 		return Config{}, &DamagedError{fmt.Errorf("invalid settings in %s: %w", path, err)}
 	}

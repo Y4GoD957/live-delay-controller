@@ -18,7 +18,16 @@ type Settings struct {
 	Presets                []int            `json:"presets"`
 	Interface              config.Interface `json:"interface"`
 	Updates                config.Updates   `json:"updates"`
-	Hotkeys                []config.Hotkey  `json:"hotkeys"`
+	Hotkeys                []config.Hotkey  `json:"hotkeys"` // the active profile's
+
+	PresetList        []config.Preset `json:"presetList"`
+	AdjustStepSeconds int             `json:"adjustStepSeconds"`
+	// read here, changed through the profile requests
+	HotkeyProfiles      []config.HotkeyProfile `json:"hotkeyProfiles"`
+	ActiveHotkeyProfile string                 `json:"activeHotkeyProfile"`
+	Themes              []config.Theme         `json:"themes"`
+	ActiveTheme         string                 `json:"activeTheme"`
+	Chat                config.Chat            `json:"chat"`
 
 	// Applied on the next start.
 	MaxDelaySeconds     int    `json:"maxDelaySeconds"`
@@ -39,6 +48,7 @@ type Defaults struct {
 // DefaultPreferences returns what a new installation starts with.
 func DefaultPreferences() Defaults {
 	d := config.Default()
+	d.Normalize()
 	return Defaults{Settings: settingsOf(d), Transition: d.Transition}
 }
 
@@ -57,6 +67,13 @@ func settingsOf(c config.Config) Settings {
 		RetryMaxAttempts:       c.RetryMaxAttempts,
 		AutoStartOutputs:       c.AutoStartOutputs,
 		LogLevel:               c.LogLevel,
+		PresetList:             append([]config.Preset{}, c.PresetList...),
+		AdjustStepSeconds:      c.AdjustStepSeconds,
+		HotkeyProfiles:         append([]config.HotkeyProfile{}, c.HotkeyProfiles...),
+		ActiveHotkeyProfile:    c.ActiveHotkeyProfile,
+		Themes:                 append([]config.Theme{}, c.Themes...),
+		ActiveTheme:            c.ActiveTheme,
+		Chat:                   c.Chat,
 	}
 }
 
@@ -82,6 +99,7 @@ func (c *Controller) SetSettings(s Settings) error {
 	}
 	changed := !slices.Equal(c.cfg.Hotkeys, next.Hotkeys)
 	c.cfg = next
+	c.chat.Configure(next.Chat.Enabled, next.Chat.History)
 	if changed && c.applyHotkeys != nil {
 		c.hotkeyProblems = c.applyHotkeys(slices.Clone(next.Hotkeys))
 	}
@@ -97,6 +115,18 @@ func (c *Controller) Config() config.Config {
 
 // apply puts the preferences into next.
 func apply(next *config.Config, s Settings) {
+	// a client that only knows the plain list of delays still edits the presets
+	if s.PresetList == nil || slices.Equal(s.PresetList, next.PresetList) && !slices.Equal(s.Presets, next.Presets) {
+		s.PresetList = config.PresetsFrom(s.Presets, next.PresetList)
+	}
+	next.PresetList = s.PresetList
+	next.AdjustStepSeconds = s.AdjustStepSeconds
+	if s.Themes != nil {
+		next.Themes, next.ActiveTheme = s.Themes, s.ActiveTheme
+	}
+	if s.Chat.History != 0 {
+		next.Chat = s.Chat
+	}
 	next.DefaultDelaySeconds = s.DefaultDelaySeconds
 	next.ProtectionDelaySeconds = s.ProtectionDelaySeconds
 	next.Presets = s.Presets
@@ -110,6 +140,7 @@ func apply(next *config.Config, s Settings) {
 	next.RetryMaxAttempts = s.RetryMaxAttempts
 	next.AutoStartOutputs = s.AutoStartOutputs
 	next.LogLevel = strings.ToLower(s.LogLevel)
+	next.Normalize()
 }
 
 // check rejects a configuration that must not be saved.
