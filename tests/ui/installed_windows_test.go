@@ -158,7 +158,7 @@ func TestInstalledApplication(t *testing.T) {
 			})
 		}
 		// created by this run, as checked above
-		if err := os.RemoveAll(data); err != nil {
+		if err := removeAllWhenReleased(data); err != nil {
 			t.Error(err)
 		}
 	})

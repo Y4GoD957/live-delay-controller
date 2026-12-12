@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 	"unsafe"
@@ -35,4 +36,16 @@ func describeChildren(pid int) string {
 		found = append(found, fmt.Sprintf("%s pid=%d age=%s window=%v", names[child], child, age, windowOf(child, "") != 0))
 	}
 	return "[" + strings.Join(found, "; ") + "]"
+}
+
+// removeAllWhenReleased removes dir, waiting for the browser processes of the
+// window, which hold its files for a moment after the application ends.
+func removeAllWhenReleased(dir string) (err error) {
+	for range 50 {
+		if err = os.RemoveAll(dir); err == nil {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return err
 }

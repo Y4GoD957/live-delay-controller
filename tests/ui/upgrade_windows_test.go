@@ -214,7 +214,7 @@ func TestUpgradeKeepsTheUsersSetup(t *testing.T) {
 			time.Sleep(3 * time.Second)
 		}
 		// created by this run, as checked above
-		if err := os.RemoveAll(data); err != nil {
+		if err := removeAllWhenReleased(data); err != nil {
 			t.Error(err)
 		}
 	})
