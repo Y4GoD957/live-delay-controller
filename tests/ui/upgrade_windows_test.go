@@ -214,6 +214,7 @@ func TestUpgradeKeepsTheUsersSetup(t *testing.T) {
 		}
 	})
 
+	attachLog(t, data) // registered last, so it reads the log before it is removed
 	if err := silently(old); err != nil {
 		t.Fatalf("installing the old version: %v", err)
 	}

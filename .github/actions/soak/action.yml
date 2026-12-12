@@ -51,6 +51,8 @@ runs:
           git worktree add "$env:RUNNER_TEMP/application" FETCH_HEAD
           Push-Location "$env:RUNNER_TEMP/application"
           if ($env:VERSION) {
+            # as the release, which is built from its tag
+            git tag "v$env:VERSION"
             ./scripts/package.ps1 -Version $env:VERSION
             Copy-Item build/app/LiveDelayController.exe "$env:GITHUB_WORKSPACE/bin/ldc-soak.exe"
           } else {

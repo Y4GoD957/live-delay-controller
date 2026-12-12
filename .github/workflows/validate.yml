@@ -6,7 +6,7 @@ name: Release validation
 # its hash; nothing is uploaded or published.
 on:
   push:
-    branches: ['reliability/**']
+    branches: ['validate/**']
   workflow_dispatch:
 
 permissions:
@@ -14,6 +14,9 @@ permissions:
 
 env:
   CANDIDATE: 0.1.0-alpha.5
+  # the frozen candidate; the tests are the ones of this branch
+  COMMIT: 4c51ef9bc123c411f65d0b77ee95c63e44ddb7a4
+  LDC_UI_WEBVIEW_POLICY: '1'
 
 jobs:
   native:
@@ -21,6 +24,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          path: application
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -29,6 +36,9 @@ jobs:
       - name: Build the candidate
         shell: pwsh
         run: |
+          Set-Location application
+          # the release is built from its tag, which Go records in the executable
+          git tag "v$env:CANDIDATE"
           ./scripts/package.ps1 -Version $env:CANDIDATE -RequireInstaller
           go version -m build/app/LiveDelayController.exe | Select-String 'go1|vcs'
           $files = @(Get-Item build/app/LiveDelayController.exe) + @(Get-ChildItem dist -File)
@@ -41,7 +51,7 @@ jobs:
           LDC_UI_NATIVE: '1'
           LDC_UI_EXIT_ATTEMPTS: '30'
         run: |
-          $env:LDC_UI_BIN = "$env:GITHUB_WORKSPACE\build\app\LiveDelayController.exe"
+          $env:LDC_UI_BIN = "$env:GITHUB_WORKSPACE\application\build\app\LiveDelayController.exe"
           go test -count=1 -timeout 15m -v ./tests/ui
       - name: Packaged broadcast
         if: ${{ !cancelled() }}
@@ -49,7 +59,7 @@ jobs:
         env:
           LDC_UI_NATIVE: '1'
         run: |
-          $env:LDC_PACKAGED_BIN = "$env:GITHUB_WORKSPACE\build\app\LiveDelayController.exe"
+          $env:LDC_PACKAGED_BIN = "$env:GITHUB_WORKSPACE\application\build\app\LiveDelayController.exe"
           go test -count=1 -timeout 10m -v -run TestPackagedBroadcast ./tests/e2e
       - name: Installer and upgrades from every earlier release
         if: ${{ !cancelled() }}
@@ -59,7 +69,7 @@ jobs:
           LDC_UI_NATIVE: '1'
           LDC_SETUP_VERSION: 0.1.0-alpha.5
         run: |
-          $env:LDC_SETUP = "$env:GITHUB_WORKSPACE\dist\LiveDelayController-$env:CANDIDATE-setup.exe"
+          $env:LDC_SETUP = "$env:GITHUB_WORKSPACE\application\dist\LiveDelayController-$env:CANDIDATE-setup.exe"
           $failed = @()
           go test -count=1 -timeout 9m -v -run 'TestInstalledApplication|TestInstallerWaits' ./tests/ui
           if ($LASTEXITCODE) { $failed += 'installation' }
