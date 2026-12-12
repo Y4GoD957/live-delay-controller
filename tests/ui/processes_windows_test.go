@@ -49,3 +49,19 @@ func removeAllWhenReleased(dir string) (err error) {
 	}
 	return err
 }
+
+// suiteStarted bounds the age of anything a test can have started.
+var suiteStarted = time.Now()
+
+func startedSince(pid int, since time.Time) bool {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return false // a protected system process, or one that just ended
+	}
+	defer windows.CloseHandle(h)
+	var created, exited, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return false
+	}
+	return time.Unix(0, created.Nanoseconds()).After(since)
+}
