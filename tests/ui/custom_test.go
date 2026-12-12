@@ -4,7 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 type uiSettings struct {
@@ -186,5 +191,82 @@ func TestPairingIsApprovedInTheWindow(t *testing.T) {
 	}
 	if code, _ := send(t, app, "POST", "commands/delay.live", nil, auth); code != http.StatusForbidden {
 		t.Errorf("returning to live without the sensitive permission: %d", code)
+	}
+}
+
+// fakeStreamerbot speaks the documented protocol without authentication, then
+// runs a command action and delivers a chat message.
+func fakeStreamerbot(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.CloseNow()
+		ctx := r.Context()
+		_ = wsjson.Write(ctx, conn, map[string]any{"request": "Hello", "info": map[string]string{"version": "1.0.0"}})
+		var subscribe struct{ ID string }
+		if wsjson.Read(ctx, conn, &subscribe) != nil {
+			return
+		}
+		_ = wsjson.Write(ctx, conn, map[string]string{"status": "ok", "id": subscribe.ID})
+		send := func(source, kind string, data map[string]any) {
+			_ = wsjson.Write(ctx, conn, map[string]any{"event": map[string]string{"source": source, "type": kind}, "data": data})
+		}
+		send("Raw", "Action", map[string]any{"name": "LDC delay.set 25"})
+		send("Twitch", "ChatMessage", map[string]any{"user": map[string]string{"name": "viewer"}, "text": "from twitch"})
+		for {
+			var request map[string]any
+			if wsjson.Read(ctx, conn, &request) != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(server.Close)
+	return strings.TrimPrefix(server.URL, "http://")
+}
+
+func TestStreamerbotIsConnectedFromSettings(t *testing.T) {
+	address := fakeStreamerbot(t)
+	app, b := openInterface(t, nil)
+	if err := app.call("PUT", "settings", map[string]any{"chat": map[string]any{"enabled": true, "fontSize": 14, "history": 100}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	b.click("#nav [data-page=settings]")
+	b.until("the card", "document.querySelector('#bot-scopes input')")
+	if b.is("document.querySelector('#bot-scopes input[value=sensitive]').checked") {
+		t.Fatal("the sensitive permission is ticked by default")
+	}
+	b.fill("#bot-address", address)
+	b.click("#bot-enabled")
+	b.eval("document.querySelector('#bot-scopes input[value=delay]').click()", nil)
+	b.eval("document.querySelector('#bot-form').requestSubmit()", nil)
+	b.until("connected", "document.querySelector('#bot-status').dataset.tone === 'good'")
+	b.until("the command", "status && status.delay.requestedSeconds === 25")
+	b.click("#nav [data-page=chat]")
+	b.until("the chat message", "document.querySelector('#chat-feed').textContent.includes('from twitch')")
+}
+
+func TestVerticalVideoIsSetUpInTheInterface(t *testing.T) {
+	address := freeAddress(t)
+	app, b := openInterface(t, map[string]any{"vertical": map[string]any{"enabled": true, "address": address}})
+	b.click("#nav [data-page=settings]")
+	b.until("the card", "document.querySelector('#s-vertical').checked && !document.querySelector('#vertical-state').hidden")
+	if !b.is("document.querySelector('#vertical-state').textContent.includes('" + address + "')") {
+		t.Error("the card does not say where to publish")
+	}
+	b.click("#nav [data-page=platforms]")
+	b.click("#add-platform")
+	b.until("the choice of video", "!document.querySelector('#p-vertical-row').hidden")
+	b.fill("#p-name", "Tall")
+	b.fill("#p-url", "rtmp://127.0.0.1:1/live")
+	b.fill("#p-key", "test-key")
+	b.click("#p-vertical")
+	b.click("#platform-form [type=submit]")
+	b.until("the vertical destination", "status.platforms.length === 1 && status.platforms[0].vertical && document.querySelector('p.url').textContent.startsWith('Vertical')")
+	var list []struct{ Vertical bool }
+	if err := app.call("GET", "platforms", nil, &list); err != nil || len(list) != 1 || !list[0].Vertical {
+		t.Fatalf("platforms = %+v, %v", list, err)
 	}
 }

@@ -141,6 +141,9 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			// not on the listener thread: apply waits for it while holding the
 			// controller lock that the action needs
 			go func() {
+				if c.CapturingHotkey(h.Action) {
+					return
+				}
 				title, screen := desktop.Focus()
 				if c.TestingHotkey(control.HotkeyPress{
 					Keys: h.Keys, Action: h.Action, At: time.Now(), Window: title, Screen: screen,

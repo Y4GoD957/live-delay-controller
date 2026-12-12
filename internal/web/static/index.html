@@ -30,6 +30,7 @@
   <script src="js/appearance.js" defer></script>
   <script src="js/chat.js" defer></script>
   <script src="js/pairing.js" defer></script>
+  <script src="js/streamerbot.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -510,6 +511,22 @@
           <label class="field"><span class="label"><span data-i18n="settings.maxDelay"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
           <label class="field"><span class="label"><span data-i18n="settings.maxMemory"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxmemory" type="number" min="32" max="8192" required><span class="help" data-i18n="settings.maxMemoryHelp"></span></label>
         </fieldset>
+        <fieldset class="card half" id="vertical-card">
+          <legend class="sr-only" data-i18n="vertical.title"></legend>
+          <h2 aria-hidden="true" data-i18n="vertical.title"></h2>
+          <p class="muted small" data-i18n="vertical.text"></p>
+          <label class="check"><input id="s-vertical" type="checkbox"> <span><span data-i18n="vertical.enable"></span> <span class="badge" data-i18n="settings.nextStart"></span></span></label>
+          <label class="field"><span class="label" data-i18n="vertical.address"></span><input id="s-vertical-address" maxlength="100" spellcheck="false" required></label>
+          <p class="alert small" data-tone="info" id="vertical-state" role="status" hidden></p>
+          <details><summary data-i18n="vertical.how"></summary>
+            <ol>
+              <li data-i18n="vertical.step1"></li>
+              <li data-i18n="vertical.step2"></li>
+              <li data-i18n="vertical.step3"></li>
+              <li data-i18n="vertical.step4"></li>
+            </ol>
+          </details>
+        </fieldset>
         <fieldset class="card half">
           <legend class="sr-only" data-i18n="settings.security"></legend>
           <h2 aria-hidden="true" data-i18n="settings.security"></h2>
@@ -556,6 +573,39 @@
         <div id="pairing-requests" class="stack" aria-live="polite"></div>
         <p class="muted small" data-i18n="pairing.help"></p>
         <p class="row"><button type="button" id="integration-add"><span class="icon-host" data-icon="plus"></span><span data-i18n="integrations.add"></span></button></p>
+      </article>
+
+      <article class="card" id="deck-card">
+        <h2>Stream Deck</h2>
+        <p class="muted" data-i18n="deck.text"></p>
+        <ol>
+          <li data-i18n="deck.step1"></li>
+          <li data-i18n="deck.step2"></li>
+          <li data-i18n="deck.step3"></li>
+        </ol>
+        <p class="alert small" data-tone="info" id="deck-status" role="status" hidden></p>
+        <p class="row"><button type="button" id="deck-install"><span class="icon-host" data-icon="plus"></span><span data-i18n="deck.install"></span></button></p>
+      </article>
+
+      <article class="card" id="bot-card">
+        <h2>Streamer.bot</h2>
+        <p class="muted" data-i18n="bot.text"></p>
+        <form id="bot-form" class="stack" autocomplete="off">
+          <p class="alert small" data-tone="info" id="bot-status" role="status"></p>
+          <label class="check"><input id="bot-enabled" type="checkbox"> <span data-i18n="bot.enable"></span></label>
+          <label class="field"><span class="label" data-i18n="bot.address"></span><input id="bot-address" maxlength="100" spellcheck="false"></label>
+          <label class="field"><span class="label" data-i18n="bot.password"></span><input id="bot-password" type="password" maxlength="200" autocomplete="new-password"></label>
+          <fieldset class="stack tight"><legend data-i18n="bot.permissions"></legend><div id="bot-scopes" class="stack tight"></div></fieldset>
+          <details><summary data-i18n="bot.how"></summary>
+            <ol>
+              <li data-i18n="bot.step1"></li>
+              <li data-i18n="bot.step2"></li>
+              <li data-i18n="bot.step3"></li>
+              <li data-i18n="bot.step4"></li>
+            </ol>
+          </details>
+          <p class="row"><button type="submit" class="primary"><span class="icon-host" data-icon="check"></span><span data-i18n="bot.save"></span></button></p>
+        </form>
       </article>
     </section>
 
@@ -604,6 +654,7 @@
           <button type="button" id="chat-simulate"><span class="icon-host" data-icon="play"></span><span data-i18n="chat.simulate"></span></button>
         </div>
         <p class="alert small" data-tone="info"><span class="icon-host" data-icon="clock"></span><span data-i18n="chat.live"></span></p>
+        <p class="alert small" data-tone="info" id="chat-source" role="status"></p>
         <p class="muted" id="chat-empty" data-i18n="chat.empty"></p>
         <ul class="chat" id="chat-feed" role="log" tabindex="0" data-i18n-aria="nav.chat"></ul>
       </article>
@@ -836,6 +887,7 @@
         <span class="help" data-i18n="platform.hint"></span>
       </div>
       <label class="check"><input id="p-enabled" type="checkbox" checked> <span data-i18n="platform.enabled"></span></label>
+      <label class="check" id="p-vertical-row" hidden><input id="p-vertical" type="checkbox"> <span data-i18n="vertical.destination"></span></label>
       <p class="alert" data-tone="bad" id="p-error" role="alert" hidden></p>
       <div class="row">
         <span class="spacer"></span>

@@ -35,6 +35,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/ingest"
 	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/private"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/web"
@@ -281,6 +282,7 @@ func run(o options) error {
 			MaxAttempts:    cfg.RetryMaxAttempts,
 		},
 		Logger: log,
+		Second: cfg.Vertical.Enabled,
 	})
 	controller, err := control.New(pipeline, cfg, o.config, store)
 	if err != nil {
@@ -290,6 +292,14 @@ func run(o options) error {
 	ingestListener, err := net.Listen("tcp", cfg.IngestAddress)
 	if err != nil {
 		return portError(cfg.Interface.Language, "ingest", cfg.IngestAddress, err)
+	}
+	var verticalListener net.Listener
+	if cfg.Vertical.Enabled {
+		verticalListener, err = net.Listen("tcp", cfg.Vertical.Address)
+		if err != nil {
+			ingestListener.Close()
+			return portError(cfg.Interface.Language, "ingest", cfg.Vertical.Address, err)
+		}
 	}
 	apiListener, err := net.Listen("tcp", cfg.APIAddress)
 	if err != nil {
@@ -306,6 +316,7 @@ func run(o options) error {
 	go controller.Sample(ctx)
 	go controller.Supervise(ctx)
 	go controller.RunOBS(ctx)
+	go controller.RunStreamerbot(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
 	// integration credentials live in their own file, outside the settings, so
@@ -322,6 +333,7 @@ func run(o options) error {
 	}
 	if runtime.GOOS == "windows" {
 		extras.Autostart = autostart
+		extras.StreamDeck = desktop.BundledStreamDeckPlugin()
 	}
 	var tray *tray
 	if !o.noTray {
@@ -382,7 +394,7 @@ func run(o options) error {
 		defer close(engineClosing)
 		end.step("media engine")
 	})
-	runErr := pipeline.Run(ctx, ingestListener)
+	runErr := pipeline.RunLanes(ctx, ingestListener, verticalListener)
 	stop()
 	<-engineClosing
 	end.step("tray icon")
@@ -453,6 +465,7 @@ func loadToken(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		if token := strings.TrimSpace(string(data)); len(token) >= 32 {
+			restrict(path) // files written by earlier versions
 			return token, nil
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -464,7 +477,19 @@ func loadToken(path string) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(raw[:])
-	return token, os.WriteFile(path, []byte(token+"\n"), 0o600)
+	if err := os.WriteFile(path, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	restrict(path)
+	return token, nil
+}
+
+// restrict limits a credential file to this user. A drive without permissions
+// must not stop the application, so a failure is only reported.
+func restrict(path string) {
+	if err := private.File(path); err != nil {
+		slog.Warn("credential file permissions", "error", err)
+	}
 }
 
 func openBrowser(url string) error {

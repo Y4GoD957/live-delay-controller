@@ -83,6 +83,24 @@ try {
     $notices.Add((Get-Content internal\web\static\lucide.LICENSE.txt -Raw))
     Set-Content "$app\THIRD_PARTY_NOTICES.txt" $notices
 
+    # the optional Stream Deck plugin: inside the application, and a download of its own
+    if (Get-Command npm -ErrorAction SilentlyContinue) {
+        Push-Location plugins\streamdeck
+        try {
+            npm ci --no-fund --no-audit
+            npm run pack
+        } finally {
+            Pop-Location
+        }
+        New-Item -ItemType Directory -Force "$app\streamdeck" | Out-Null
+        Copy-Item plugins\streamdeck\dist\*.streamDeckPlugin "$app\streamdeck\LiveDelayController.streamDeckPlugin"
+        Copy-Item plugins\streamdeck\dist\*.streamDeckPlugin "$dist\LiveDelayController-$Version.streamDeckPlugin"
+    } elseif ($RequireInstaller) {
+        throw 'npm was not found: the Stream Deck plugin cannot be built'
+    } else {
+        Write-Warning 'npm was not found: no Stream Deck plugin built'
+    }
+
     Compress-Archive "$app\*" "$dist\LiveDelayController-$Version-portable.zip"
 
     $iscc = @(
@@ -96,22 +114,6 @@ try {
         throw 'Inno Setup 6 was not found'
     } else {
         Write-Warning 'Inno Setup 6 was not found: no installer built'
-    }
-
-    # the optional Stream Deck plugin, a separate download
-    if (Get-Command npm -ErrorAction SilentlyContinue) {
-        Push-Location plugins\streamdeck
-        try {
-            npm ci --no-fund --no-audit
-            npm run pack
-        } finally {
-            Pop-Location
-        }
-        Copy-Item plugins\streamdeck\dist\*.streamDeckPlugin "$dist\LiveDelayController-$Version.streamDeckPlugin"
-    } elseif ($RequireInstaller) {
-        throw 'npm was not found: the Stream Deck plugin cannot be built'
-    } else {
-        Write-Warning 'npm was not found: no Stream Deck plugin built'
     }
 
     Get-ChildItem $dist -File | ForEach-Object {

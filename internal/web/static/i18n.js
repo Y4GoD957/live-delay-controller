@@ -802,3 +802,60 @@ Object.assign(MESSAGES, {
   "diag.obsOutputs.elsewhere": ["O OBS está transmitindo, mas não para este aplicativo.", "OBS is streaming, but not to this application."],
   "diag.obsOutputs.elsewhere.fix": ["No OBS, em Configurações > Transmissão, use o servidor e a chave mostrados em OBS Studio aqui.", "In OBS, under Settings > Stream, use the server and key shown on the OBS Studio page here."],
 });
+Object.assign(MESSAGES, {
+  "bot.text": ["Conecte o Streamer.bot deste computador para ver no chat unificado as contas já conectadas nele e para controlar o delay por ações, sem escrever código.", "Connect the Streamer.bot on this computer to show the accounts already signed in there in the unified chat, and to control the delay with actions, without writing code."],
+  "bot.enable": ["Conectar ao Streamer.bot", "Connect to Streamer.bot"],
+  "bot.address": ["Endereço do WebSocket Server (neste computador)", "WebSocket Server address (on this computer)"],
+  "bot.password": ["Senha do WebSocket Server (se houver)", "WebSocket Server password (if any)"],
+  "bot.passwordStored": ["guardada; deixe vazio para manter", "stored; leave empty to keep it"],
+  "bot.permissions": ["O que as ações do Streamer.bot podem fazer", "What Streamer.bot actions may do"],
+  "bot.how": ["Como usar", "How to use it"],
+  "bot.step1": ["No Streamer.bot, em Servers/Clients > WebSocket Server, inicie o servidor. O padrão é 127.0.0.1:8080.", "In Streamer.bot, under Servers/Clients > WebSocket Server, start the server. The default is 127.0.0.1:8080."],
+  "bot.step2": ["Comandos: crie uma ação com o nome “LDC delay.set 60”, “LDC delay.toggle”, “LDC delay.preset Ranked” ou “LDC protection.enable”. Não precisa de sub-ação: basta ela ser executada.", "Commands: create an action named “LDC delay.set 60”, “LDC delay.toggle”, “LDC delay.preset Ranked” or “LDC protection.enable”. It needs no sub-action: it only has to run."],
+  "bot.step3": ["Estado: uma ação chamada “LDC state” é executada a cada mudança, com os argumentos %ldcMode%, %ldcDelay% e %ldcProtection%.", "State: an action named “LDC state” runs on every change, with the arguments %ldcMode%, %ldcDelay% and %ldcProtection%."],
+  "bot.step4": ["Atenção: não ligue essas ações a comandos de chat ou resgates que qualquer espectador possa usar.", "Careful: do not attach these actions to chat commands or redemptions any viewer can use."],
+  "bot.save": ["Salvar conexão", "Save connection"],
+  "bot.off": ["Desligado.", "Off."],
+  "bot.connected": ["Conectado ao Streamer.bot.", "Connected to Streamer.bot."],
+  "bot.disconnected": ["Sem conexão.", "Not connected."],
+  "chat.sourcesHelp": ["O aplicativo não se conecta sozinho às plataformas. Ligue o Streamer.bot em Configurações: o chat das contas já conectadas nele (Twitch, YouTube e Kick) aparece aqui. Outras ferramentas podem enviar mensagens com uma integração de permissão Chat. Nada do chat é gravado em disco.", "The application does not connect to the platforms by itself. Connect Streamer.bot in Settings: the chat of the accounts signed in there (Twitch, YouTube and Kick) appears here. Other tools can send messages with an integration holding the Chat permission. Nothing of the chat is written to disk."],
+});
+Object.assign(MESSAGES, {
+  "deck.text": ["Teclas e dials que mostram o estado real do delay e da proteção. O plugin foi testado apenas com o software do Stream Deck simulado, ainda não no aplicativo da Elgato nem em hardware.", "Keys and dials showing the real state of the delay and protection. The plugin has only been tested with simulated Stream Deck software, not yet with the Elgato application or hardware."],
+  "deck.step1": ["Aperte “Instalar plugin” e confirme no aplicativo do Stream Deck (versão 7.1 ou mais nova).", "Press “Install plugin” and confirm in the Stream Deck application (version 7.1 or newer)."],
+  "deck.step2": ["Arraste uma ação da categoria Live Delay Controller para uma tecla e aperte “Parear”.", "Drag an action of the Live Delay Controller category onto a key and press “Pair”."],
+  "deck.step3": ["Confira o código que aparece aqui e autorize.", "Check the code shown here and approve."],
+  "deck.install": ["Instalar plugin", "Install plugin"],
+  "deck.notBundled": ["Esta cópia do aplicativo não inclui o plugin. Ele vem no instalador e na versão portátil.", "This copy of the application does not include the plugin. It comes with the installer and the portable version."],
+  "deck.noSoftware": ["O aplicativo do Stream Deck não foi encontrado neste computador.", "The Stream Deck application was not found on this computer."],
+  "deck.opened": ["Plugin enviado ao Stream Deck. Confirme a instalação lá.", "Plugin sent to Stream Deck. Confirm the installation there."],
+});
+Object.assign(MESSAGES, {
+  "vertical.title": ["Vídeo vertical (segunda entrada)", "Vertical video (second input)"],
+  "vertical.text": ["Recebe um segundo vídeo, como um canvas vertical, e aplica a ele o mesmo delay e a mesma proteção. Usa mais memória. Testado com um publicador de teste; ainda não com o plugin Aitum.", "Takes a second video, such as a vertical canvas, and applies the same delay and protection to it. Uses more memory. Tested with a test publisher; not yet with the Aitum plugin."],
+  "vertical.enable": ["Receber um vídeo vertical", "Accept a vertical video"],
+  "vertical.address": ["Endereço (neste computador)", "Address (on this computer)"],
+  "vertical.how": ["Como configurar no Aitum Multistream", "How to set it up in Aitum Multistream"],
+  "vertical.step1": ["Ligue a opção acima, salve e reabra o Live Delay Controller.", "Turn the option on above, save and reopen Live Delay Controller."],
+  "vertical.step2": ["No Aitum, abra as configurações, página do canvas vertical, “Add Output” > “Other service”.", "In Aitum, open its settings, the vertical canvas page, “Add Output” > “Other service”."],
+  "vertical.step3": ["Servidor: rtmp://127.0.0.1:1936/live (o endereço acima). Chave: qualquer texto, por exemplo “vertical”.", "Server: rtmp://127.0.0.1:1936/live (the address above). Key: any text, for example “vertical”."],
+  "vertical.step4": ["Em Plataformas, adicione o destino com “Vídeo vertical” marcado. Remova do Aitum os destinos que forem direto para a plataforma: eles não têm delay nem proteção.", "In Platforms, add the destination with “Vertical video” ticked. Remove from Aitum any output that goes straight to a platform: it has neither delay nor protection."],
+  "vertical.receiving": ["Recebendo vídeo vertical em {server}.", "Receiving vertical video on {server}."],
+  "vertical.waiting": ["Aguardando vídeo vertical em {server}.", "Waiting for vertical video on {server}."],
+  "vertical.destination": ["Vídeo vertical", "Vertical video"],
+  "vertical.badge": ["Vertical", "Vertical"],
+  "vertical.noVideo": ["Nenhum vídeo vertical está chegando.", "No vertical video is arriving."],
+  "vertical.off": ["A entrada de vídeo vertical está desligada; este destino não transmite.", "The vertical video input is off; this destination does not stream."],
+});
+Object.assign(MESSAGES, {
+  "banner.bypassVertical": ["O OBS tem outra saída ativa ({names}) e não dá para verificar o destino dela. Só está protegida a que enviar para {server}.", "OBS has another active output ({names}) and its destination cannot be checked. Only one sending to {server} is protected."],
+});
+Object.assign(MESSAGES, {
+  "presets.deletePlain": ["Excluir este preset?", "Delete this preset?"],
+  "presets.deleteIntegrations": ["Teclas do Stream Deck e ações do Streamer.bot que o usam também deixarão de funcionar.", "Stream Deck keys and Streamer.bot actions that use it will stop working too."],
+});
+Object.assign(MESSAGES, {
+  "chat.sourceNone": ["Nenhuma origem automática: ligue o Streamer.bot em Configurações.", "No automatic source: connect Streamer.bot in Settings."],
+  "chat.sourceUp": ["Streamer.bot conectado.", "Streamer.bot connected."],
+  "chat.sourceDown": ["Sem conexão com o Streamer.bot: mensagens novas não chegam.", "Not connected to Streamer.bot: new messages do not arrive."],
+});

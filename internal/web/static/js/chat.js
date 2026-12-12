@@ -111,9 +111,24 @@ PAGES.chat = {
     await loadPreferences();
     showChatSettings();
     await redrawChat();
+    await chatSource();
   },
 };
 
+// where the messages come from, and whether that link is up
+async function chatSource() {
+  const bot = await request("GET", "streamerbot");
+  const key = !bot.enabled ? "chat.sourceNone" : bot.status.connected ? "chat.sourceUp" : "chat.sourceDown";
+  text("chat-source", t(key));
+  $("chat-source").dataset.tone = bot.status.connected ? "good" : bot.enabled ? "warn" : "info";
+}
+
 setInterval(() => {
-  if (currentPage === "chat" && !document.hidden) pollChat().catch(() => {});
+  if (currentPage === "chat" && !document.hidden) chatSource().catch(() => {});
+}, 3000);
+
+setInterval(() => {
+  // the chat window keeps reading while covered: it may be on screen in a capture
+  const own = document.body.classList.contains("popout");
+  if (currentPage === "chat" && (own || !document.hidden)) pollChat().catch(() => {});
 }, 1000);

@@ -25,6 +25,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
+	"github.com/Y4GoD957/live-delay-controller/internal/streamerbot"
 	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
@@ -38,6 +39,7 @@ type PlatformInput struct {
 	URL       string `json:"url"`
 	StreamKey string `json:"streamKey"`
 	Enabled   bool   `json:"enabled"`
+	Vertical  *bool  `json:"vertical,omitempty"` // omitted keeps what it was
 }
 
 // Controller owns the settings and drives the pipeline.
@@ -49,6 +51,10 @@ type Controller struct {
 	window   windowChannel
 	commands commandSet
 	chat     *chat.Hub
+
+	bot         *streamerbot.Client
+	botRevision string
+	botRecent   []time.Time
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -67,6 +73,8 @@ type Controller struct {
 
 	testMu sync.Mutex
 	test   hotkeyTest
+	// capture is until when the user is recording a shortcut
+	capture time.Time
 }
 
 type rates struct {
@@ -99,6 +107,10 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 	c.obs = obs.New(c.sceneChanged, p.Logger)
 	c.chat = chat.New(config.ChatPlatforms)
 	c.chat.Configure(cfg.Chat.Enabled, cfg.Chat.History)
+	c.bot = c.newStreamerbot()
+	if err := c.connectStreamerbot(); err != nil {
+		return nil, err
+	}
 	if err := c.connectOBS(); err != nil {
 		return nil, err
 	}
@@ -115,7 +127,7 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 }
 
 func destination(p config.Platform, key string) output.Destination {
-	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled}
+	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled, Vertical: p.Vertical}
 }
 
 // SetDelay requests a delay; zero returns to live.
@@ -159,7 +171,23 @@ func (c *Controller) Protect(d time.Duration) error {
 	return c.protect(d)
 }
 
+// protectKeeping is Protect for an unattended caller without the permission to
+// weaken protection: it arms or raises it, never lowers it.
+func (c *Controller) protectKeeping(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.protectWith(d, c.pipeline.Engine.ProtectKeeping); err != nil {
+		return err
+	}
+	c.armedByScene = false
+	return nil
+}
+
 func (c *Controller) protect(d time.Duration) error {
+	return c.protectWith(d, c.pipeline.Engine.Protect)
+}
+
+func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.Time) error) error {
 	status := c.pipeline.Engine.Status(time.Now())
 	if d == 0 {
 		d = status.Requested
@@ -174,7 +202,10 @@ func (c *Controller) protect(d time.Duration) error {
 	if status.Applied < d && !status.Covering {
 		c.pipeline.Outputs.Flush()
 	}
-	if err := c.pipeline.Engine.Protect(d, time.Now()); err != nil {
+	if err := arm(d, time.Now()); err != nil {
+		if errors.Is(err, delay.ErrWouldWeaken) {
+			return fmt.Errorf("%w: %v", ErrForbidden, err)
+		}
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	c.last = d
@@ -363,6 +394,11 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	}
 
 	p := config.Platform{ID: id, Name: strings.TrimSpace(in.Name), URL: strings.TrimSpace(in.URL), Enabled: in.Enabled}
+	if in.Vertical != nil {
+		p.Vertical = *in.Vertical
+	} else if !create {
+		p.Vertical = c.cfg.Platforms[i].Vertical
+	}
 	key := strings.TrimSpace(in.StreamKey)
 	if key == "" && !create {
 		stored, err := c.secrets.Get(id)
@@ -377,7 +413,7 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 		return config.Platform{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 
-	if pointsAt(p.URL, c.cfg.IngestAddress) {
+	if pointsAt(p.URL, c.cfg.IngestAddress) || c.cfg.Vertical.Enabled && pointsAt(p.URL, c.cfg.Vertical.Address) {
 		return config.Platform{}, fmt.Errorf("%w: this destination is the application's own ingest, which would loop the stream", ErrInvalid)
 	}
 

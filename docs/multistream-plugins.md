@@ -3,9 +3,9 @@
 Looked at: [Aitum Multistream](https://github.com/Aitum/obs-aitum-multistream),
 [Aitum Vertical](https://github.com/Aitum/obs-vertical-canvas) and
 [obs-multi-rtmp](https://github.com/sorayuki/obs-multi-rtmp), all GPL-2.0.
-Their published pages do not specify how outputs are encoded or whether they can
-target a custom local server, and **none was installed or tested** with this
-application.
+According to its source (read 2026-12-12), Aitum Multistream adds custom RTMP
+outputs with any server and key, for the main and the vertical canvas. **None of
+the plugins was installed or tested** with this application.
 
 ## The rule
 
@@ -32,15 +32,21 @@ changes anything in OBS.
 | Same picture to several platforms | Add each on the *Platforms* page; OBS encodes once | Yes |
 | A service such as Restream | Add its server and key as a destination | Yes, up to the service |
 | A second platform through a plugin | Plugin output straight to the platform | **No** |
-| Vertical or another resolution | A second canvas and encoder in OBS | **No** |
+| Vertical canvas | Plugin output to the application's second input | Yes |
+| Vertical canvas, straight to the platform | Plugin output to the platform | **No** |
 
-The local ingest accepts a single publisher, so a second OBS output cannot be
-pointed at it while OBS's own stream is there: it is refused, which also prevents
-duplicated or looped publishing. A second, delayed vertical stream would need a
-second ingest, buffer and encoder; that does not exist.
+## The vertical input
 
-If a vertical output must stay live, do not show anything in that canvas that a
-stream sniper could use.
+Off by default. Turn it on under *Settings > Vertical video* and restart the
+application; it then listens on `rtmp://127.0.0.1:1936/live` for a second
+publisher. In Aitum Multistream add an output to the vertical canvas, choose
+*Other service*, and use that server with any key. Add the platform in the
+application with **Vertical video** ticked. Delay and protection apply to both
+videos ([ADR 0008](adr/0008-second-video-lane.md)). A third video has no input.
+
+The application cannot read where a plugin output sends, so while such an output
+is active it keeps warning that it cannot be checked, and integrations see
+`degraded`.
 
 ---
 
@@ -48,7 +54,9 @@ stream sniper could use.
 
 **Uma saída criada dentro do OBS vai direto para a plataforma**: não passa pelo
 delay nem pela proteção. Para enviar a mesma imagem a várias plataformas, cadastre
-cada uma em *Plataformas*. Uma saída vertical (Aitum Vertical) fica ao vivo.
+cada uma em *Plataformas*. Para um canvas vertical, ligue *Configurações > Vídeo
+vertical*, reabra o aplicativo, aponte a saída vertical do Aitum para
+`rtmp://127.0.0.1:1936/live` e marque **Vídeo vertical** no destino.
 
 Com o WebSocket do OBS conectado, o aplicativo avisa quando existe outra saída
 transmitindo ou quando o OBS transmite para outro lugar. Ele só lê: não

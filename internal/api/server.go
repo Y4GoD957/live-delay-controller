@@ -47,13 +47,22 @@ type Extras struct {
 	// FindOBS returns where OBS Studio is installed, or "".
 	FindOBS   func() string
 	Autostart Autostart
-	Updates   *update.Updater
-	Diagnose  func() Diagnosis
+	// StreamDeck installs the bundled plugin; nil where there is none.
+	StreamDeck StreamDeck
+	Updates    *update.Updater
+	Diagnose   func() Diagnosis
 	// Grants holds the credentials of integrations. Left empty, there are none.
 	Grants *Grants
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
 	Profiling bool
+}
+
+// StreamDeck is the plugin that ships with the application.
+type StreamDeck interface {
+	Bundled() bool
+	SoftwareInstalled() bool
+	Install() error
 }
 
 // Diagnosis is the result of the checks and a report safe to share.
@@ -123,6 +132,7 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
 	api.HandleFunc("GET /api/hotkeys/test", s.get(func() any { return c.HotkeyTest() }))
 	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
+	api.HandleFunc("PUT /api/hotkeys/capture", s.setHotkeyCapture)
 	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
 	s.updateRoutes(api)
 	if extras.Diagnose != nil {
@@ -139,6 +149,10 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/autostart", s.autostart)
 	api.HandleFunc("PUT /api/autostart", s.setAutostart)
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
+	api.HandleFunc("GET /api/streamdeck", s.streamDeck)
+	api.HandleFunc("POST /api/streamdeck/install", s.installStreamDeck)
+	api.HandleFunc("GET /api/streamerbot", s.get(func() any { return c.Streamerbot() }))
+	api.HandleFunc("PUT /api/streamerbot", s.setStreamerbot)
 	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
 	api.HandleFunc("PUT /api/obs", s.setOBS)
 	api.HandleFunc("GET /api/obs/install", s.get(func() any {
@@ -381,6 +395,42 @@ func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.control.Settings())
 }
 
+func (s *server) streamDeck(w http.ResponseWriter, _ *http.Request) {
+	d := s.extras.StreamDeck
+	writeJSON(w, http.StatusOK, map[string]bool{
+		"bundled": d != nil && d.Bundled(), "softwareInstalled": d != nil && d.SoftwareInstalled(),
+	})
+}
+
+func (s *server) installStreamDeck(w http.ResponseWriter, _ *http.Request) {
+	if s.extras.StreamDeck == nil {
+		writeError(w, http.StatusNotFound, "the plugin is not available here")
+		return
+	}
+	if err := s.extras.StreamDeck.Install(); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) setStreamerbot(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.Streamerbot() // omitted fields keep their value
+	scopes := settings.Scopes
+	settings.Scopes = nil // decoding must not write into the stored slice
+	if !decode(w, r, &settings) {
+		return
+	}
+	if settings.Scopes == nil {
+		settings.Scopes = scopes
+	}
+	if err := s.control.SetStreamerbot(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.Streamerbot())
+}
+
 func (s *server) setOBS(w http.ResponseWriter, r *http.Request) {
 	settings := s.control.OBS() // omitted fields keep their value
 	if !decode(w, r, &settings) {
@@ -409,6 +459,17 @@ func (s *server) autostart(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, autostartBody{Supported: true, Enabled: enabled})
+}
+
+func (s *server) setHotkeyCapture(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Capturing bool `json:"capturing"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	s.control.SetHotkeyCapture(body.Capturing)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) setHotkeyTest(w http.ResponseWriter, r *http.Request) {

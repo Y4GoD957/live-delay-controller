@@ -118,3 +118,43 @@ func TestDestinationCannotBeTheLocalIngest(t *testing.T) {
 		}
 	}
 }
+
+func TestShortcutsDoNothingWhileOneIsBeingRecorded(t *testing.T) {
+	c, _, _ := newController(t)
+	c.SetHotkeyCapture(true)
+	for _, action := range []string{"toggle", "protectOff", "protectOn"} {
+		if !c.CapturingHotkey(action) {
+			t.Errorf("%s would run during a capture", action)
+		}
+	}
+	c.SetHotkeyCapture(false)
+	if c.CapturingHotkey("toggle") {
+		t.Error("still ignored after the capture ended")
+	}
+}
+
+// Every way of running a command, other than the user at the window, must be
+// unable to weaken protection without the explicit permission.
+func TestNoUnattendedPathWeakensProtection(t *testing.T) {
+	c, _, _ := newController(t)
+	if err := c.Protect(60 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	all := []string{ScopeRead, ScopeDelay, ScopeProtect, ScopeWindow}
+	for _, info := range c.Commands() {
+		for _, args := range []Args{nil, {"seconds": float64(1)}, {"seconds": float64(0)}, {"preset": "p5"}} {
+			_ = c.ExecuteExternal(info.ID, args)
+			_ = c.ExecuteScoped(all, info.ID, args)
+			_ = c.ExecuteAllowing(info.ID, args, false)
+			if d := c.Delay(); d.Protection == "disabled" || d.RequestedSeconds < 60 {
+				t.Fatalf("%s %v weakened protection: %+v", info.ID, args, d)
+			}
+		}
+	}
+	for _, action := range config.HotkeyActions {
+		_ = c.RunShortcut(config.Hotkey{Action: action, Seconds: 1, Preset: "p5"})
+		if d := c.Delay(); d.Protection == "disabled" || d.RequestedSeconds < 60 {
+			t.Fatalf("unconfirmed shortcut %s weakened protection: %+v", action, d)
+		}
+	}
+}

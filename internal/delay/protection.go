@@ -2,6 +2,7 @@ package delay
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/media"
@@ -72,6 +73,16 @@ func (e *Engine) SetCover(f CoverFactory, startup bool) {
 // is sent. Until delayed gameplay is available the transition screen is shown,
 // or nothing at all if there is none. Content already sent cannot be recalled.
 func (e *Engine) Protect(d time.Duration, now time.Time) error {
+	return e.protect(d, now, false)
+}
+
+// ProtectKeeping is Protect for callers that must not weaken protection: while
+// it is on, a delay below the one being held is refused.
+func (e *Engine) ProtectKeeping(d time.Duration, now time.Time) error {
+	return e.protect(d, now, true)
+}
+
+func (e *Engine) protect(d time.Duration, now time.Time, keep bool) error {
 	if d == 0 {
 		return ErrNoDelay
 	}
@@ -79,6 +90,11 @@ func (e *Engine) Protect(d time.Duration, now time.Time) error {
 	// guarantee
 	e.mu.Lock()
 	wasStrict := e.strict
+	if keep && wasStrict && d < e.requested {
+		held := e.requested
+		e.mu.Unlock()
+		return fmt.Errorf("%w: %v is below the %v held by protection", ErrWouldWeaken, d, held)
+	}
 	if err := e.setDelay(d, now); err != nil {
 		e.mu.Unlock()
 		return err
@@ -143,7 +159,14 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 			return nil, time.Time{}
 		}
 		generator.Restart()
-		e.cover = &cover{source: newest.Config, media: generator, started: now}
+		// the screen begins only when a whole frame of real time has passed
+		// since what was sent: splicing it in at once would put the output
+		// timestamps ahead of the clock, a little more at every splice
+		started := now
+		if at := e.timeline.earliest(&media.Packet{}); at.After(started) {
+			started = at
+		}
+		e.cover = &cover{source: newest.Config, media: generator, started: started}
 		e.covers++
 		e.needKey = true
 	}
@@ -174,7 +197,8 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 				at, isAudio, offset = c.started.Add(audio), true, audio
 			}
 		}
-		if !limit.IsZero() && !at.Before(limit) {
+		// the last frame leaves a whole frame free for what follows
+		if !limit.IsZero() && !at.Before(limit.Add(-interval)) {
 			return frames, time.Time{}
 		}
 		if at.After(now) {

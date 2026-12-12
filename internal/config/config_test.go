@@ -124,3 +124,13 @@ func TestProtectionHotkeyActions(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultPresetsFitTheDefaultMaximum(t *testing.T) {
+	c := Default()
+	c.Normalize()
+	for _, p := range c.PresetList {
+		if p.Seconds > c.MaxDelaySeconds {
+			t.Errorf("preset %s is %d s, above the maximum of %d s", p.ID, p.Seconds, c.MaxDelaySeconds)
+		}
+	}
+}

@@ -82,6 +82,12 @@ func startBrowser(t *testing.T) *browser {
 // attach connects to the first page of a browser listening for DevTools on port.
 func attach(t *testing.T, port string) *browser {
 	t.Helper()
+	return attachTo(t, port, "")
+}
+
+// attachTo connects to the first page whose address contains part.
+func attachTo(t *testing.T, port, part string) *browser {
+	t.Helper()
 	var socket string
 	waitUntil(t, 20*time.Second, "a page target", func() bool {
 		res, err := http.Get("http://127.0.0.1:" + port + "/json/list")
@@ -92,12 +98,13 @@ func attach(t *testing.T, port string) *browser {
 		var targets []struct {
 			Type                 string `json:"type"`
 			WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
+			URL                  string `json:"url"`
 		}
 		if json.NewDecoder(res.Body).Decode(&targets) != nil {
 			return false
 		}
 		for _, target := range targets {
-			if target.Type == "page" {
+			if target.Type == "page" && strings.Contains(target.URL, part) {
 				socket = target.WebSocketDebuggerURL
 				return true
 			}

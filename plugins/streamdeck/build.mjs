@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 
+import { GLYPHS } from "./src/glyphs.js";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const id = "com.y4god957.livedelaycontroller";
 const out = join(here, `${id}.sdPlugin`);
@@ -29,16 +31,7 @@ mkdirSync(join(out, "ui"), { recursive: true });
 for (const file of ["pi.html", "pi.js", "pi.css"]) copyFileSync(join(here, "src/ui", file), join(out, "ui", file));
 
 // white monochrome glyphs, as the action list requires
-const glyphs = {
-  delay: '<circle cx="10" cy="11" r="7"/><path d="M10 7v4l3 2M8 2h4"/>',
-  adjust: '<path d="M3 10h6M6 7v6M11 10h6"/>',
-  preset: '<path d="M4 3h12v14l-6-4-6 4z"/>',
-  protection: '<path d="M10 2l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8V5z"/>',
-  live: '<circle cx="10" cy="10" r="2"/><path d="M5 5a7 7 0 000 10M15 5a7 7 0 010 10"/>',
-  window: '<rect x="2" y="4" width="16" height="12" rx="2"/><path d="M2 8h16"/>',
-  status: '<path d="M2 10h4l2-6 4 12 2-6h4"/>',
-  category: '<circle cx="10" cy="11" r="7"/><path d="M10 7v4l3 2M8 2h4"/>',
-};
+const glyphs = { ...GLYPHS, category: GLYPHS.delay };
 for (const [name, shapes] of Object.entries(glyphs)) {
   writeFileSync(join(out, "imgs", `${name}.svg`),
     `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>\n`);
@@ -55,7 +48,7 @@ copyFileSync(join(icons, "icon512.png"), join(out, "imgs/plugin@2x.png"));
 const actions = [
   ["delay", "Delay", "Turn the delay on, off or set it", ["Keypad"]],
   ["adjust", "Adjust delay", "Increase or decrease the delay; turn the dial on Stream Deck +", ["Keypad", "Encoder"]],
-  ["preset", "Delay preset", "Apply one of your presets", ["Keypad"]],
+  ["preset", "Delay preset", "Apply one of your presets; turn the dial on Stream Deck + to choose", ["Keypad", "Encoder"]],
   ["protection", "Stream protection", "Stream sniping protection; hold to remove it", ["Keypad"]],
   ["live", "Return to live", "Hold to go back to live", ["Keypad"]],
   ["window", "Application window", "Show, hide or move the Live Delay Controller window", ["Keypad"]],
@@ -87,7 +80,12 @@ writeFileSync(join(out, "manifest.json"), JSON.stringify({
     DisableAutomaticStates: true,
     States: [{ Image: `imgs/${kind}` }],
     ...(controllers.includes("Encoder") && {
-      Encoder: { layout: "$B1", TriggerDescription: { Rotate: "Change the delay", Push: "Turn the delay on" } },
+      Encoder: {
+        layout: "$B1",
+        TriggerDescription: kind === "preset"
+          ? { Rotate: "Choose a preset", Push: "Apply it" }
+          : { Rotate: "Change the delay", Push: "Turn the delay on" },
+      },
     }),
   })),
 }, null, 2) + "\n");

@@ -146,6 +146,10 @@ func (c *Controller) ExecuteAllowing(id string, args Args, allow bool) error {
 
 func allowed(a Args) bool { v, _ := a[allowKey].(bool); return v }
 
+// refused reports an unattended caller without the permission to weaken
+// protection. The user at the interface is neither.
+func refused(a Args) bool { v, unattended := a[allowKey].(bool); return unattended && !v }
+
 // delayChange applies a delay for an unattended caller.
 func (c *Controller) delayChange(d time.Duration, a Args) error {
 	c.mu.Lock()
@@ -276,10 +280,23 @@ func (c *Controller) addBuiltins() {
 		if err != nil {
 			return err
 		}
+		if refused(a) {
+			return c.protectKeeping(v)
+		}
 		return c.Protect(v)
 	})
-	c.add(CommandInfo{ID: "protection.disable", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protectOff"}}}, func(Args) error { return c.Unprotect() })
-	c.add(CommandInfo{ID: "protection.toggle", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protect", Seconds: true}}}, func(Args) error { return c.ToggleProtection() })
+	c.add(CommandInfo{ID: "protection.disable", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protectOff"}}}, func(a Args) error {
+		if refused(a) {
+			return fmt.Errorf("%w: removing protection needs permission", ErrForbidden)
+		}
+		return c.Unprotect()
+	})
+	c.add(CommandInfo{ID: "protection.toggle", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protect", Seconds: true}}}, func(a Args) error {
+		if refused(a) && c.Delay().Protection != string(delay.ProtectionDisabled) {
+			return fmt.Errorf("%w: removing protection needs permission", ErrForbidden)
+		}
+		return c.ToggleProtection()
+	})
 	page := []Param{{Name: "page", Kind: "text"}}
 	c.add(CommandInfo{ID: "window.navigate", Risk: RiskNone, Params: page}, func(a Args) error {
 		p, _ := a["page"].(string)

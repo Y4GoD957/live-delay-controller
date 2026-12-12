@@ -18,6 +18,10 @@ let service = "custom";
 const cards = new Map(); // id -> card
 
 function destinationError(platform) {
+  // without its video a vertical destination has nothing to send
+  if (platform.vertical && platform.enabled && !(status.vertical && status.vertical.publishing)) {
+    return t(status.vertical ? "vertical.noVideo" : "vertical.off");
+  }
   if (platform.lastError) return adviceFor(platform.lastError) || t("platform.problem");
   return platform.hasStreamKey ? "" : t("platform.noKey");
 }
@@ -59,7 +63,7 @@ const platformByID = (id) => status.platforms.find((p) => p.id === id);
 
 function updateCard(card, p) {
   text(card.name, p.name);
-  text(card.url, p.url);
+  text(card.url, p.vertical ? t("vertical.badge") + " · " + p.url : p.url);
   const state = destinationBadge(p);
   if (card.state.dataset.shown !== state.dataset.shown) {
     card.state.replaceWith(state);
@@ -179,7 +183,9 @@ function openPlatform(platform) {
     $("p-name").value = platform.name;
     $("p-url").value = platform.url;
     $("p-enabled").checked = platform.enabled;
+    $("p-vertical").checked = !!platform.vertical;
   }
+  $("p-vertical-row").hidden = !(settings.vertical.enabled || (platform && platform.vertical));
   $("platform-dialog").showModal();
 }
 
@@ -197,6 +203,7 @@ $("platform-form").addEventListener("submit", async (event) => {
     url: $("p-url").value.trim(),
     streamKey: $("p-key").value.trim(),
     enabled: $("p-enabled").checked,
+    vertical: $("p-vertical").checked,
   };
   if (publishesNow(body) && !(await confirmAction(fill("confirm.startNow", { name: body.name }), t("action.save")))) return;
   const submit = event.submitter;

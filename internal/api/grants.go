@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -17,18 +18,19 @@ import (
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/private"
 )
 
 // Scopes an integration credential can hold. The interface's own token is not
 // one of these: it belongs to the application window and is not given to
 // plugins, scripts or control surfaces.
 const (
-	ScopeRead      = "read"      // state, destinations, the command catalog
-	ScopeDelay     = "delay"     // change the delay without weakening protection
-	ScopeProtect   = "protect"   // arm protection
-	ScopeWindow    = "window"    // move and show the window
-	ScopeSensitive = "sensitive" // remove protection or go live while it holds
-	ScopeChat      = "chat"      // add messages to the unified chat, never read it
+	ScopeRead      = control.ScopeRead
+	ScopeDelay     = control.ScopeDelay
+	ScopeProtect   = control.ScopeProtect
+	ScopeWindow    = control.ScopeWindow
+	ScopeSensitive = control.ScopeSensitive
+	ScopeChat      = control.ScopeChat
 )
 
 var allScopes = []string{ScopeRead, ScopeDelay, ScopeProtect, ScopeWindow, ScopeSensitive, ScopeChat}
@@ -139,6 +141,10 @@ func (g *Grants) save() error {
 	tmp := g.path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
+	}
+	// the file holds only hashes; this keeps others from reading or replacing it
+	if err := private.File(tmp); err != nil {
+		slog.Warn("integration credentials permissions", "error", err)
 	}
 	if err := os.Rename(tmp, g.path); err != nil {
 		_ = os.Remove(tmp)
@@ -295,23 +301,6 @@ var legacyCommands = map[string]string{
 	"POST /api/protection/toggle":  "protection.toggle",
 }
 
-// scopeOf is the scope a catalog command needs.
-func scopeOf(id string) string {
-	switch id {
-	case "delay.live", "protection.disable", "protection.toggle":
-		return ScopeSensitive
-	case "protection.enable":
-		return ScopeProtect
-	}
-	switch {
-	case strings.HasPrefix(id, "delay."):
-		return ScopeDelay
-	case strings.HasPrefix(id, "window."):
-		return ScopeWindow
-	}
-	return ""
-}
-
 // scoped answers a request made with an integration credential. Everything not
 // listed here is refused: a credential only ever reaches what it was granted.
 func (s *server) scoped(w http.ResponseWriter, r *http.Request, g *Grant, interfaceRoutes http.Handler) {
@@ -345,8 +334,7 @@ var readRoutes = []string{"/api/status", "/api/delay", "/api/buffer/status", "/a
 	"/api/presets", "/api/integration/state"}
 
 func (s *server) scopedCommand(w http.ResponseWriter, r *http.Request, g *Grant, id string) {
-	need := scopeOf(id)
-	if need == "" || !g.has(need) {
+	if need := control.ScopeOf(id); need == "" || !g.has(need) {
 		writeError(w, http.StatusForbidden, "this credential may not run "+id)
 		return
 	}
@@ -355,7 +343,7 @@ func (s *server) scopedCommand(w http.ResponseWriter, r *http.Request, g *Grant,
 		return
 	}
 	// the request names no authorization: it is the credential's scope alone
-	if err := s.control.ExecuteAllowing(id, args, g.has(ScopeSensitive)); err != nil {
+	if err := s.control.ExecuteScoped(g.Scopes, id, args); err != nil {
 		fail(w, err)
 		return
 	}

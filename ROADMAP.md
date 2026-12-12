@@ -80,14 +80,15 @@ item is done only when the validation in the last column has actually happened.
 
 | Item | Level | Missing |
 |------|-------|---------|
-| Output frame grid fix (#48) | Local, live decoder | soaks of the fixed build |
-| Delay presets, shortcut profiles, themes | Local (browser) | physical keyboard, display scaling |
-| Stream Deck plugin | Simulated Stream Deck | Stream Deck software and hardware |
-| Streamer.bot snippets | Stubbed Streamer.bot | Streamer.bot itself |
+| Output frame grid and screen splice fixes (#48) | Local, live decoder | soaks of the fixed build |
+| Delay presets, shortcut profiles, themes | Local (browser, native window) | physical keyboard, display scaling |
+| Stream Deck plugin, installed from Settings | Simulated Stream Deck | Stream Deck software and hardware; ready-made profiles |
+| Streamer.bot WebSocket connection and C# snippets | Simulated server and stub | Streamer.bot itself |
+| Vertical video second input (ADR 0008) | FFmpeg publishers | the Aitum plugin, a long soak |
 | Warning for OBS outputs around the delay (#10) | Simulated OBS | a real multistream plugin |
-| Unified chat | Simulated messages | platform adapters need an application registration with each platform, which has not been authorized |
+| Unified chat, including its own window | Simulated messages, native window | a real source; direct platform adapters need an application registration with each platform, not authorized |
 
-Aitum outputs cannot be delayed from outside OBS; see
+See [integrations](docs/integrations.md) and
 [multistream plugins](docs/multistream-plugins.md).
 
 ## Later
