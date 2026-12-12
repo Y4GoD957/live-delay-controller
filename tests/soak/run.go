@@ -255,7 +255,9 @@ func (r *run) startEngine() error {
 func (r *run) startPublisher() error {
 	gop := fmt.Sprint(2 * r.o.FPS)
 	rate := r.o.Bitrate
-	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-re",
+	// without the initial burst of -re, which would be counted against the
+	// application as drift from real time (issue #48)
+	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-readrate", "1", "-readrate_initial_burst", "0.001",
 		"-f", "lavfi", "-i", fmt.Sprintf("testsrc2=size=%s:rate=%d", r.o.Size, r.o.FPS),
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",

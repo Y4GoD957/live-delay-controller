@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/media"
 )
 
 // Issue #48 with real media: the hole each publisher reconnection leaves is
@@ -33,10 +35,15 @@ func TestReconnectionsUnderDelayKeepTheFrameGrid(t *testing.T) {
 	t.Cleanup(func() { _ = dec.Process.Kill(); _ = dec.Wait() })
 	time.Sleep(time.Second)
 	h.add("decoder", "rtmp://"+addr+"/live")
+	rec := newRecorder(t, "127.0.0.1:0")
+	h.add("clock", rec.url())
 	h.pipeline.Outputs.Start()
 
 	publish := func() *exec.Cmd {
-		pub := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-re",
+		// no initial burst: it would be media ahead of the clock that the
+		// publisher, not the application, adds to the stream
+		pub := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error",
+			"-readrate", "1", "-readrate_initial_burst", "0.001",
 			"-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=60",
 			"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 			"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", "6M",
@@ -60,6 +67,24 @@ func TestReconnectionsUnderDelayKeepTheFrameGrid(t *testing.T) {
 		pub = publish()
 	}
 	time.Sleep(12 * time.Second)
+
+	// the output also has to keep the pace of the clock
+	_, _, packets := rec.snapshot()
+	var video []received
+	for _, p := range packets {
+		if p.kind == media.KindVideo {
+			video = append(video, p)
+		}
+	}
+	if len(video) == 0 {
+		t.Fatal("nothing was recorded")
+	}
+	first, last := video[0], video[len(video)-1]
+	ahead := (last.dts - first.dts) - last.at.Sub(first.at)
+	t.Logf("output ahead of the clock after all reconnections: %v", ahead)
+	if ahead.Abs() > 150*time.Millisecond {
+		t.Errorf("output drifted %v from real time", ahead)
+	}
 
 	_ = pub.Process.Kill()
 	h.pipeline.Outputs.Stop()
