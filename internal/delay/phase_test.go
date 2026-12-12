@@ -107,3 +107,28 @@ func TestOutputStaysOnTheDecoderGridAcrossReconnections(t *testing.T) {
 		})
 	}
 }
+
+// Issue #48, the second finding: each entry into and exit from the transition
+// screen spliced the next frames in at once, so the output timestamps ran ahead
+// of the clock by up to a frame per splice, without limit over reconnections.
+func TestReconnectionsDoNotRunTheOutputAheadOfTheClock(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	s := newRealSim()
+	session, start := uint64(1), s.now
+	s.publish(12*time.Second, session, start)
+	if err := s.engine.SetDelay(6*time.Second, s.now); err != nil {
+		t.Fatal(err)
+	}
+	s.publish(14*time.Second, session, start)
+	for i := range 40 {
+		s.publish(time.Duration(1500+rng.IntN(2000))*time.Millisecond, 0, start)
+		session, start, s.v, s.a = session+1, s.now, 0, 0
+		s.publish(14*time.Second+time.Duration(rng.IntN(1000))*time.Millisecond, session, start)
+
+		first, last := s.out[0], s.out[len(s.out)-1]
+		ahead := (last.DTS - first.DTS) - last.at.Sub(first.at)
+		if ahead.Abs() > 2*v60 {
+			t.Fatalf("after reconnection %d the output is %v from real time", i+1, ahead)
+		}
+	}
+}
