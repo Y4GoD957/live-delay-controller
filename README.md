@@ -11,14 +11,14 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
 </h3>
 
 <p align="center">
-  Version <b>0.1.0-alpha.3</b> · 6 MB · free · no account needed<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-portable.zip">Portable ZIP</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt">Checksums</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.3">Release notes</a>
+  Version <b>0.1.0-alpha.4</b> · 6 MB · free · no account needed<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-portable.zip">Portable ZIP</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/SHA256SUMS.txt">Checksums</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.4">Release notes</a>
 </p>
 
 > [!IMPORTANT]
@@ -147,8 +147,8 @@ installer; settings and keys stay. Remove it in *Windows Settings > Apps*.
 
 - No real platform has been tested.
 - Not tested: a clean computer, Windows 10, display scaling above 100%, screen
-  readers, hotkeys inside games, long stability runs.
-- H.264 and AAC only. No gradual speed-up or slow-down, no automatic updates.
+  readers, hotkeys inside games, runs of 6 hours or more.
+- H.264 and AAC only. No gradual speed-up or slow-down.
 - NVIDIA NVENC and Intel Quick Sync have not been tested.
 - Open problem: [the application once did not exit](https://github.com/Y4GoD957/live-delay-controller/issues/24).
 

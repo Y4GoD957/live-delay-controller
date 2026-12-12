@@ -8,12 +8,12 @@ conta como validada depois que você **assistir à reprodução** nela.
 Adicionar plataforma*. Não a cole em conversas, issues ou capturas de tela, e não
 deixe o painel da plataforma aparecer na live.
 
-Escrito para a versão **0.1.0-alpha.3**.
+Escrito para a versão **0.1.0-alpha.4**.
 
 ## Baixar e instalar
 
 1. Baixe o
-   [instalador do alpha.3](https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.3/LiveDelayController-0.1.0-alpha.3-setup.exe).
+   [instalador do alpha.3](https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-setup.exe).
    Não precisa de conta.
 2. Já usa uma versão anterior? Na bandeja do sistema (perto do relógio), botão
    direito no ícone > **Sair**. Configurações e chaves são mantidas.

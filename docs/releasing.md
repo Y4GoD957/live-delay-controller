@@ -30,7 +30,7 @@ as the installed version.
 
 ## Updates
 
-Versions after `0.1.0-alpha.3` update from *About > Updates*
+Versions from `0.1.0-alpha.4` on update from *About > Updates*
 ([ADR 0005](adr/0005-graphical-updates.md)). The updater needs a release to carry
 `LiveDelayController-<version>-setup.exe` and `SHA256SUMS.txt`, both exactly
 under those names; otherwise it ignores the release.

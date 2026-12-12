@@ -9,7 +9,7 @@ on:
     inputs:
       application:
         description: Release tag (its published executable) or a ref to build
-        default: v0.1.0-alpha.3
+        default: v0.1.0-alpha.4
       version:
         description: With a ref, build it as this release version (scripts/package.ps1)
         default: ''
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.3' }}
+  APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.4' }}
 
 jobs:
   short:
