@@ -222,7 +222,7 @@ func (c *Client) session(ctx context.Context, s Settings) (bool, error) {
 	}
 	if a := hello.Authentication; a != nil {
 		if s.Password == "" {
-			return false, errors.New("Streamer.bot requires its WebSocket password")
+			return false, errors.New("a WebSocket password is required by Streamer.bot")
 		}
 		if err := wsjson.Write(setup, conn, map[string]any{"request": "Authenticate", "id": "auth",
 			"authentication": authentication(s.Password, a.Salt, a.Challenge)}); err != nil {
@@ -230,7 +230,7 @@ func (c *Client) session(ctx context.Context, s Settings) (bool, error) {
 		}
 		m, err := answer("auth")
 		if err != nil || m.Status != "ok" {
-			return false, errors.New("Streamer.bot rejected the WebSocket password")
+			return false, errors.New("the WebSocket password was rejected by Streamer.bot")
 		}
 	}
 	if err := wsjson.Write(setup, conn, map[string]any{"request": "Subscribe", "id": "subscribe", "events": map[string][]string{
@@ -243,7 +243,7 @@ func (c *Client) session(ctx context.Context, s Settings) (bool, error) {
 		return false, err
 	}
 	if m.Status != "ok" {
-		return false, errors.New("Streamer.bot refused the event subscription")
+		return false, errors.New("the event subscription was refused by Streamer.bot")
 	}
 
 	c.mu.Lock()
