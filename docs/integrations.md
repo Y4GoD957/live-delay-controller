@@ -128,3 +128,21 @@ testados dentro do Streamer.bot.
 
 **Atalhos globais** e o **script de controle** (tabela acima) continuam
 funcionando.
+
+---
+
+# Chat sources not built in
+
+The unified chat has no direct connection to any platform. Each one would need
+something only the maintainer can decide on and register:
+
+| Platform | What a direct adapter needs |
+|---|---|
+| Twitch | A registered Twitch application and the user's OAuth authorization |
+| YouTube | A Google Cloud project with the YouTube Data API, OAuth consent and its quota |
+| Kick | A registered Kick developer application and the user's authorization |
+| Facebook | A Meta app, app review for the live comment permissions, and a page token |
+
+Until then, chat arrives from Streamer.bot (Twitch, YouTube, Kick) or from any
+local tool using an integration with the *Chat* permission
+(`POST /api/chat/messages`, see [api.md](api.md)). Facebook has no source.

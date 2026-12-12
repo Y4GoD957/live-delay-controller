@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
+	"github.com/Y4GoD957/live-delay-controller/internal/private"
 )
 
 // Scopes an integration credential can hold. The interface's own token is not
@@ -139,6 +141,10 @@ func (g *Grants) save() error {
 	tmp := g.path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
+	}
+	// the file holds only hashes; this keeps others from reading or replacing it
+	if err := private.File(tmp); err != nil {
+		slog.Warn("integration credentials permissions", "error", err)
 	}
 	if err := os.Rename(tmp, g.path); err != nil {
 		_ = os.Remove(tmp)

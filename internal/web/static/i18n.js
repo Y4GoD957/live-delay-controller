@@ -854,3 +854,8 @@ Object.assign(MESSAGES, {
   "presets.deletePlain": ["Excluir este preset?", "Delete this preset?"],
   "presets.deleteIntegrations": ["Teclas do Stream Deck e ações do Streamer.bot que o usam também deixarão de funcionar.", "Stream Deck keys and Streamer.bot actions that use it will stop working too."],
 });
+Object.assign(MESSAGES, {
+  "chat.sourceNone": ["Nenhuma origem automática: ligue o Streamer.bot em Configurações.", "No automatic source: connect Streamer.bot in Settings."],
+  "chat.sourceUp": ["Streamer.bot conectado.", "Streamer.bot connected."],
+  "chat.sourceDown": ["Sem conexão com o Streamer.bot: mensagens novas não chegam.", "Not connected to Streamer.bot: new messages do not arrive."],
+});

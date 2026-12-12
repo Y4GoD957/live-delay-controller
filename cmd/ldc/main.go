@@ -35,6 +35,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/ingest"
 	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/private"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/web"
@@ -464,6 +465,7 @@ func loadToken(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		if token := strings.TrimSpace(string(data)); len(token) >= 32 {
+			restrict(path) // files written by earlier versions
 			return token, nil
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -475,7 +477,19 @@ func loadToken(path string) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(raw[:])
-	return token, os.WriteFile(path, []byte(token+"\n"), 0o600)
+	if err := os.WriteFile(path, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	restrict(path)
+	return token, nil
+}
+
+// restrict limits a credential file to this user. A drive without permissions
+// must not stop the application, so a failure is only reported.
+func restrict(path string) {
+	if err := private.File(path); err != nil {
+		slog.Warn("credential file permissions", "error", err)
+	}
 }
 
 func openBrowser(url string) error {
