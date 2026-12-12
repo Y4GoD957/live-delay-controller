@@ -802,3 +802,21 @@ Object.assign(MESSAGES, {
   "diag.obsOutputs.elsewhere": ["O OBS está transmitindo, mas não para este aplicativo.", "OBS is streaming, but not to this application."],
   "diag.obsOutputs.elsewhere.fix": ["No OBS, em Configurações > Transmissão, use o servidor e a chave mostrados em OBS Studio aqui.", "In OBS, under Settings > Stream, use the server and key shown on the OBS Studio page here."],
 });
+Object.assign(MESSAGES, {
+  "bot.text": ["Conecte o Streamer.bot deste computador para ver no chat unificado as contas já conectadas nele e para controlar o delay por ações, sem escrever código.", "Connect the Streamer.bot on this computer to show the accounts already signed in there in the unified chat, and to control the delay with actions, without writing code."],
+  "bot.enable": ["Conectar ao Streamer.bot", "Connect to Streamer.bot"],
+  "bot.address": ["Endereço do WebSocket Server (neste computador)", "WebSocket Server address (on this computer)"],
+  "bot.password": ["Senha do WebSocket Server (se houver)", "WebSocket Server password (if any)"],
+  "bot.passwordStored": ["guardada; deixe vazio para manter", "stored; leave empty to keep it"],
+  "bot.permissions": ["O que as ações do Streamer.bot podem fazer", "What Streamer.bot actions may do"],
+  "bot.how": ["Como usar", "How to use it"],
+  "bot.step1": ["No Streamer.bot, em Servers/Clients > WebSocket Server, inicie o servidor. O padrão é 127.0.0.1:8080.", "In Streamer.bot, under Servers/Clients > WebSocket Server, start the server. The default is 127.0.0.1:8080."],
+  "bot.step2": ["Comandos: crie uma ação com o nome “LDC delay.set 60”, “LDC delay.toggle”, “LDC delay.preset Ranked” ou “LDC protection.enable”. Não precisa de sub-ação: basta ela ser executada.", "Commands: create an action named “LDC delay.set 60”, “LDC delay.toggle”, “LDC delay.preset Ranked” or “LDC protection.enable”. It needs no sub-action: it only has to run."],
+  "bot.step3": ["Estado: uma ação chamada “LDC state” é executada a cada mudança, com os argumentos %ldcMode%, %ldcDelay% e %ldcProtection%.", "State: an action named “LDC state” runs on every change, with the arguments %ldcMode%, %ldcDelay% and %ldcProtection%."],
+  "bot.step4": ["Atenção: não ligue essas ações a comandos de chat ou resgates que qualquer espectador possa usar.", "Careful: do not attach these actions to chat commands or redemptions any viewer can use."],
+  "bot.save": ["Salvar conexão", "Save connection"],
+  "bot.off": ["Desligado.", "Off."],
+  "bot.connected": ["Conectado ao Streamer.bot.", "Connected to Streamer.bot."],
+  "bot.disconnected": ["Sem conexão.", "Not connected."],
+  "chat.sourcesHelp": ["O aplicativo não se conecta sozinho às plataformas. Ligue o Streamer.bot em Configurações: o chat das contas já conectadas nele (Twitch, YouTube e Kick) aparece aqui. Outras ferramentas podem enviar mensagens com uma integração de permissão Chat. Nada do chat é gravado em disco.", "The application does not connect to the platforms by itself. Connect Streamer.bot in Settings: the chat of the accounts signed in there (Twitch, YouTube and Kick) appears here. Other tools can send messages with an integration holding the Chat permission. Nothing of the chat is written to disk."],
+});

@@ -306,6 +306,7 @@ func run(o options) error {
 	go controller.Sample(ctx)
 	go controller.Supervise(ctx)
 	go controller.RunOBS(ctx)
+	go controller.RunStreamerbot(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
 	// integration credentials live in their own file, outside the settings, so

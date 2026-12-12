@@ -19,6 +19,34 @@ the Stream Deck application or hardware.
 
 ## Streamer.bot
 
+### Connection, without code
+
+In Streamer.bot start *Servers/Clients > WebSocket Server*. In the application,
+*Settings > Streamer.bot*: tick **Connect**, keep `127.0.0.1:8080` unless you
+changed it, type the password if you set one (it is kept in the Windows
+Credential Manager), choose the permissions and save. The connection is only
+made to this computer.
+
+- **Chat**: the Twitch, YouTube and Kick accounts already signed in to
+  Streamer.bot appear in the unified chat, once the chat is turned on.
+- **Commands**: an action whose *name* is `LDC <command> [value]` runs that
+  command whenever the action runs: `LDC delay.set 60`, `LDC delay.toggle`,
+  `LDC delay.preset Ranked`, `LDC protection.enable`. Only the ticked
+  permissions work; the default is none that changes anything. More than 10
+  commands in 10 seconds are ignored.
+- **State**: with *Read* ticked, an action named `LDC state`, if you create it,
+  runs on each change with `ldcMode`, `ldcDelay`, `ldcProtection`,
+  `ldcObsVideo`, `ldcBroadcasting`, `ldcDestinations`,
+  `ldcDestinationsConnected` and `ldcPresets`.
+
+Anyone who can run a `LDC …` action controls the delay: do not attach one to a
+chat command or redemption viewers can use.
+
+This follows Streamer.bot's documented WebSocket protocol and is tested against a
+simulated server; it has **not** been tried with Streamer.bot itself.
+
+### C# snippets (alternative)
+
 The snippets are in the `streamerbot` folder next to the application. They are
 compiled and run against the application in the tests, with Streamer.bot itself
 replaced by a stub: they have **not** been tried inside Streamer.bot.
@@ -81,7 +109,14 @@ tecla, aperte **Parear** e autorize o código no aplicativo. Requer Stream Deck
 7.1 ou mais novo. Testado apenas com o software do Stream Deck simulado; ainda
 não foi testado no aplicativo da Elgato nem em hardware.
 
-**Streamer.bot**: crie uma integração do tipo Streamer.bot, guarde a credencial
+**Streamer.bot (sem código)**: inicie o *WebSocket Server* no Streamer.bot e, no
+aplicativo, em *Configurações > Streamer.bot*, ligue a conexão e marque as
+permissões. O chat da Twitch, YouTube e Kick conectados nele aparece no chat
+unificado; uma ação chamada `LDC delay.set 60` (ou `LDC protection.enable`)
+executa o comando; uma ação `LDC state` recebe o estado. Não ligue essas ações a
+comandos que espectadores possam usar. Testado apenas com um servidor simulado.
+
+**Streamer.bot (trechos C#, alternativa)**: crie uma integração do tipo Streamer.bot, guarde a credencial
 na variável global persistente `ldcToken` e use os trechos da pasta
 `streamerbot` em *Execute C# Code*: `ldc-command.cs` (argumento `ldcCommand`) e
 `ldc-chat.cs` (argumentos `ldcPlatform`, `ldcAuthor`, `ldcText`). Os trechos são

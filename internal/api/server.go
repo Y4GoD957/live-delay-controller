@@ -139,6 +139,8 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/autostart", s.autostart)
 	api.HandleFunc("PUT /api/autostart", s.setAutostart)
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
+	api.HandleFunc("GET /api/streamerbot", s.get(func() any { return c.Streamerbot() }))
+	api.HandleFunc("PUT /api/streamerbot", s.setStreamerbot)
 	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
 	api.HandleFunc("PUT /api/obs", s.setOBS)
 	api.HandleFunc("GET /api/obs/install", s.get(func() any {
@@ -379,6 +381,23 @@ func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.control.Settings())
+}
+
+func (s *server) setStreamerbot(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.Streamerbot() // omitted fields keep their value
+	scopes := settings.Scopes
+	settings.Scopes = nil // decoding must not write into the stored slice
+	if !decode(w, r, &settings) {
+		return
+	}
+	if settings.Scopes == nil {
+		settings.Scopes = scopes
+	}
+	if err := s.control.SetStreamerbot(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.Streamerbot())
 }
 
 func (s *server) setOBS(w http.ResponseWriter, r *http.Request) {

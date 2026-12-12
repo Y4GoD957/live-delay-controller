@@ -25,6 +25,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
+	"github.com/Y4GoD957/live-delay-controller/internal/streamerbot"
 	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
@@ -49,6 +50,10 @@ type Controller struct {
 	window   windowChannel
 	commands commandSet
 	chat     *chat.Hub
+
+	bot         *streamerbot.Client
+	botRevision string
+	botRecent   []time.Time
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -99,6 +104,10 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 	c.obs = obs.New(c.sceneChanged, p.Logger)
 	c.chat = chat.New(config.ChatPlatforms)
 	c.chat.Configure(cfg.Chat.Enabled, cfg.Chat.History)
+	c.bot = c.newStreamerbot()
+	if err := c.connectStreamerbot(); err != nil {
+		return nil, err
+	}
 	if err := c.connectOBS(); err != nil {
 		return nil, err
 	}

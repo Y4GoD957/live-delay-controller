@@ -119,6 +119,14 @@ catalog for it, so a credential without `sensitive` cannot go live, drop protect
 or lower the delay protection holds, whatever the request body says. **Storage:** credentials are kept (as hashes, with name, type, scopes, creation and last use) in `integrations.json` beside the settings, written atomically; they are not part of the settings, backups, exports or diagnostics. A damaged file is moved aside as `.damaged` and every credential is refused until new ones are issued. Manage them in Settings > Integrations (or `GET/POST /api/integrations`, `POST /api/integrations/{id}/rotate`, `DELETE /api/integrations/{id}`), which only the window's own token can reach; the `sensitive` scope needs `confirmSensitive` in the request. The file's permissions follow the user's profile folder on Windows (the 0600 mode is not enforced there). A malicious process of the same user that can read
 the window's token is not stopped by this.
 
+## Streamer.bot connection
+
+`GET/PUT /api/streamerbot` (window token only) holds `enabled`, `address`
+(loopback), `scopes` and, on GET, `hasPassword` and `status`. On PUT,
+`password` replaces the stored one (`forgetPassword` removes it) and granting
+`sensitive` needs `confirmSensitive`. The application is the client; see
+[integrations](integrations.md).
+
 ## Pairing
 
 A plugin asks for its own credential instead of having one pasted into it:

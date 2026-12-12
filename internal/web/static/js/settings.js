@@ -114,6 +114,7 @@ PAGES.settings = {
   async load() {
     if ($("s-dirty").hidden) await loadSettings();
     if (typeof loadIntegrations === "function") await loadIntegrations();
+    await loadStreamerbot();
   },
 };
 
