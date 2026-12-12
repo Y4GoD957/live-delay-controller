@@ -43,6 +43,10 @@ type Facts struct {
 	OBSFound, OBSWebSocketEnabled, OBSConnected bool
 	OBSVersion, OBSError                        string
 	OBSStreamDelay                              bool
+	// OBSStreaming is OBS's own streaming; OBSOtherOutputs are the further
+	// outputs that send around this application.
+	OBSStreaming    bool
+	OBSOtherOutputs []string
 
 	Publishing      bool
 	IngestAddress   string
@@ -98,6 +102,13 @@ func Run(f Facts) []Check {
 
 	if f.OBSConnected && f.OBSStreamDelay {
 		add("obsDelay", Warning, "on")
+	}
+	switch {
+	case !f.OBSConnected:
+	case len(f.OBSOtherOutputs) > 0:
+		add("obsOutputs", Problem, "bypass", "names", strings.Join(f.OBSOtherOutputs, ", "))
+	case f.OBSStreaming && !f.Publishing:
+		add("obsOutputs", Problem, "elsewhere")
 	}
 
 	add("port", OK, "listening", "address", f.IngestAddress)

@@ -794,3 +794,11 @@ Object.assign(MESSAGES, {
   "pairing.approved": ["Integração autorizada.", "Integration authorized."],
   "pairing.waiting": ["Há um pedido de pareamento em Configurações > Integrações.", "A pairing request is waiting in Settings > Integrations."],
 });
+Object.assign(MESSAGES, {
+  "banner.bypass": ["O OBS está transmitindo por outra saída ({names}), sem passar pelo delay nem pela proteção.", "OBS is streaming through another output ({names}), around the delay and the protection."],
+  "diag.obsOutputs": ["Saídas do OBS", "OBS outputs"],
+  "diag.obsOutputs.bypass": ["Há saídas transmitindo sem passar por este aplicativo: {names}.", "Outputs are streaming around this application: {names}."],
+  "diag.obsOutputs.bypass.fix": ["Pare essas saídas no OBS ou no plugin e cadastre os destinos em Plataformas.", "Stop those outputs in OBS or in the plugin and add the destinations under Platforms."],
+  "diag.obsOutputs.elsewhere": ["O OBS está transmitindo, mas não para este aplicativo.", "OBS is streaming, but not to this application."],
+  "diag.obsOutputs.elsewhere.fix": ["No OBS, em Configurações > Transmissão, use o servidor e a chave mostrados em OBS Studio aqui.", "In OBS, under Settings > Stream, use the server and key shown on the OBS Studio page here."],
+});

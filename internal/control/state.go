@@ -33,16 +33,18 @@ type Destination struct {
 // holds no address, key or chat content, and only values that change when
 // something happened, so that its revision is stable.
 type IntegrationState struct {
-	Version          int           `json:"version"`
-	Mode             string        `json:"mode"`
-	RequestedSeconds float64       `json:"requestedSeconds"`
-	Protection       string        `json:"protection"`
-	Covering         bool          `json:"covering"`
-	OBSVideo         bool          `json:"obsVideo"` // video is arriving
-	OBSConnected     bool          `json:"obsConnected"`
-	Broadcasting     bool          `json:"broadcasting"`
-	Destinations     []Destination `json:"destinations"`
-	Presets          []PresetView  `json:"presets"`
+	Version          int     `json:"version"`
+	Mode             string  `json:"mode"`
+	RequestedSeconds float64 `json:"requestedSeconds"`
+	Protection       string  `json:"protection"`
+	Covering         bool    `json:"covering"`
+	OBSVideo         bool    `json:"obsVideo"` // video is arriving
+	OBSConnected     bool    `json:"obsConnected"`
+	Broadcasting     bool    `json:"broadcasting"`
+	// BypassOutputs counts OBS outputs that send video around this application.
+	BypassOutputs int           `json:"bypassOutputs"`
+	Destinations  []Destination `json:"destinations"`
+	Presets       []PresetView  `json:"presets"`
 }
 
 func modeOf(d DelayStatus, publishing bool) string {
@@ -78,6 +80,11 @@ func (c *Controller) State() (IntegrationState, string) {
 		Protection: d.Protection, Covering: d.Covering, OBSVideo: publishing,
 		OBSConnected: c.obs.Status().Connected, Broadcasting: c.Broadcasting(),
 		Destinations: []Destination{}, Presets: c.Presets(),
+	}
+	s.BypassOutputs = len(c.obs.Status().OtherOutputs)
+	// never report protection as complete while video leaves around it
+	if s.BypassOutputs > 0 && s.Mode == ModeProtected {
+		s.Mode = ModeDegraded
 	}
 	for _, p := range c.PlatformStatuses() {
 		s.Destinations = append(s.Destinations, Destination{ID: p.ID, Name: p.Name, Enabled: p.Enabled, State: p.State})
