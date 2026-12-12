@@ -310,7 +310,7 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 			return Frame{}, false
 		}
 		_, frame := e.buf.Source() // averaged, so exact enough to count frames
-		e.timeline.rebase(p, now, frame)
+		e.timeline.rebase(p, now, frame, e.buf.PreciseFrame())
 		e.needKey = false
 		e.cutDTS = p.DTS
 		e.session = p.Session

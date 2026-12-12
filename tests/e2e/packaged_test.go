@@ -318,6 +318,10 @@ func TestPackagedBroadcast(t *testing.T) {
 	if sessions, closed, _ := rec.snapshot(); sessions != 1 || closed != 0 {
 		t.Errorf("destination saw %d sessions, %d closed", sessions, closed)
 	}
+	// OBS's own stream must never be reported as going around the delay
+	if len(st.OBS.OtherOutputs) != 0 {
+		t.Errorf("OBS outputs reported as bypassing: %q", st.OBS.OtherOutputs)
+	}
 	m := st.Metrics
 	t.Logf("application: %.1f%% of one processor, %d MB private, %d MB peak working set",
 		m.CPUPercent, m.PrivateBytes>>20, m.PeakMemoryBytes>>20)

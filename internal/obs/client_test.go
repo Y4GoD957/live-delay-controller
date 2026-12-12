@@ -70,6 +70,12 @@ func fakeOBS(t *testing.T, requests chan<- string, scene <-chan string) string {
 				"GetStreamStatus":     map[string]any{"outputActive": true},
 				"GetProfileParameter": map[string]any{"parameterValue": "true"},
 				"GetRecordStatus":     map[string]any{"outputActive": false},
+				"GetOutputList": map[string]any{"outputs": []any{
+					map[string]any{"outputName": "adv_stream", "outputKind": "rtmp_output", "outputActive": true},
+					map[string]any{"outputName": "adv_file_output", "outputKind": "ffmpeg_muxer", "outputActive": true},
+					map[string]any{"outputName": "Second platform", "outputKind": "rtmp_output", "outputActive": true},
+					map[string]any{"outputName": "idle one", "outputKind": "rtmp_output", "outputActive": false},
+				}},
 				"GetSceneList": map[string]any{"currentProgramSceneName": "Chat",
 					"scenes": []any{map[string]string{"sceneName": "Game"}, map[string]string{"sceneName": "Chat"}}},
 			}[m.Data.Type]
@@ -123,6 +129,11 @@ func TestFollowsOBSAndOnlyReads(t *testing.T) {
 	st = waitFor(t, c, func(s Status) bool { return s.Connected && s.Streaming && s.Version != "" && s.Scene != "" })
 	if st.Scene != "Chat" || strings.Join(st.Scenes, ",") != "Chat,Game" || st.Recording {
 		t.Errorf("status = %+v", st)
+	}
+	// neither OBS's own stream, a recording nor an idle output counts
+	st = waitFor(t, c, func(s Status) bool { return len(s.OtherOutputs) > 0 })
+	if strings.Join(st.OtherOutputs, ",") != "Second platform" {
+		t.Errorf("other outputs = %q", st.OtherOutputs)
 	}
 
 	scene <- "Game"

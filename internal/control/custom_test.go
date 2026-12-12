@@ -1,0 +1,120 @@
+package control
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
+)
+
+func TestPresetsKeepTheirIdentity(t *testing.T) {
+	c, _, _ := newController(t)
+	s := c.Settings()
+	s.PresetList = []config.Preset{{ID: "ranked", Name: "Ranked", Seconds: 90}, {ID: "short", Name: "Short", Seconds: 15}}
+	if err := c.SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Settings().Presets; len(got) != 2 || got[0] != 15 || got[1] != 90 {
+		t.Fatalf("stepping order: %v", got)
+	}
+	if err := c.Execute("delay.preset", Args{"preset": "ranked"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Delay().RequestedSeconds; got != 90 {
+		t.Fatalf("delay %v", got)
+	}
+	if err := c.Execute("delay.preset", Args{"preset": "short"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Execute("delay.preset", Args{"preset": "gone"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unknown preset: %v", err)
+	}
+	// a client that edits only the plain delays keeps the names that still match
+	s = c.Settings()
+	s.Presets = []int{15, 45}
+	if err := c.SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Settings().PresetList; len(got) != 2 || got[0].ID != "short" || got[1].Seconds != 45 {
+		t.Fatalf("legacy edit: %+v", got)
+	}
+}
+
+func TestProtectionCannotBeSteppedOrPresetDown(t *testing.T) {
+	c, _, _ := newController(t)
+	if err := c.Protect(60 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	for _, try := range []struct {
+		id   string
+		args Args
+	}{{"delay.decrease", nil}, {"delay.decrease", Args{"seconds": float64(10)}}, {"delay.preset", Args{"preset": "p15"}}} {
+		if err := c.ExecuteExternal(try.id, try.args); !errors.Is(err, ErrForbidden) {
+			t.Errorf("%s %v under protection: %v", try.id, try.args, err)
+		}
+	}
+	if err := c.ExecuteExternal("delay.increase", Args{"seconds": float64(5)}); err != nil {
+		t.Fatal(err)
+	}
+	if d := c.Delay(); d.RequestedSeconds != 65 || d.Protection == "disabled" {
+		t.Fatalf("after increase: %+v", d)
+	}
+}
+
+func TestProfilesNeverCopyTheRightToRemoveProtection(t *testing.T) {
+	c, _, _ := newController(t)
+	s := c.Settings()
+	s.Hotkeys = []config.Hotkey{{Keys: "Ctrl+Alt+F1", Action: "protectOff", Confirmed: true}}
+	if err := c.SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	first := c.Settings().ActiveHotkeyProfile
+	got, err := c.Profiles(ProfileRequest{Action: "duplicate", ID: first, Name: "Copy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.HotkeyProfiles) != 2 || got.ActiveHotkeyProfile == first || got.Hotkeys[0].Confirmed {
+		t.Fatalf("copy: %+v", got)
+	}
+	got, err = c.Profiles(ProfileRequest{Action: "activate", ID: first})
+	if err != nil || !got.Hotkeys[0].Confirmed {
+		t.Fatalf("original changed: %+v %v", got.Hotkeys, err)
+	}
+	if got, err = c.Profiles(ProfileRequest{Action: "delete", ID: first}); err != nil || len(got.HotkeyProfiles) != 1 {
+		t.Fatalf("delete: %+v %v", got, err)
+	}
+	if _, err := c.Profiles(ProfileRequest{Action: "delete", ID: got.ActiveHotkeyProfile}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("last profile deleted: %v", err)
+	}
+}
+
+func TestThemesAcceptOnlyColors(t *testing.T) {
+	c, _, _ := newController(t)
+	for _, colors := range []map[string]string{
+		{"accent": "red"}, {"accent": "#12345"}, {"accent": "url(https://example.com/x)"}, {"font": "#123456"},
+		{"accent": "#123456;} body{display:none"},
+	} {
+		s := c.Settings()
+		s.Themes = []config.Theme{{ID: "mine", Name: "Mine", Base: "dark", Colors: colors}}
+		s.ActiveTheme = "mine"
+		if err := c.SetSettings(s); !errors.Is(err, ErrInvalid) {
+			t.Errorf("accepted %v: %v", colors, err)
+		}
+	}
+}
+
+func TestDestinationCannotBeTheLocalIngest(t *testing.T) {
+	for url, loops := range map[string]bool{
+		"rtmp://127.0.0.1:1935/live": true,
+		"rtmp://localhost/live":      true,
+		"rtmp://[::1]:1935/live":     true,
+		"rtmp://127.0.0.1:1936/live": false,
+		"rtmp://example.com/live":    false,
+		"rtmps://127.0.0.1/live":     false,
+	} {
+		if pointsAt(url, "127.0.0.1:1935") != loops {
+			t.Errorf("%s: loop = %v, want %v", url, !loops, loops)
+		}
+	}
+}

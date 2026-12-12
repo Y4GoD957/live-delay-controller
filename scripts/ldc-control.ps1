@@ -8,19 +8,23 @@ ldc-control.ps1 enable 60
 ldc-control.ps1 disable
 ldc-control.ps1 protect 120
 ldc-control.ps1 set 45
+ldc-control.ps1 preset 60
+ldc-control.ps1 preset -Preset Ranked
 ldc-control.ps1 destinations
 
 .NOTES
 Queries: status (everything about the delay), delay (seconds on air now),
-protection (state), streaming and destinations.
+protection (state), state (the integration state), streaming and destinations.
+A preset is chosen by name with -Preset, or as the first preset of a duration.
 #>
 param(
     [Parameter(Mandatory)]
     [ValidateSet('enable', 'set', 'disable', 'toggle', 'increase', 'decrease', 'protect', 'unprotect', 'toggle-protection',
-        'status', 'delay', 'protection', 'streaming', 'destinations')]
+        'preset', 'show', 'hide', 'status', 'state', 'delay', 'protection', 'streaming', 'destinations')]
     [string]$Action,
     [ValidateRange(0, 3600)]
-    [int]$Seconds = 0
+    [int]$Seconds = 0,
+    [string]$Preset
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,6 +41,7 @@ function Get-Api($path) { Invoke-RestMethod "$base/api/$path" -Headers $headers 
 
 switch ($Action) {
     'status' { Get-Api delay; return }
+    'state' { (Get-Api integration/state).state; return }
     'delay' { (Get-Api delay).appliedSeconds; return }
     'protection' { (Get-Api delay).protection; return }
     'streaming' {
@@ -45,6 +50,20 @@ switch ($Action) {
         return
     }
     'destinations' { (Get-Api platforms) | Select-Object name, enabled, state, lastError; return }
+}
+
+if ($Action -in 'preset', 'show', 'hide') {
+    $command = @{ preset = 'delay.preset'; show = 'window.show'; hide = 'window.hide' }[$Action]
+    $body = @{}
+    if ($Action -eq 'preset') {
+        if (-not $Preset) {
+            $Preset = (Get-Api presets).presets | Where-Object seconds -EQ $Seconds | Select-Object -First 1 -ExpandProperty id
+        }
+        if (-not $Preset) { throw 'no such preset: give -Preset with its name, or the seconds of one' }
+        $body.preset = $Preset
+    }
+    Invoke-RestMethod -Method Post -Uri "$base/api/commands/$command" -Headers $headers -Body ($body | ConvertTo-Json)
+    return
 }
 
 $route = @{

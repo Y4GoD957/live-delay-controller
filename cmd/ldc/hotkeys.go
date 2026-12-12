@@ -71,53 +71,6 @@ func (s *shortcuts) apply(keys []config.Hotkey) []string {
 	return problems
 }
 
-// commandFor maps a stored shortcut to a command of the shared catalog. The
-// stored names are older than the catalog and stay valid.
-func commandFor(h config.Hotkey) (id string, args control.Args, ok bool) {
-	seconds := control.Args{}
-	if h.Seconds > 0 {
-		seconds["seconds"] = float64(h.Seconds)
-	}
-	switch h.Action {
-	case "enable":
-		return "delay.enable", seconds, true
-	case "disable":
-		return "delay.live", nil, true
-	case "toggle":
-		return "delay.toggle", nil, true
-	case "increase":
-		return "delay.increase", nil, true
-	case "decrease":
-		return "delay.decrease", nil, true
-	case "protect":
-		// the old toggle could also remove protection: it only arms it until the
-		// user confirms it in the settings
-		if h.Confirmed {
-			return "protection.toggle", nil, true
-		}
-		return "protection.enable", seconds, true
-	case "protectOn":
-		return "protection.enable", seconds, true
-	case "protectOff":
-		return "protection.disable", nil, true
-	case "openWindow":
-		return "window.show", nil, true
-	case "openSettings":
-		return "window.navigate", control.Args{"page": "settings"}, true
-	case "openDiagnostics":
-		return "window.navigate", control.Args{"page": "diagnostics"}, true
-	case "toggleCompact":
-		return "window.compact", control.Args{"mode": "toggle"}, true
-	case "toggleOnTop":
-		return "window.onTop", control.Args{"mode": "toggle"}, true
-	case "hideWindow":
-		return "window.hide", nil, true
-	case "toggleWindow":
-		return "window.toggle", nil, true
-	}
-	return "", nil, false
-}
-
 // registerDesktopCommands adds the commands that need this process: they start,
 // show or hide the window, which the controller cannot do. The ones that move an
 // open window replace the built-ins so a closed window is started instead of
@@ -140,7 +93,8 @@ func (s *shortcuts) registerDesktopCommands() {
 		}
 		return openWindow(s.configPath, "")
 	})
-	c.Register(control.CommandInfo{ID: "window.navigate", Risk: control.RiskNone, Params: page, Shortcuts: []control.Shortcut{{Action: "openSettings"}, {Action: "openDiagnostics"}}}, func(a control.Args) error {
+	c.Register(control.CommandInfo{ID: "window.navigate", Risk: control.RiskNone, Params: page, Shortcuts: []control.Shortcut{{Action: "openSettings"}, {Action: "openDiagnostics"}, {Action: "openOverview"},
+		{Action: "openAlerts"}, {Action: "openIntegrations"}, {Action: "openChat"}, {Action: "openTransition"}, {Action: "openPlatforms"}}}, func(a control.Args) error {
 		p, _ := a["page"].(string)
 		return s.window(control.WindowCommand{Action: "navigate", Page: p})
 	})
@@ -165,7 +119,7 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 	c := s.controller
 	s.desktopCommands.Do(s.registerDesktopCommands)
 	for _, h := range keys {
-		if h.Keys == "" || h.Disabled {
+		if h.Keys == "" || h.Disabled || h.Scope == config.ScopeApp {
 			continue
 		}
 		combo, err := hotkeys.Parse(h.Keys)
@@ -174,15 +128,8 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			continue
 		}
 
-		id, args, ok := commandFor(h)
-		if !ok {
+		if _, _, ok := control.CommandFor(h); !ok {
 			continue // rejected by settings validation
-		}
-		action := func() error {
-			if id == "protection.disable" && !h.Confirmed {
-				return fmt.Errorf("%w: confirm this shortcut in the settings to let it remove protection", control.ErrForbidden)
-			}
-			return c.ExecuteAllowing(id, args, h.Confirmed)
 		}
 
 		var last time.Time
@@ -201,7 +148,7 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 					desktop.Beep()
 					return
 				}
-				if err := action(); err != nil {
+				if err := c.RunShortcut(h); err != nil {
 					s.log.Warn("hotkey failed", "keys", h.Keys, "error", err)
 					return
 				}

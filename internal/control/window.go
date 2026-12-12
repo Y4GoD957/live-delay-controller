@@ -32,7 +32,8 @@ type WindowCommand struct {
 
 // WindowPages are the pages a navigation command may name.
 var WindowPages = []string{"overview", "delay", "protection", "platforms", "obs", "transition",
-	"hotkeys", "performance", "diagnostics", "logs", "settings", "about", "compact"}
+	"hotkeys", "performance", "diagnostics", "logs", "settings", "about", "compact",
+	"alerts", "integrations", "chat", "appearance"}
 
 var windowActions = map[string]bool{"navigate": true, "compact": true, "onTop": true}
 
@@ -189,4 +190,12 @@ func (w *windowChannel) close() {
 		w.closed = true
 		close(w.closing)
 	}
+}
+
+// ShuttingDown reports that the application is closing, so that requests waiting
+// for something to change return now.
+func (c *Controller) ShuttingDown() bool {
+	c.window.mu.Lock()
+	defer c.window.mu.Unlock()
+	return c.window.closed
 }

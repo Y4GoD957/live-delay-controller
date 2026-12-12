@@ -42,7 +42,7 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 - Interface: not tried with a screen reader, nor on the native window at display
   scales above 100%; the interface tests do not run in CI.
 - Hotkeys: not tried inside a game.
-- Stream Deck and Streamer.bot: script tested, not with the products.
+- Stream Deck and Streamer.bot: tested with simulations, not with the products.
 - Windows notifications and start with Windows after a real sign-in: not observed.
 
 ## Now: product maturity
@@ -76,13 +76,19 @@ item is done only when the validation in the last column has actually happened.
 - Display scaling and screen reader checks on the native window: not done.
 - Code signing: needs a paid certificate.
 
-## Requested, not started
+## Optional integrations and personalization (unreleased)
 
-Optional integrations and personalization, after #48 and #24 (details in
-[checkpoint](docs/checkpoint.md)): Elgato Stream Deck plugin with state feedback,
-Aitum Multistream routing (#10), read-only unified chat, hotkey actions and
-profiles, delay presets, custom themes, a Streamer.bot contract on the local API.
-Each is optional; none is validated against a real platform or device.
+| Item | Level | Missing |
+|------|-------|---------|
+| Output frame grid fix (#48) | Local, live decoder | soaks of the fixed build |
+| Delay presets, shortcut profiles, themes | Local (browser) | physical keyboard, display scaling |
+| Stream Deck plugin | Simulated Stream Deck | Stream Deck software and hardware |
+| Streamer.bot snippets | Stubbed Streamer.bot | Streamer.bot itself |
+| Warning for OBS outputs around the delay (#10) | Simulated OBS | a real multistream plugin |
+| Unified chat | Simulated messages | platform adapters need an application registration with each platform, which has not been authorized |
+
+Aitum outputs cannot be delayed from outside OBS; see
+[multistream plugins](docs/multistream-plugins.md).
 
 ## Later
 
@@ -91,7 +97,7 @@ Each is optional; none is validated against a real platform or device.
 - Lossy encoding for photographs, animation and video on the transition screen;
   sound formats other than AAC and a volume control
 - Gradual accumulation and catch-up (needs transcoding), HEVC/AV1, native OBS
-  dock, Stream Deck plugin, Linux and macOS
+  dock, Linux and macOS
 
 ## Known limitations
 

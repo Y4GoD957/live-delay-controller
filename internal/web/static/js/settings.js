@@ -5,6 +5,9 @@
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 function applyTheme(theme) {
+  // a user theme decides between dark and light by its base
+  const custom = settings && settings.themes && settings.themes.find((x) => x.id === settings.activeTheme);
+  if (custom) theme = custom.base;
   const resolved = theme === "system" ? (systemDark.matches ? "dark" : "light") : theme || "dark";
   if (document.documentElement.dataset.theme === resolved) return;
   document.documentElement.dataset.theme = resolved;
@@ -48,6 +51,8 @@ function settingsBody() {
   };
   for (const [id, name] of Object.entries(CHECKS)) body.interface[name] = $(id).checked;
   for (const [id, name] of Object.entries(NUMBERS)) body[name] = Number($(id).value);
+  // choosing a built-in appearance here leaves the user's theme
+  if (body.interface.theme !== settings.interface.theme) Object.assign(body, { themes: settings.themes, activeTheme: "" });
   return body;
 }
 

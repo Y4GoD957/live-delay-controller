@@ -192,8 +192,11 @@ function renderShell() {
 
   const warning = delay.warning ? t(delay.warning) : "";
   const held = status.outputsHeld && !outputsRunning && ingest.publishing ? t("banner.held") : "";
-  const message = actionError ? t("error.command") + " " + actionError : warning || ingest.lastError || held;
-  $("banner").dataset.tone = actionError || warning || ingest.lastError ? "bad" : "warn";
+  // video leaving OBS around this application is not delayed or protected
+  const others = status.obs.otherOutputs || [];
+  const bypass = others.length ? fill("banner.bypass", { names: others.join(", ") }) : "";
+  const message = actionError ? t("error.command") + " " + actionError : bypass || warning || ingest.lastError || held;
+  $("banner").dataset.tone = actionError || bypass || warning || ingest.lastError ? "bad" : "warn";
   text("banner", message);
   $("banner").hidden = !message;
 }
@@ -248,5 +251,6 @@ async function loadPreferences() {
   language = settings.interface.language;
   applyTheme(settings.interface.theme);
   translate();
+  if (typeof applyColors === "function") applyColors();
   if (currentPage) $("page-title").textContent = t("nav." + currentPage);
 }

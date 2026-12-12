@@ -10,12 +10,15 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"net"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
+	"github.com/Y4GoD957/live-delay-controller/internal/chat"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"github.com/Y4GoD957/live-delay-controller/internal/obs"
@@ -45,6 +48,7 @@ type Controller struct {
 	started  time.Time
 	window   windowChannel
 	commands commandSet
+	chat     *chat.Hub
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -80,6 +84,10 @@ type rates struct {
 // New loads the stored destinations into the pipeline. A platform whose stream
 // key is missing is loaded with an empty key.
 func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (*Controller, error) {
+	cfg.Normalize()
+	if cfg.Chat.History == 0 {
+		cfg.Chat = config.DefaultChat()
+	}
 	c := &Controller{
 		pipeline: p,
 		secrets:  store,
@@ -89,6 +97,8 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
 	}
 	c.obs = obs.New(c.sceneChanged, p.Logger)
+	c.chat = chat.New(config.ChatPlatforms)
+	c.chat.Configure(cfg.Chat.Enabled, cfg.Chat.History)
 	if err := c.connectOBS(); err != nil {
 		return nil, err
 	}
@@ -367,6 +377,10 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 		return config.Platform{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 
+	if pointsAt(p.URL, c.cfg.IngestAddress) {
+		return config.Platform{}, fmt.Errorf("%w: this destination is the application's own ingest, which would loop the stream", ErrInvalid)
+	}
+
 	next := c.cfg
 	next.Platforms = slices.Clone(c.cfg.Platforms)
 	if create {
@@ -453,4 +467,20 @@ func (c *Controller) sample(now time.Time) {
 	}
 	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
 	c.stats.runtime = rt
+}
+
+// pointsAt reports whether a destination URL is the local address given.
+func pointsAt(destination, address string) bool {
+	u, err := url.Parse(destination)
+	_, port, errAddress := net.SplitHostPort(address)
+	if err != nil || errAddress != nil {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	local := strings.EqualFold(u.Hostname(), "localhost") || ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
+	at := u.Port()
+	if at == "" && u.Scheme == "rtmp" {
+		at = "1935"
+	}
+	return local && at == port
 }

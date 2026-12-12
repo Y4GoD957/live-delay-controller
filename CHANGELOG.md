@@ -5,7 +5,28 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+### Fixed
+- After reconnections or delay changes, cuts could drift off the output frame
+  grid until a decoder reported non monotonic DTS (#48). Every cut now lands on
+  one grid. Long soaks of the fix are still pending.
+- The `delay.decrease` command could lower the delay that strict protection
+  holds.
+- A destination that is the application's own ingest is refused.
+
 ### Added
+- Named delay presets: create, rename, reorder, duplicate, choose a default and
+  an increase/decrease step.
+- Shortcut profiles, application-only shortcuts and preset shortcuts; more
+  actions.
+- *Appearance*: color themes with preview, contrast warnings, import and export.
+- A read-only unified chat fed by local tools, with filters and a pop-out window.
+  It does not connect to any platform by itself.
+- Stream Deck plugin (tested only with simulated Stream Deck software), pairing
+  approved in the window, and a state endpoint for integrations.
+- Streamer.bot snippets for commands and chat (not tried inside Streamer.bot).
+- A warning when OBS streams through another output or to another place, which
+  the delay and protection do not cover.
+
 - Settings > Integrations: authorize, replace and revoke the credentials of control surfaces and tools, each with chosen permissions; they survive restarts.
 - Always on top works in any window mode, not only compact, and is remembered.
 - The shortcut editor lists its actions from the engine's command catalog.

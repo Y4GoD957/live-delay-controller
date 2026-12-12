@@ -27,6 +27,7 @@ type server struct {
 	token   string
 	extras  Extras
 	grants  *Grants
+	pairs   pairings
 }
 
 // Autostart turns starting with the operating system on and off.
@@ -96,6 +97,10 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/integrations", s.createIntegration)
 	api.HandleFunc("POST /api/integrations/{id}/rotate", s.rotateIntegration)
 	api.HandleFunc("DELETE /api/integrations/{id}", s.revokeIntegration)
+	s.customRoutes(api)
+	api.HandleFunc("GET /api/pairing", s.listPairings)
+	api.HandleFunc("POST /api/pairing/{id}/approve", s.approvePairing)
+	api.HandleFunc("DELETE /api/pairing/{id}", s.refusePairing)
 	api.HandleFunc("POST /api/window/command", s.windowCommand)
 	api.HandleFunc("POST /api/window/ack", s.windowAck)
 	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
@@ -152,6 +157,10 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
+	// asking to pair needs no credential: it grants nothing until the user
+	// approves it in the window
+	mux.HandleFunc("POST /api/pair", s.requestPairing)
+	mux.HandleFunc("GET /api/pair/{id}", s.collectPairing)
 	mux.Handle("/api/", s.authenticated(api))
 	if extras.Profiling {
 		mux.Handle("/debug/pprof/", s.authenticated(profiles()))
@@ -343,8 +352,27 @@ func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
 	settings := s.control.Settings() // omitted fields keep their value
+	// decoding into the current lists would leave fields of their elements, such
+	// as a confirmation, behind in the new ones
+	current := settings
+	settings.Hotkeys, settings.PresetList, settings.Presets, settings.Themes, settings.Chat.Colors = nil, nil, nil, nil, nil
 	if !decode(w, r, &settings) {
 		return
+	}
+	if settings.Hotkeys == nil {
+		settings.Hotkeys = current.Hotkeys
+	}
+	if settings.PresetList == nil && settings.Presets == nil {
+		settings.PresetList = current.PresetList
+	}
+	if settings.Presets == nil {
+		settings.Presets = current.Presets
+	}
+	if settings.Themes == nil {
+		settings.Themes = current.Themes
+	}
+	if settings.Chat.Colors == nil {
+		settings.Chat.Colors = current.Chat.Colors
 	}
 	if err := s.control.SetSettings(settings); err != nil {
 		fail(w, err)

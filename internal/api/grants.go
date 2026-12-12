@@ -28,9 +28,10 @@ const (
 	ScopeProtect   = "protect"   // arm protection
 	ScopeWindow    = "window"    // move and show the window
 	ScopeSensitive = "sensitive" // remove protection or go live while it holds
+	ScopeChat      = "chat"      // add messages to the unified chat, never read it
 )
 
-var allScopes = []string{ScopeRead, ScopeDelay, ScopeProtect, ScopeWindow, ScopeSensitive}
+var allScopes = []string{ScopeRead, ScopeDelay, ScopeProtect, ScopeWindow, ScopeSensitive, ScopeChat}
 
 // Types of integration, for display; they grant nothing by themselves.
 var integrationTypes = []string{"streamdeck", "streamerbot", "aitum", "chat", "other"}
@@ -323,6 +324,13 @@ func (s *server) scoped(w http.ResponseWriter, r *http.Request, g *Grant, interf
 		}
 		interfaceRoutes.ServeHTTP(w, r)
 		return
+	case route == "POST /api/chat/messages":
+		if !g.has(ScopeChat) {
+			writeError(w, http.StatusForbidden, "this credential may not send chat messages")
+			return
+		}
+		interfaceRoutes.ServeHTTP(w, r)
+		return
 	case strings.HasPrefix(r.URL.Path, "/api/commands/") && r.Method == http.MethodPost:
 		s.scopedCommand(w, r, g, strings.TrimPrefix(r.URL.Path, "/api/commands/"))
 		return
@@ -333,7 +341,8 @@ func (s *server) scoped(w http.ResponseWriter, r *http.Request, g *Grant, interf
 	writeError(w, http.StatusForbidden, "this credential may not use this route")
 }
 
-var readRoutes = []string{"/api/status", "/api/delay", "/api/buffer/status", "/api/platforms", "/api/metrics", "/api/commands"}
+var readRoutes = []string{"/api/status", "/api/delay", "/api/buffer/status", "/api/platforms", "/api/metrics", "/api/commands",
+	"/api/presets", "/api/integration/state"}
 
 func (s *server) scopedCommand(w http.ResponseWriter, r *http.Request, g *Grant, id string) {
 	need := scopeOf(id)

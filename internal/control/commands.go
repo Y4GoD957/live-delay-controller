@@ -51,6 +51,7 @@ type CommandInfo struct {
 type Shortcut struct {
 	Action  string `json:"action"`
 	Seconds bool   `json:"seconds,omitempty"`
+	Preset  bool   `json:"preset,omitempty"` // takes a preset
 }
 
 // Args are the parameters of one execution.
@@ -243,8 +244,31 @@ func (c *Controller) addBuiltins() {
 		}
 		return c.delayChange(0, a)
 	})
-	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay, Shortcuts: []Shortcut{{Action: "increase"}}}, func(Args) error { return c.Step(1) })
-	c.add(CommandInfo{ID: "delay.decrease", Risk: RiskDelay, Shortcuts: []Shortcut{{Action: "decrease"}}}, func(Args) error { return c.Step(-1) })
+	// stepping goes through the same guard as setting a delay: an unattended
+	// caller cannot step protection down
+	step := func(direction int) func(Args) error {
+		return func(a Args) error {
+			amount, err := d(a)
+			if err != nil {
+				return err
+			}
+			next, ok := c.stepTarget(direction, amount)
+			if !ok {
+				return nil
+			}
+			return c.delayChange(next, a)
+		}
+	}
+	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay, Params: seconds, Shortcuts: []Shortcut{{Action: "increase", Seconds: true}}}, step(1))
+	c.add(CommandInfo{ID: "delay.decrease", Risk: RiskDelay, Params: seconds, Shortcuts: []Shortcut{{Action: "decrease", Seconds: true}}}, step(-1))
+	c.add(CommandInfo{ID: "delay.preset", Risk: RiskDelay, Params: []Param{{Name: "preset", Kind: "text"}}, Shortcuts: []Shortcut{{Action: "preset", Preset: true}}}, func(a Args) error {
+		ref, _ := a["preset"].(string)
+		p, err := c.preset(ref)
+		if err != nil {
+			return err
+		}
+		return c.delayChange(time.Duration(p.Seconds)*time.Second, a)
+	})
 	// going live shows current gameplay: not for a shortcut bound by default
 	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "disable"}}}, func(a Args) error { return c.delayChange(0, a) })
 	c.add(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds, Shortcuts: []Shortcut{{Action: "protectOn", Seconds: true}}}, func(a Args) error {

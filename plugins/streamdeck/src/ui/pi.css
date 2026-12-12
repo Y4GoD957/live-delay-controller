@@ -1,0 +1,11 @@
+body { margin: 0; padding: 8px 12px; background: #2d2d2d; color: #d8d8d8; font: 12px "Segoe UI", system-ui, sans-serif; }
+section, form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+label { display: flex; flex-direction: column; gap: 4px; }
+input, select, button { font: inherit; color: inherit; background: #3d3d3d; border: 1px solid #5a5a5a; border-radius: 4px; padding: 4px 6px; }
+button { cursor: pointer; }
+input[type="checkbox"] { width: 16px; height: 16px; }
+.row { display: flex; gap: 8px; align-items: center; }
+#code { font-size: 14px; font-weight: 600; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 1px; }
