@@ -63,12 +63,12 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 
 		d := time.Duration(h.Seconds) * time.Second
 		action := map[string]func() error{
-			"enable":   func() error { return c.Enable(d) },
+			"enable":   func() error { return c.EnableKeeping(d) },
 			"disable":  c.Disable,
-			"toggle":   c.Toggle,
+			"toggle":   c.ToggleKeeping,
 			"protect":  c.ToggleProtection,
-			"increase": func() error { return c.Step(1) },
-			"decrease": func() error { return c.Step(-1) },
+			"increase": func() error { return c.StepKeeping(1) },
+			"decrease": func() error { return c.StepKeeping(-1) },
 		}[h.Action]
 		if action == nil {
 			continue // rejected by settings validation

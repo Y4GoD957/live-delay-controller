@@ -121,6 +121,30 @@ func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	return nil
 }
 
+// ErrWouldWeaken is returned by SetDelayKeepingProtection when the change would
+// leave protection or lower the delay it is holding.
+var ErrWouldWeaken = errors.New("would weaken protection")
+
+// SetDelayKeepingProtection is SetDelay for callers that must not weaken strict
+// protection: while it is on, only a delay at least as long as the one being
+// held is accepted. The check and the change happen under one lock, so protection
+// cannot be dropped between them.
+func (e *Engine) SetDelayKeepingProtection(d time.Duration, now time.Time) error {
+	e.mu.Lock()
+	if e.strict && d < e.requested {
+		held := e.requested
+		e.mu.Unlock()
+		return fmt.Errorf("%w: %v is below the %v held by protection", ErrWouldWeaken, d, held)
+	}
+	err := e.setDelay(d, now)
+	e.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	e.wake()
+	return nil
+}
+
 // setDelay is SetDelay with the lock held.
 func (e *Engine) setDelay(d time.Duration, now time.Time) error {
 	if d < 0 || d > e.maxDelay {

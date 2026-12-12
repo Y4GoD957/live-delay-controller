@@ -238,6 +238,11 @@ func (c *Controller) TransitionPreview(t config.Transition) ([]byte, error) {
 func (c *Controller) Step(direction int) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.step(direction, c.setDelay)
+}
+
+// step is Step with the lock held, applying the choice with set.
+func (c *Controller) step(direction int, set func(time.Duration) error) error {
 
 	status := c.pipeline.Engine.Status(time.Now())
 	next := time.Duration(-1)
@@ -253,9 +258,9 @@ func (c *Controller) Step(direction int) error {
 	}
 	switch {
 	case next >= 0:
-		return c.setDelay(next)
+		return set(next)
 	case direction < 0 && status.Protection == delay.ProtectionDisabled:
-		return c.setDelay(0)
+		return set(0)
 	}
 	return nil
 }
