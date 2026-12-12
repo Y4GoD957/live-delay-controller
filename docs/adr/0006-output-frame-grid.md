@@ -28,5 +28,18 @@ Cuts stay in phase however many there are. A change may start up to one frame
 later than before. A publisher that changes frame rate mid session gets a grid
 only when the new rate is measured. Reproduced and verified with a live FFmpeg
 decoder (242 warnings before, 0 after, `tests/e2e/reconnect_grid_test.go`).
-The slow drift of output against real time seen in the same failed soaks is a
-separate observation and is not explained by this decision.
+## The drift against real time in the same soaks
+
+Explained on 2026-12-11 and separate from the grid. Two causes added up, about
+250 ms per publisher reconnection, against a 2000 ms limit:
+
+1. **Harness.** FFmpeg `-re` sends an initial burst, so each connection began
+   with media 200 to 450 ms ahead. The soak and the long reproducer now publish
+   with `-readrate 1 -readrate_initial_burst 0.001`.
+2. **Application.** The transition screen was spliced in without waiting for a
+   whole frame of real time, leaving the output about 35 ms further ahead per
+   reconnection. The screen now starts no earlier than the clock allows
+   (`TestReconnectionsDoNotRunTheOutputAheadOfTheClock`).
+
+After both, the real-media reproducer ends 8.5 ms from real time. Long soaks on
+the fixed build are still needed before #48 is closed.

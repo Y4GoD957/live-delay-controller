@@ -4,22 +4,27 @@ Written so a later session can resume without rebuilding the history. Last updat
 2026-12-12.
 
 ## State
-- Published: v0.1.0-alpha.4 (tag at `b3536aa`). Alpha.5 is not started and no
-  release is authorized.
-- Branch `feature/complete-product-milestones`: presets, shortcut profiles,
-  themes, chat, pairing, Stream Deck plugin, Streamer.bot snippets, OBS bypass
-  warning, and the #48 fix (`3cb935e`, `0a707b8`, independently cherry-pickable).
-- **#48**: reproduced with real media and fixed (ADR 0006): 242 decoder warnings
-  before, 0 after. Alpha.4 is affected (run 48862203035: A to D passed, E and L
-  failed). Keep open until E and L pass on the fixed build. The "media away from
-  real time" drift in those runs is **not explained**.
+- Published: v0.1.0-alpha.4 (tag at `b3536aa`). No new release is authorized.
+  Its notes state the known timestamp limitation; its binaries are unchanged.
+- PR #55 (first feature batch) is merged into `develop`.
+- Branch `feature/complete-remaining`: screen splice drift fix, Streamer.bot
+  WebSocket connection, Stream Deck improvements and bundled plugin, vertical
+  video second input (ADR 0008), protection and hotkey-capture fixes,
+  credential file access lists.
+- Branch `reliability/alpha.5` (from the alpha.4 tag): media fixes only, the
+  Alpha.5 candidate. Keep it free of new features.
+- **#48**: two decoder/drift causes found and fixed (ADR 0006). Soak runs
+  48995073547 (old harness, drift violations expected) and 48999798474
+  (`reliability/alpha.5`) must be collected. Keep open until long soaks pass.
 - **#24**: not reproduced, cause unknown, no production change.
 
 ## Next
-1. Soak the fixed build: A to C, then D, E, L (`soak.yml`, application = the
-   branch or merge commit).
-2. Try the Stream Deck plugin and Streamer.bot snippets with the real products.
-3. External platforms only when the maintainer authorizes it.
+1. Collect the soak results and update #48.
+2. Alpha.5 needs: soak of the exact candidate (1 h uninterrupted, then the
+   original failure conditions), installer, portable and upgrade checks, and the
+   maintainer's go-ahead.
+3. Try Stream Deck, Streamer.bot and Aitum with the real products.
+4. External platforms only when the maintainer authorizes it.
 
 ## Historical notes
 
