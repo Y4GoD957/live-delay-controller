@@ -132,6 +132,7 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
 	api.HandleFunc("GET /api/hotkeys/test", s.get(func() any { return c.HotkeyTest() }))
 	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
+	api.HandleFunc("PUT /api/hotkeys/capture", s.setHotkeyCapture)
 	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
 	s.updateRoutes(api)
 	if extras.Diagnose != nil {
@@ -458,6 +459,17 @@ func (s *server) autostart(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, autostartBody{Supported: true, Enabled: enabled})
+}
+
+func (s *server) setHotkeyCapture(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Capturing bool `json:"capturing"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	s.control.SetHotkeyCapture(body.Capturing)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) setHotkeyTest(w http.ResponseWriter, r *http.Request) {

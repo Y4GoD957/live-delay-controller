@@ -73,6 +73,8 @@ type Controller struct {
 
 	testMu sync.Mutex
 	test   hotkeyTest
+	// capture is until when the user is recording a shortcut
+	capture time.Time
 }
 
 type rates struct {
@@ -169,7 +171,23 @@ func (c *Controller) Protect(d time.Duration) error {
 	return c.protect(d)
 }
 
+// protectKeeping is Protect for an unattended caller without the permission to
+// weaken protection: it arms or raises it, never lowers it.
+func (c *Controller) protectKeeping(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.protectWith(d, c.pipeline.Engine.ProtectKeeping); err != nil {
+		return err
+	}
+	c.armedByScene = false
+	return nil
+}
+
 func (c *Controller) protect(d time.Duration) error {
+	return c.protectWith(d, c.pipeline.Engine.Protect)
+}
+
+func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.Time) error) error {
 	status := c.pipeline.Engine.Status(time.Now())
 	if d == 0 {
 		d = status.Requested
@@ -184,7 +202,10 @@ func (c *Controller) protect(d time.Duration) error {
 	if status.Applied < d && !status.Covering {
 		c.pipeline.Outputs.Flush()
 	}
-	if err := c.pipeline.Engine.Protect(d, time.Now()); err != nil {
+	if err := arm(d, time.Now()); err != nil {
+		if errors.Is(err, delay.ErrWouldWeaken) {
+			return fmt.Errorf("%w: %v", ErrForbidden, err)
+		}
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	c.last = d

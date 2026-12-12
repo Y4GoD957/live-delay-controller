@@ -850,3 +850,7 @@ Object.assign(MESSAGES, {
 Object.assign(MESSAGES, {
   "banner.bypassVertical": ["O OBS tem outra saída ativa ({names}) e não dá para verificar o destino dela. Só está protegida a que enviar para {server}.", "OBS has another active output ({names}) and its destination cannot be checked. Only one sending to {server} is protected."],
 });
+Object.assign(MESSAGES, {
+  "presets.deletePlain": ["Excluir este preset?", "Delete this preset?"],
+  "presets.deleteIntegrations": ["Teclas do Stream Deck e ações do Streamer.bot que o usam também deixarão de funcionar.", "Stream Deck keys and Streamer.bot actions that use it will stop working too."],
+});

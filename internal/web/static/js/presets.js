@@ -29,10 +29,13 @@ function presetRow(preset) {
       addPreset({ name: name.value && name.value + " 2", seconds: Number(time.value) }, row);
     }),
     tool("profile.delete", "trash-2", async () => {
-      // say what stops working before it does
+      // say what stops working before it does; integrations keep their own
+      // reference, which cannot be listed from here
       const users = settings.hotkeyProfiles.flatMap((p) => p.hotkeys
         .filter((h) => h.action === "preset" && h.preset === preset.id && h.keys).map((h) => p.name + ": " + h.keys));
-      if (users.length && !(await confirmAction(fill("presets.deleteAsk", { list: users.join(", ") }), t("profile.delete")))) return;
+      const uses = users.length ? fill("presets.deleteAsk", { list: users.join(", ") }) : t("presets.deletePlain");
+      // a preset never saved is referenced by nothing
+      if (preset.id && !(await confirmAction(uses + " " + t("presets.deleteIntegrations"), t("profile.delete")))) return;
       row.remove();
       presetsDirty(true);
     }));

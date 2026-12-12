@@ -57,6 +57,17 @@ function hotkeyRow(hotkey) {
   const keys = element("button", { type: "button", className: "keys", title: t("hotkey.change") }, ...keycaps(combo));
   const describeKeys = () => keys.setAttribute("aria-label", t("hotkey.keys") + ": " + (combo || t("hotkey.press")));
   describeKeys();
+  // while this field records, the global shortcuts must not act
+  let renew;
+  const capturing = (on) => act("PUT", "hotkeys/capture", { capturing: on });
+  keys.addEventListener("focus", () => {
+    capturing(true);
+    renew = setInterval(() => (keys.isConnected ? capturing(true) : clearInterval(renew)), 1000);
+  });
+  keys.addEventListener("blur", () => {
+    clearInterval(renew);
+    capturing(false);
+  });
   // press the combination with the field focused; Tab and Escape keep working
   keys.addEventListener("keydown", (event) => {
     if (event.key === "Tab" || event.key === "Escape") return;

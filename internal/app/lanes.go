@@ -76,6 +76,17 @@ func (e *Engines) Protect(d time.Duration, now time.Time) error {
 	return nil
 }
 
+// ProtectKeeping arms protection in every lane, refusing what would weaken it.
+func (e *Engines) ProtectKeeping(d time.Duration, now time.Time) error {
+	if err := e.main.ProtectKeeping(d, now); err != nil {
+		return err
+	}
+	if e.second != nil {
+		return e.second.Engine.ProtectKeeping(d, now)
+	}
+	return nil
+}
+
 // Unprotect removes protection from every lane.
 func (e *Engines) Unprotect(now time.Time) {
 	e.main.Unprotect(now)
