@@ -143,7 +143,14 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 			return nil, time.Time{}
 		}
 		generator.Restart()
-		e.cover = &cover{source: newest.Config, media: generator, started: now}
+		// the screen begins only when a whole frame of real time has passed
+		// since what was sent: splicing it in at once would put the output
+		// timestamps ahead of the clock, a little more at every splice
+		started := now
+		if at := e.timeline.earliest(&media.Packet{}); at.After(started) {
+			started = at
+		}
+		e.cover = &cover{source: newest.Config, media: generator, started: started}
 		e.covers++
 		e.needKey = true
 	}
@@ -174,7 +181,8 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 				at, isAudio, offset = c.started.Add(audio), true, audio
 			}
 		}
-		if !limit.IsZero() && !at.Before(limit) {
+		// the last frame leaves a whole frame free for what follows
+		if !limit.IsZero() && !at.Before(limit.Add(-interval)) {
 			return frames, time.Time{}
 		}
 		if at.After(now) {
