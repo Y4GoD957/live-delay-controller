@@ -11,7 +11,7 @@ function catalogActions(body) {
   for (const command of body.commands || []) {
     const seconds = (command.params || []).find((param) => param.kind === "seconds");
     for (const shortcut of command.shortcuts || []) {
-      actions[shortcut.action] = { command: command.id, risk: command.risk,
+      actions[shortcut.action] = { command: command.id, risk: command.risk, preset: !!shortcut.preset,
         seconds: !!shortcut.seconds, max: seconds && seconds.max ? seconds.max : 0 };
     }
   }
@@ -80,12 +80,27 @@ function hotkeyRow(hotkey) {
   const time = element("input", { type: "number", min: 0, value: hotkey.seconds || "", placeholder: t("hotkey.default"), title: t("hotkey.secondsHelp") });
   time.setAttribute("aria-label", t("hotkey.seconds"));
   time.disabled = !hotkeyCatalog;
+  const presets = (settings && settings.presetList) || [];
+  const label = (p) => (p.name ? p.name + " (" + p.seconds + " s)" : p.seconds + " s");
+  const preset = element("select", {}, ...presets.map((p) => element("option", { value: p.id, textContent: label(p) })));
+  if (hotkey.preset && !presets.some((p) => p.id === hotkey.preset)) {
+    preset.append(element("option", { value: hotkey.preset, textContent: t("hotkey.presetGone") }));
+  }
+  if (hotkey.preset) preset.value = hotkey.preset;
+  preset.setAttribute("aria-label", t("hotkey.preset"));
+  preset.disabled = !hotkeyCatalog;
+  const scope = element("select", { title: t("hotkey.scopeHelp") },
+    ...["global", "app"].map((value) => element("option", { value, textContent: t("hotkey.scope." + value) })));
+  scope.value = hotkey.scope || "global";
+  scope.setAttribute("aria-label", t("hotkey.scope"));
+  scope.disabled = !hotkeyCatalog;
   const active = element("input", { type: "checkbox", checked: !hotkey.disabled, onchange: () => markConflicts() });
   const confirmed = element("input", { type: "checkbox", checked: !!hotkey.confirmed });
   const confirmLabel = element("label", { className: "check confirm", title: t("hotkey.risky") }, confirmed, element("span", { textContent: t("hotkey.confirm") }));
   const describe = () => {
     const info = hotkeyCatalog && hotkeyCatalog[action.value];
-    time.style.visibility = timed(action.value) ? "" : "hidden";
+    time.hidden = !timed(action.value);
+    preset.hidden = !(info && info.preset);
     if (info && info.max) time.max = info.max;
     confirmLabel.hidden = !risky(action.value);
     action.title = t("action.desc." + action.value) + (risky(action.value) ? " — " + t("hotkey.risky") : "");
@@ -102,13 +117,13 @@ function hotkeyRow(hotkey) {
   remove.disabled = !hotkeyCatalog;
   keys.disabled = !hotkeyCatalog;
   remove.setAttribute("aria-label", t("platform.remove"));
-  const row = element("div", { className: "hotkey" }, action, keys, time,
+  const row = element("div", { className: "hotkey" }, action, keys, element("span", { className: "param" }, time, preset), scope,
     element("label", { className: "check" }, active, element("span", { textContent: t("hotkey.active") })), confirmLabel, remove);
   remove.onclick = () => {
     row.remove();
     markConflicts();
   };
-  row.read = () => ({ keys: combo, action: action.value, seconds: timed(action.value) ? Number(time.value) : Number(hotkey.seconds || 0), disabled: !active.checked,
+  row.read = () => ({ scope: scope.value === "app" ? "app" : "", preset: !preset.hidden ? preset.value : "", keys: combo, action: action.value, seconds: timed(action.value) ? Number(time.value) : Number(hotkey.seconds || 0), disabled: !active.checked,
     confirmed: risky(action.value) ? confirmed.checked : !hotkeyCatalog && !!hotkey.confirmed });
   return row;
 }
@@ -161,6 +176,7 @@ async function loadHotkeys() {
   if (failed) hotkeyCatalog = null;
   $("hotkey-catalog-error").hidden = !failed;
   for (const id of ["hotkey-add", "hotkey-defaults"]) $(id).disabled = failed;
+  showProfiles();
   showHotkeys(settings.hotkeys);
   $("hotkey-save").disabled = failed || $("hotkey-save").disabled;
   await showHotkeyProblems();
@@ -184,6 +200,75 @@ $("hotkey-form").addEventListener("submit", async (event) => {
     toast(t("saved"));
     await loadHotkeys();
   }
+});
+
+// ---- profiles ----
+
+function showProfiles() {
+  $("profile-select").replaceChildren(...settings.hotkeyProfiles.map((p) => element("option", { value: p.id, textContent: p.name })));
+  $("profile-select").value = settings.activeHotkeyProfile;
+  $("profile-delete").disabled = settings.hotkeyProfiles.length < 2;
+}
+
+// askName asks for a name; null when cancelled.
+function askName(title, value = "") {
+  const dialog = $("name-dialog");
+  $("name-title").textContent = title;
+  $("name-value").value = value;
+  dialog.showModal();
+  $("name-value").select();
+  return new Promise((resolve) => {
+    const done = (result) => {
+      $("name-form").onsubmit = $("name-cancel").onclick = dialog.oncancel = null;
+      dialog.close();
+      resolve(result);
+    };
+    $("name-form").onsubmit = (event) => {
+      event.preventDefault();
+      const name = $("name-value").value.trim();
+      if (name) done(name);
+    };
+    $("name-cancel").onclick = dialog.oncancel = () => done(null);
+  });
+}
+
+async function changeProfile(body) {
+  if (await act("POST", "hotkeys/profiles", body)) await loadHotkeys();
+  else toast(actionError);
+}
+
+const activeProfile = () => settings.hotkeyProfiles.find((p) => p.id === settings.activeHotkeyProfile);
+
+$("profile-select").onchange = () => changeProfile({ action: "activate", id: $("profile-select").value });
+$("profile-new").onclick = async () => {
+  const name = await askName(t("profile.new"));
+  if (name) await changeProfile({ action: "create", name });
+};
+$("profile-rename").onclick = async () => {
+  const name = await askName(t("profile.rename"), activeProfile().name);
+  if (name) await changeProfile({ action: "rename", id: activeProfile().id, name });
+};
+$("profile-duplicate").onclick = async () => {
+  const name = await askName(t("profile.duplicate"), activeProfile().name + " 2");
+  if (name) await changeProfile({ action: "duplicate", id: activeProfile().id, name });
+};
+$("profile-delete").onclick = async () => {
+  const { id, name } = activeProfile();
+  if (await confirmAction(fill("profile.deleteAsk", { name }), t("profile.delete"))) await changeProfile({ action: "delete", id });
+};
+
+// ---- application-only shortcuts ----
+
+// They work while this window has focus, and never while the user is typing,
+// recording a shortcut or answering a dialog.
+document.addEventListener("keydown", (event) => {
+  if (event.repeat || event.defaultPrevented || !settings || document.querySelector("dialog[open]")) return;
+  const target = event.target;
+  if (target.closest("input, textarea, select, .keys, [contenteditable]")) return;
+  const keys = comboOf(event);
+  if (!keys || !settings.hotkeys.some((h) => h.scope === "app" && !h.disabled && h.keys === keys)) return;
+  event.preventDefault();
+  act("POST", "hotkeys/run", { keys }).then((ok) => ok || (actionError && toast(actionError)));
 });
 
 PAGES.hotkeys = { load: loadHotkeys };

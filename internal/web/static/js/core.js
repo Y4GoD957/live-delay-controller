@@ -248,5 +248,6 @@ async function loadPreferences() {
   language = settings.interface.language;
   applyTheme(settings.interface.theme);
   translate();
+  if (typeof applyColors === "function") applyColors();
   if (currentPage) $("page-title").textContent = t("nav." + currentPage);
 }

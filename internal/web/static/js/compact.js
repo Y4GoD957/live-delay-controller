@@ -62,7 +62,12 @@ async function followWindowCommand(st) {
   const command = st && st.windowCommand;
   if (!command || command.id <= lastWindowCommand) return;
   lastWindowCommand = command.id;
-  if (command.action === "navigate" && PAGES[command.page]) {
+  if (command.action === "navigate" && command.page === "alerts") {
+    $("alerts-panel").showPopover();
+  } else if (command.action === "navigate" && command.page === "integrations") {
+    showPage("settings");
+    $("integrations-card").scrollIntoView();
+  } else if (command.action === "navigate" && (PAGES[command.page] || document.querySelector(`.page[data-name="${command.page}"]`))) {
     showPage(command.page);
   } else if (command.action === "compact") {
     const compact = command.mode === "toggle" ? currentPage !== "compact" : command.mode === "on";

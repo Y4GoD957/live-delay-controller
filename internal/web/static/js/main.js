@@ -32,7 +32,10 @@ async function start() {
   translate();
   await refresh();
   applySidebar();
-  showPage(sessionStorage.getItem("page") || "overview");
+  if (new URLSearchParams(location.search).has("popout")) {
+    document.body.classList.add("popout");
+    showPage("chat");
+  } else showPage(sessionStorage.getItem("page") || "overview");
   try {
     text("top-version", (await request("GET", "about")).version || "");
   } catch {
