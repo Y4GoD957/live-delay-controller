@@ -323,6 +323,7 @@ func run(o options) error {
 	}
 	if runtime.GOOS == "windows" {
 		extras.Autostart = autostart
+		extras.StreamDeck = desktop.BundledStreamDeckPlugin()
 	}
 	var tray *tray
 	if !o.noTray {

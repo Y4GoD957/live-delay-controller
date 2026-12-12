@@ -820,3 +820,13 @@ Object.assign(MESSAGES, {
   "bot.disconnected": ["Sem conexão.", "Not connected."],
   "chat.sourcesHelp": ["O aplicativo não se conecta sozinho às plataformas. Ligue o Streamer.bot em Configurações: o chat das contas já conectadas nele (Twitch, YouTube e Kick) aparece aqui. Outras ferramentas podem enviar mensagens com uma integração de permissão Chat. Nada do chat é gravado em disco.", "The application does not connect to the platforms by itself. Connect Streamer.bot in Settings: the chat of the accounts signed in there (Twitch, YouTube and Kick) appears here. Other tools can send messages with an integration holding the Chat permission. Nothing of the chat is written to disk."],
 });
+Object.assign(MESSAGES, {
+  "deck.text": ["Teclas e dials que mostram o estado real do delay e da proteção. O plugin foi testado apenas com o software do Stream Deck simulado, ainda não no aplicativo da Elgato nem em hardware.", "Keys and dials showing the real state of the delay and protection. The plugin has only been tested with simulated Stream Deck software, not yet with the Elgato application or hardware."],
+  "deck.step1": ["Aperte “Instalar plugin” e confirme no aplicativo do Stream Deck (versão 7.1 ou mais nova).", "Press “Install plugin” and confirm in the Stream Deck application (version 7.1 or newer)."],
+  "deck.step2": ["Arraste uma ação da categoria Live Delay Controller para uma tecla e aperte “Parear”.", "Drag an action of the Live Delay Controller category onto a key and press “Pair”."],
+  "deck.step3": ["Confira o código que aparece aqui e autorize.", "Check the code shown here and approve."],
+  "deck.install": ["Instalar plugin", "Install plugin"],
+  "deck.notBundled": ["Esta cópia do aplicativo não inclui o plugin. Ele vem no instalador e na versão portátil.", "This copy of the application does not include the plugin. It comes with the installer and the portable version."],
+  "deck.noSoftware": ["O aplicativo do Stream Deck não foi encontrado neste computador.", "The Stream Deck application was not found on this computer."],
+  "deck.opened": ["Plugin enviado ao Stream Deck. Confirme a instalação lá.", "Plugin sent to Stream Deck. Confirm the installation there."],
+});

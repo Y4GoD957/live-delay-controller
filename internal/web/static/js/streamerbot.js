@@ -46,3 +46,23 @@ $("bot-form").addEventListener("submit", async (event) => {
 setInterval(() => {
   if (currentPage === "settings" && !document.hidden && botShown) loadStreamerbot(true).catch(() => {});
 }, 2000);
+
+// The Stream Deck plugin that ships with the application.
+function deckStatus(key, tone) {
+  text("deck-status", t(key));
+  $("deck-status").dataset.tone = tone;
+  $("deck-status").hidden = false;
+}
+
+async function loadStreamDeck() {
+  const deck = await request("GET", "streamdeck");
+  $("deck-install").disabled = !deck.bundled || !deck.softwareInstalled;
+  $("deck-status").hidden = true;
+  if (!deck.bundled) deckStatus("deck.notBundled", "info");
+  else if (!deck.softwareInstalled) deckStatus("deck.noSoftware", "info");
+}
+
+$("deck-install").onclick = async () => {
+  if (await act("POST", "streamdeck/install")) deckStatus("deck.opened", "good");
+  else toast(actionError);
+};

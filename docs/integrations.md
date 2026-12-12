@@ -10,8 +10,10 @@ credential and only the permissions you grant. Manage and revoke them under
 ## Stream Deck plugin
 
 The `.streamDeckPlugin` file adds keys (and Stream Deck + dials) that show the
-real state. Open the file, drag an action onto a key, press **Pair** and approve
-the code in the application. Requires Stream Deck 7.1 or newer.
+real state. It ships with the application: *Settings > Stream Deck > Install
+plugin* (or open the file from the release page). Drag an action onto a key,
+press **Pair** and approve the code in the application. Requires Stream Deck 7.1
+or newer.
 
 It has been built, validated with Elgato's CLI and tested against the
 application with a simulated Stream Deck software. It has **not** been tried with
@@ -104,7 +106,8 @@ própria e só as permissões que você conceder, em *Configurações > Integra�
 Tirar a proteção e voltar ao vivo exigem a permissão **Sensível**, que nunca vem
 marcada.
 
-**Stream Deck**: abra o arquivo `.streamDeckPlugin`, arraste uma ação para uma
+**Stream Deck**: em *Configurações > Stream Deck > Instalar plugin* (o plugin
+vem com o aplicativo), arraste uma ação para uma
 tecla, aperte **Parear** e autorize o código no aplicativo. Requer Stream Deck
 7.1 ou mais novo. Testado apenas com o software do Stream Deck simulado; ainda
 não foi testado no aplicativo da Elgato nem em hardware.

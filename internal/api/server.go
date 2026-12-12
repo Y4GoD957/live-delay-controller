@@ -47,13 +47,22 @@ type Extras struct {
 	// FindOBS returns where OBS Studio is installed, or "".
 	FindOBS   func() string
 	Autostart Autostart
-	Updates   *update.Updater
-	Diagnose  func() Diagnosis
+	// StreamDeck installs the bundled plugin; nil where there is none.
+	StreamDeck StreamDeck
+	Updates    *update.Updater
+	Diagnose   func() Diagnosis
 	// Grants holds the credentials of integrations. Left empty, there are none.
 	Grants *Grants
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
 	Profiling bool
+}
+
+// StreamDeck is the plugin that ships with the application.
+type StreamDeck interface {
+	Bundled() bool
+	SoftwareInstalled() bool
+	Install() error
 }
 
 // Diagnosis is the result of the checks and a report safe to share.
@@ -139,6 +148,8 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/autostart", s.autostart)
 	api.HandleFunc("PUT /api/autostart", s.setAutostart)
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
+	api.HandleFunc("GET /api/streamdeck", s.streamDeck)
+	api.HandleFunc("POST /api/streamdeck/install", s.installStreamDeck)
 	api.HandleFunc("GET /api/streamerbot", s.get(func() any { return c.Streamerbot() }))
 	api.HandleFunc("PUT /api/streamerbot", s.setStreamerbot)
 	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
@@ -381,6 +392,25 @@ func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.control.Settings())
+}
+
+func (s *server) streamDeck(w http.ResponseWriter, _ *http.Request) {
+	d := s.extras.StreamDeck
+	writeJSON(w, http.StatusOK, map[string]bool{
+		"bundled": d != nil && d.Bundled(), "softwareInstalled": d != nil && d.SoftwareInstalled(),
+	})
+}
+
+func (s *server) installStreamDeck(w http.ResponseWriter, _ *http.Request) {
+	if s.extras.StreamDeck == nil {
+		writeError(w, http.StatusNotFound, "the plugin is not available here")
+		return
+	}
+	if err := s.extras.StreamDeck.Install(); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) setStreamerbot(w http.ResponseWriter, r *http.Request) {

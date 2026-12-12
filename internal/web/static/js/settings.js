@@ -115,6 +115,7 @@ PAGES.settings = {
     if ($("s-dirty").hidden) await loadSettings();
     if (typeof loadIntegrations === "function") await loadIntegrations();
     await loadStreamerbot();
+    await loadStreamDeck();
   },
 };
 

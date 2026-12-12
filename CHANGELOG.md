@@ -12,6 +12,7 @@ All notable changes are recorded here, following
 - The `delay.decrease` command could lower the delay that strict protection
   holds.
 - A destination that is the application's own ingest is refused.
+- The default 600 s preset exceeded the default 300 s maximum.
 - Under a delay, each reconnection of the publisher could leave the output up to
   a frame ahead of real time when the transition screen was spliced in (#48).
 - The popped-out chat window stopped updating while covered by another window.
@@ -26,6 +27,9 @@ All notable changes are recorded here, following
   It does not connect to any platform by itself.
 - Stream Deck plugin (tested only with simulated Stream Deck software), pairing
   approved in the window, and a state endpoint for integrations.
+- The Stream Deck plugin ships with the application and is installed from
+  Settings; keys have icons and editable text, a deleted preset is named on its
+  key, and a preset dial was added.
 - Streamer.bot connection over its WebSocket server: chat, commands from action
   names within chosen permissions, and state changes, plus C# snippets as an
   alternative. Tested only against a simulated server and a stub.
