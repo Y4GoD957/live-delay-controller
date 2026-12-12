@@ -212,7 +212,7 @@ func Default() Config {
 		LogLevel:               "info",
 		Updates:                Updates{Channel: "stable"},
 		Interface:              Interface{Language: "pt-BR", Theme: "dark", CloseToTray: true, Notifications: true, NotifyDelay: true, NotifyConnections: true},
-		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300, 600},
+		Presets:                []int{5, 10, 15, 30, 60, 120, 180, 300},
 		Streamerbot:            DefaultStreamerbot(),
 		OBS:                    OBS{Address: "127.0.0.1:4455", SceneRules: []SceneRule{}},
 		Transition: Transition{
