@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"net"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -375,6 +377,10 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 		return config.Platform{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 
+	if pointsAt(p.URL, c.cfg.IngestAddress) {
+		return config.Platform{}, fmt.Errorf("%w: this destination is the application's own ingest, which would loop the stream", ErrInvalid)
+	}
+
 	next := c.cfg
 	next.Platforms = slices.Clone(c.cfg.Platforms)
 	if create {
@@ -461,4 +467,20 @@ func (c *Controller) sample(now time.Time) {
 	}
 	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
 	c.stats.runtime = rt
+}
+
+// pointsAt reports whether a destination URL is the local address given.
+func pointsAt(destination, address string) bool {
+	u, err := url.Parse(destination)
+	_, port, errAddress := net.SplitHostPort(address)
+	if err != nil || errAddress != nil {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	local := strings.EqualFold(u.Hostname(), "localhost") || ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
+	at := u.Port()
+	if at == "" && u.Scheme == "rtmp" {
+		at = "1935"
+	}
+	return local && at == port
 }

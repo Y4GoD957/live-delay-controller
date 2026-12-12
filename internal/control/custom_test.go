@@ -103,3 +103,18 @@ func TestThemesAcceptOnlyColors(t *testing.T) {
 		}
 	}
 }
+
+func TestDestinationCannotBeTheLocalIngest(t *testing.T) {
+	for url, loops := range map[string]bool{
+		"rtmp://127.0.0.1:1935/live": true,
+		"rtmp://localhost/live":      true,
+		"rtmp://[::1]:1935/live":     true,
+		"rtmp://127.0.0.1:1936/live": false,
+		"rtmp://example.com/live":    false,
+		"rtmps://127.0.0.1/live":     false,
+	} {
+		if pointsAt(url, "127.0.0.1:1935") != loops {
+			t.Errorf("%s: loop = %v, want %v", url, !loops, loops)
+		}
+	}
+}
