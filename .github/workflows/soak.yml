@@ -10,6 +10,9 @@ on:
       application:
         description: Release tag (its published executable) or a ref to build
         default: v0.1.0-alpha.3
+      version:
+        description: With a ref, build it as this release version (scripts/package.ps1)
+        default: ''
       long:
         description: Also run 1 h, 3 h and 5 h 30 min after A to C pass
         type: boolean
@@ -37,6 +40,7 @@ jobs:
         with:
           steps: ABC
           application: ${{ env.APPLICATION }}
+          version: ${{ inputs.version }}
 
   long:
     needs: short
@@ -53,3 +57,4 @@ jobs:
         with:
           steps: ${{ matrix.step }}
           application: ${{ env.APPLICATION }}
+          version: ${{ inputs.version }}

@@ -8,6 +8,10 @@ inputs:
   application:
     description: Release tag, or any ref to build
     required: true
+  version:
+    description: Build a ref with scripts/package.ps1 as this version, the same executable the release would ship
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -22,6 +26,7 @@ runs:
       shell: pwsh
       env:
         APPLICATION: ${{ inputs.application }}
+        VERSION: ${{ inputs.version }}
         GH_TOKEN: ${{ github.token }}
       run: |
         $PSNativeCommandUseErrorActionPreference = $true
@@ -45,10 +50,17 @@ runs:
           git fetch --depth 1 origin $env:APPLICATION
           git worktree add "$env:RUNNER_TEMP/application" FETCH_HEAD
           Push-Location "$env:RUNNER_TEMP/application"
-          go build -trimpath -ldflags "-s -w -H windowsgui" -o "$env:GITHUB_WORKSPACE/bin/ldc-soak.exe" ./cmd/ldc
+          if ($env:VERSION) {
+            ./scripts/package.ps1 -Version $env:VERSION
+            Copy-Item build/app/LiveDelayController.exe "$env:GITHUB_WORKSPACE/bin/ldc-soak.exe"
+          } else {
+            go build -trimpath -ldflags "-s -w -H windowsgui" -o "$env:GITHUB_WORKSPACE/bin/ldc-soak.exe" ./cmd/ldc
+          }
           Pop-Location
         }
         go version -m bin/ldc-soak.exe | Select-String 'go1|vcs'
+        $sha = (Get-FileHash bin/ldc-soak.exe).Hash.ToLower()
+        "Application under test, SHA-256: $sha" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
     - name: Run
       shell: pwsh
       env:
