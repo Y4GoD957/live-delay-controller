@@ -15,6 +15,9 @@ All notable changes are recorded here, following
 - Arming protection with a shorter time could lower the delay it already held,
   for integrations and shortcuts without permission to weaken it.
 - The tray menu could lower the delay that strict protection holds.
+- After the computer stalled under delay, the transition screen covered media
+  that was only late, leaving the output that far ahead of the clock for good
+  and dropping up to a keyframe interval of gameplay (#48).
 - Global shortcuts no longer run while a new combination is being recorded.
 - The default 600 s preset exceeded the default 300 s maximum.
 - Under a delay, each reconnection of the publisher could leave the output up to
