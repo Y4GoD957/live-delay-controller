@@ -117,7 +117,7 @@ func (e *Engine) needsCover(next *media.Packet, now time.Time) bool {
 		wanted = e.cover != nil || e.requested > 0 && (e.strict || e.startup && !e.timeline.started)
 	case e.requested > 0:
 		// a hole in delayed playback
-		wanted = e.cover != nil || next != nil && next.Arrival.Add(e.delay).Sub(now) > coverGap
+		wanted = e.cover != nil || next != nil && next.Arrival.Add(e.delay).Sub(now) > coverGap && !e.onlyLate(next)
 	}
 
 	newest, _ := e.buf.Source()
@@ -126,6 +126,15 @@ func (e *Engine) needsCover(next *media.Packet, now time.Time) bool {
 		return false
 	}
 	return true
+}
+
+// onlyLate reports whether next carries on from the last packet sent: nothing
+// is missing, it only arrived late, as after the computer stalled. The screen
+// would spend timestamps on a time the media still accounts for, leaving the
+// output that far ahead of the clock for good (issue #48). Sending nothing until
+// the media is due keeps the two together.
+func (e *Engine) onlyLate(next *media.Packet) bool {
+	return e.timeline.started && next.Session == e.session && next.DTS-e.sourceDTS <= coverGap
 }
 
 // coverFrames returns the cover packets due at now and when the next one is.

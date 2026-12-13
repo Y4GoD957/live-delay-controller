@@ -50,18 +50,23 @@ func ms(d time.Duration) time.Duration { return d.Round(time.Millisecond) }
 func (s *realSim) run(d time.Duration) {
 	for end := s.now.Add(d); s.now.Before(end); s.now = s.now.Add(time.Millisecond) {
 		at := s.now.Sub(t0)
-		for ms(time.Duration(s.v)*v60) <= at {
-			dts := ms(time.Duration(s.v) * v60)
-			key := s.v%120 == 0
-			off := 50 * time.Millisecond
-			s.buf.Append(&media.Packet{Kind: media.KindVideo, Session: 1, DTS: dts, PTSOffset: off, Keyframe: key,
-				Data: []byte{1}, Arrival: s.now, Config: s.cfg})
-			s.v++
-		}
-		for ms(time.Duration(s.a)*a48) <= at {
-			s.buf.Append(&media.Packet{Kind: media.KindAudio, Session: 1, DTS: ms(time.Duration(s.a) * a48),
-				Data: []byte{1}, Arrival: s.now, Config: s.cfg})
-			s.a++
+		// interleaved by timestamp, as a publisher sends even a backlog
+		for {
+			video, audio := ms(time.Duration(s.v)*v60), ms(time.Duration(s.a)*a48)
+			switch {
+			case video <= at && video <= audio:
+				off := 50 * time.Millisecond
+				s.buf.Append(&media.Packet{Kind: media.KindVideo, Session: 1, DTS: video, PTSOffset: off,
+					Keyframe: s.v%120 == 0, Data: []byte{1}, Arrival: s.now, Config: s.cfg})
+				s.v++
+				continue
+			case audio <= at:
+				s.buf.Append(&media.Packet{Kind: media.KindAudio, Session: 1, DTS: audio,
+					Data: []byte{1}, Arrival: s.now, Config: s.cfg})
+				s.a++
+				continue
+			}
+			break
 		}
 		frames, _ := s.engine.Poll(s.now)
 		for _, f := range frames {

@@ -72,12 +72,13 @@ type Engine struct {
 	delay     time.Duration // delay used for pacing: target plus any cut wait
 	pending   *change
 
-	playing  bool
-	cursor   uint64
-	needKey  bool // next packet sent must be a video keyframe
-	cutDTS   time.Duration
-	session  uint64
-	timeline timeline
+	playing   bool
+	cursor    uint64
+	needKey   bool // next packet sent must be a video keyframe
+	cutDTS    time.Duration
+	session   uint64
+	sourceDTS time.Duration // source DTS of the last media packet sent
+	timeline  timeline
 
 	newCover CoverFactory
 	cover    *cover
@@ -321,6 +322,9 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 		return Frame{}, false
 	}
 
+	if e.cover == nil {
+		e.sourceDTS = p.DTS
+	}
 	dts, clamped := e.timeline.stamp(p, now)
 	if clamped {
 		e.clamps++

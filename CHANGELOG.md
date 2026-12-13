@@ -15,6 +15,9 @@ Reliability candidate: fixes only. See
 - Pictures could share one instant at a destination that decodes at a constant
   frame rate, after the publisher reconnected under delay (#48).
 - Output timestamps ran ahead of the clock at each such reconnection.
+- After the computer stalled under delay, the transition screen covered media
+  that was only late, leaving the output that far ahead of the clock for good
+  and dropping up to a keyframe interval of gameplay.
 - The tray menu and global shortcuts could lower or drop strict protection
   without confirmation.
 
