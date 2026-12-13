@@ -102,6 +102,7 @@ type status struct {
 			HeapLiveBytes, HeapRetainedBytes, GCCycles, GCPauseMaxMicros uint64
 		}
 		TimelineClamps, BufferResyncs uint64
+		DelayRecoveries               uint64
 	}
 }
 
@@ -676,7 +677,7 @@ func (r *run) sampleOnce() {
 		AvailableMB: machine.AvailableMB, CommitMB: machine.CommitHeadroomMB,
 		State: st.Delay.State, Protection: st.Delay.Protection,
 		Requested: st.Delay.RequestedSeconds, Applied: st.Delay.AppliedSeconds,
-		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs,
+		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs, Recoveries: m.DelayRecoveries,
 		APIMillis: float64(answered.Microseconds()) / 1000,
 	}
 	var dropped uint64
@@ -810,7 +811,7 @@ func (r *run) summary(finished bool) summary {
 	if n := len(r.taken); n > 0 {
 		last := r.taken[n-1]
 		s.Sampled = (time.Duration(last.Seconds) * time.Second).String()
-		s.Clamps, s.Resyncs = last.Clamps, last.Resyncs
+		s.Clamps, s.Resyncs, s.Recoveries = last.Clamps, last.Resyncs, last.Recoveries
 		s.Evidence.HealthyDropped = last.Dropped
 		s.PrivateMB = span{First: r.taken[0].PrivateMB, Last: last.PrivateMB}
 		for _, x := range r.taken {

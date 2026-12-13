@@ -101,7 +101,7 @@ func (e *Engine) protect(d time.Duration, now time.Time, keep bool) error {
 	}
 	e.strict = true
 	if !wasStrict {
-		e.reached = e.playing && e.pending == nil && e.delay >= d
+		e.reached = e.playing && (e.pending == nil || e.recovering()) && e.delay >= d
 	}
 	if !e.playing && e.pending == nil {
 		e.pending = &change{delay: d, requestedAt: now}
@@ -249,7 +249,7 @@ func (e *Engine) describeProtection(s *Status) {
 	switch {
 	case s.State == StateError, !e.playing && e.coverErr != nil:
 		s.Protection = ProtectionError
-	case e.playing && e.pending == nil && e.delay >= e.requested && !s.Covering:
+	case e.playing && (e.pending == nil || e.recovering()) && e.delay >= e.requested && !s.Covering:
 		s.Protection = ProtectionProtected
 	case e.reached:
 		s.Protection = ProtectionTransitioning

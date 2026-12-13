@@ -65,6 +65,23 @@ already ahead, because the source sent faster than real time, at most 50 ms more
 is waited per change, so the lead is recovered gradually instead of becoming
 latency.
 
+## Late media
+
+Packets are due at their arrival plus the delay. After a stall, media can arrive
+much faster than it was made, and sent on that schedule it would run the output
+timestamps ahead of the clock, for good if a cut happens meanwhile.
+
+- A video packet is also held until the clock is within 100 ms of its timestamp.
+  Nothing is rewritten, dropped or sped up, and nothing leaves younger than the
+  delay; audio follows in order.
+- What is held adds to the delay. Once video has been more than 200 ms late for
+  2 s without growing, the engine schedules a cut to the requested delay, as if
+  it had just been lowered. It skips as much gameplay as was surplus: there is no
+  other way back without playing faster.
+- A publisher that catches up slowly is left to finish before the cut.
+- That cut is not a change the user asked for, so the state and the protection
+  status stay as they are.
+
 ## States
 
 | State        | Meaning                                              |

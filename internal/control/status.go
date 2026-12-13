@@ -78,8 +78,9 @@ type Metrics struct {
 	OutgoingBps    float64 `json:"outgoingBps"`
 	TimelineClamps uint64  `json:"timelineClamps"`
 	BufferResyncs  uint64  `json:"bufferResyncs"`
-	Goroutines     int     `json:"goroutines"`    // for leak monitoring
-	UptimeSeconds  float64 `json:"uptimeSeconds"` // of the engine
+	Recoveries     uint64  `json:"delayRecoveries"` // jumps back after late media was held
+	Goroutines     int     `json:"goroutines"`      // for leak monitoring
+	UptimeSeconds  float64 `json:"uptimeSeconds"`   // of the engine
 
 	// MemoryBytes above is the working set.
 	PeakMemoryBytes     uint64           `json:"peakMemoryBytes"`
@@ -233,6 +234,7 @@ func (c *Controller) Metrics() Metrics {
 		OutgoingBps:    out,
 		TimelineClamps: engine.Clamps,
 		BufferResyncs:  engine.Resyncs,
+		Recoveries:     engine.Recoveries,
 		Goroutines:     runtime.NumGoroutine(),
 		UptimeSeconds:  time.Since(c.started).Seconds(),
 
