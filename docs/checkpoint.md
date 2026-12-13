@@ -3,85 +3,25 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## Paused on 2026-12-13, 16:47 UTC
+## State on 2026-12-13, 23:50 UTC
 
-Alpha.5: **VALIDATION PENDING**. Nothing published, no tag.
+Alpha.5: **VALIDATION PENDING**. Candidate `5ce850e`, executable SHA-256
+`4f48bc9d...20df5b`. Passed: CI, local checks, real OBS, native window,
+installer, upgrades, soaks A to E. L failed by 2965 ms of late media from runner
+stalls and is being run again. Record:
+[releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
+Correction ported to `develop` in PR #60.
 
-Maintainer decision: permanent output timing advancement is **not** an accepted
-limitation; it is corrected before Alpha.5. A temporary longer delay during
-recovery is acceptable if it returns to the requested delay safely. One
-consolidated batch, one candidate, no CI cycle per small change.
-
-### Current candidate
-
-- Commit `5ce850ec85f7198f9faec418b5d28debb22302dc` (`reliability/alpha.5`,
-  pushed, draft PR #57).
-- Executable SHA-256
-  `4f48bc9d80fa989163a77c79511069a711cc04848d1df9dba54c4eabe220df5b`, built
-  with a local, unpushed tag `v0.1.0-alpha.5`; `vcs.modified=false`.
-- Packages kept in `dist/alpha.5-candidate-5ce850e/` (ignored by git).
-- Superseded: `a4505a8` (`3d315688...`) and `af3a26c` (`4d3e06f4...`).
-
-### What the correction does
-
-`internal/delay/recovery.go`: video is held until the clock is within 100 ms of
-its timestamp; surplus delay over 200 ms, steady for 2 s, is removed by an
-automatic keyframe cut to the requested delay. State and protection status are
-unchanged by it. Counter `delayRecoveries` in the API and soak report.
-
-### Evidence on the candidate code
-
-- Passed: unit, race, Staticcheck, govulncheck (source and exact executable),
-  long e2e (`LDC_LONG=1`, on the same application code).
-- `internal/delay/recovery_test.go`: stalls 0.5 to 10 s, computer, burst and
-  slow publisher, seven kinds of delay or protection change, repeated stalls,
-  reconnection, an hour of uneven publisher with no recovery.
-- `tests/e2e/recovery_test.go`: real media, 489 ms of lead that stayed without
-  the fix, 74 ms at most with it, applied delay back to 6.05 s, one session.
-- Real suspensions with a development build of the same code and FFmpeg: no lead
-  above 29 ms (the previous candidate reached 514 ms), 2 ms at the end. That
-  3 min run "fails" the soak limit only because of the forced stalls (2.5 s
-  behind while nothing runs).
-
-### Investigations
-
-- 432 ms audio/video: in simulation a cut made while the output is behind the
-  clock moves audio and video forward together by 360 to 500 ms, which the soak
-  meter counts as a gap; offsets stay identical. Likely, **not proven**: confirm
-  with the "video ahead of audio" lines of run 49123329123. It is under the
-  harness limit (1500 ms) and was not what failed E.
-- 2125 ms of the old E: sign unknown (lead, or behind during a runner stall).
-  Read `lastPacingDriftMS` and stall lines before attributing it.
-- A runner stall over 2 s can by itself exceed the 2000 ms limit (nothing is
-  sent meanwhile). The limit stays; explain any such failure with events.
-
-### Remote runs left running
-
-| Run | What | Use |
-|---|---|---|
-| 49136130720 | CI, candidate `5ce850e` | required |
-| 49136185744 | release validation (native, installer, upgrades), `5ce850e` | required |
-| 49136202767 | soaks A to L, `5ce850e` | required; long steps after the short ones, L ends about 00:00 UTC on 2026-12-14 |
-| 49128384263 | soaks, `a4505a8` (A, B, C passed) | diagnosis only |
-| 49123329123 | instrumented E and L, `af3a26c` | diagnosis only (432 ms) |
-
-### Remaining
-
-1. **Real OBS and packaged broadcast on the exact `5ce850e` executable**: started
-   and stopped by the pause, not passed. Command: in a checkout of the
-   candidate, `LDC_OBS_DIR=%TEMP%\ldc-obs-portable`,
-   `LDC_PACKAGED_BIN=<exe>`, `LDC_OBS_ENCODERS=x264,amf`,
-   `go test -run 'TestRealOBS$|TestRealOBSWebSocket|TestPackagedBroadcast' ./tests/e2e`.
-   Check that `recoveries=0` with real OBS.
-2. Read runs 49136130720 and 49136185744 (same executable SHA-256 expected).
-3. Read the soaks once, when finished.
-4. Port the two commits (`6af13e3`, `5ce850e`) to `develop` through a branch and
-   pull request.
-5. Rewrite the validation record for `5ce850e`, keeping earlier failures; its
-   section on the lead as a limitation is outdated (now corrected).
-6. Comment on #48 (alpha.4 defects: screen over late media, lead after a delay
-   change); #24 unchanged and open.
-7. All pass: READY FOR AUTHORIZATION, mark PR #57 ready, ask for publication.
+### Next
+1. Read run **49179546679** once (step L only, same executable; harness also
+   reports `maxPacingAheadMS`; ends about 05:05 UTC on 2026-12-14).
+2. Passes: READY FOR AUTHORIZATION, update the record, mark PR #57 ready, ask
+   for publication authorization.
+3. Fails behind the clock with stalls again: keep BLOCKED from release by the
+   criterion and let the maintainer decide (another run, or a test publisher
+   that catches up at once). Fails ahead of the clock: application defect.
+4. Merge PR #60 if its CI passed and it is not merged; open the pull request of
+   `docs/alpha5-assessment` into `develop` with the final record.
 
 ## Historical notes
 
