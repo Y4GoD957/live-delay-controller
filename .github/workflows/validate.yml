@@ -15,7 +15,7 @@ permissions:
 env:
   CANDIDATE: 0.1.0-alpha.5
   # the frozen candidate; the tests are the ones of this branch
-  COMMIT: af3a26cc61e82f38dc268f3c7ddadd95a0efd486
+  COMMIT: a4505a8c8181b92890248aa113cb5f24534e9458
   LDC_UI_WEBVIEW_POLICY: '1'
 
 jobs:
