@@ -107,7 +107,7 @@ func startShortcutApp(t *testing.T) *shortcutApp {
 	attachLog(t, dir)
 	_ = os.Remove(filepath.Join(dir, "api-token"))
 	// the window processes the shortcuts start inherit this, so they can be inspected
-	env := []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port}
+	env := debugPort(t, port)
 	app := &trayApp{instance: a, engine: startProcess(t, env, bin, "-config", path, "-no-window")}
 	a.waitReady()
 	waitUntil(t, 10*time.Second, "the tray", func() bool {

@@ -150,7 +150,7 @@ func (a *instance) open(bin string) (*process, *browser, windows.HWND, string) {
 			time.Sleep(200 * time.Millisecond)
 		}
 	})
-	p := startProcess(a.t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port},
+	p := startProcess(a.t, debugPort(a.t, port),
 		bin, "ui", "-config", filepath.Join(a.dir, "config.json"))
 	b := attach(a.t, port)
 	// the navigation exists in every version; the title once it has started

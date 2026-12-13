@@ -25,7 +25,9 @@ type sink struct {
 	offGrid   int
 	sharedPTS int // video frames presented in the slot of another frame
 	maxDrift  time.Duration
+	endDrift  time.Duration // signed: positive is ahead of the clock
 	maxSkew   time.Duration
+	note      func(format string, args ...any) // when something leaves its range
 }
 
 type sinkStats struct {
@@ -47,6 +49,25 @@ type sinkStats struct {
 	// DriftMS is how far the video timestamps ran ahead of or behind the clock
 	// since the session started: media sent too fast or too slowly.
 	DriftMS int64 `json:"maxPacingDriftMS"`
+	// EndDriftMS is the same at the last packet, positive when ahead of the
+	// clock: a passing stall returns to zero, a pacing fault stays.
+	EndDriftMS int64 `json:"lastPacingDriftMS"`
+}
+
+// episode reports when a value leaves its range and when it comes back.
+type episode struct{ out bool }
+
+// add returns true when v goes above enter, and again when it falls below leave.
+func (e *episode) add(v, enter, leave time.Duration) (changed bool) {
+	switch {
+	case !e.out && v > enter:
+		e.out = true
+	case e.out && v < leave:
+		e.out = false
+	default:
+		return false
+	}
+	return true
 }
 
 func startSink(name, addr string, frame time.Duration) (*sink, error) {
@@ -129,7 +150,7 @@ func (p *pacer) drift(dts time.Duration, now time.Time) time.Duration {
 		p.started, p.dts, p.at = true, dts, now
 		return 0
 	}
-	return (dts - p.dts - now.Sub(p.at)).Abs()
+	return dts - p.dts - now.Sub(p.at)
 }
 
 // pause is a jump of the timestamps that means both streams were silent.
@@ -142,6 +163,7 @@ type skewMeter struct {
 	video, audio time.Duration
 	started      [2]bool
 	worst        time.Duration
+	last         time.Duration // video ahead of audio at the last packet
 }
 
 func (m *skewMeter) add(isVideo bool, dts time.Duration) {
@@ -160,8 +182,10 @@ func (m *skewMeter) add(isVideo bool, dts time.Duration) {
 	} else {
 		m.audio, m.started[1] = dts, true
 	}
+	m.last = 0
 	if m.started[0] && m.started[1] {
-		m.worst = max(m.worst, (m.video - m.audio).Abs())
+		m.last = m.video - m.audio
+		m.worst = max(m.worst, m.last.Abs())
 	}
 }
 
@@ -179,7 +203,8 @@ func (s *sink) down() {
 func (s *sink) stats() sinkStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid, s.sharedPTS, s.maxDrift.Milliseconds()}
+	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid, s.sharedPTS,
+		s.maxDrift.Milliseconds(), s.endDrift.Milliseconds()}
 }
 
 func (s *sink) handle(conn net.Conn) {
@@ -196,6 +221,7 @@ func (s *sink) handle(conn net.Conn) {
 	var slots slotTracker
 	var skew skewMeter
 	var pace pacer
+	var drifting, skewed episode
 	for {
 		msg, err := sc.Read()
 		if err != nil {
@@ -230,12 +256,23 @@ func (s *sink) handle(conn net.Conn) {
 			s.offGrid++
 		}
 		*last = dts
+		var driftNote, skewNote bool
 		if last == &video {
-			s.maxDrift = max(s.maxDrift, pace.drift(dts, time.Now()))
+			s.endDrift = pace.drift(dts, time.Now())
+			s.maxDrift = max(s.maxDrift, s.endDrift.Abs())
+			driftNote = drifting.add(s.endDrift.Abs(), 500*time.Millisecond, 250*time.Millisecond)
 		}
 		skew.add(last == &video, dts)
 		s.maxSkew = max(s.maxSkew, skew.worst)
+		skewNote = skewed.add(skew.last.Abs(), 200*time.Millisecond, 100*time.Millisecond)
+		drift, note := s.endDrift, s.note
 		s.mu.Unlock()
+		if note != nil && driftNote {
+			note("%s: video timestamps %+d ms from the clock (at %v)", s.name, drift.Milliseconds(), dts.Round(time.Millisecond))
+		}
+		if note != nil && skewNote {
+			note("%s: video %+d ms ahead of audio (at %v)", s.name, skew.last.Milliseconds(), dts.Round(time.Millisecond))
+		}
 	}
 }
 

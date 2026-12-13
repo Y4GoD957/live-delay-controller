@@ -3,28 +3,29 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State
-- Published: v0.1.0-alpha.4 (tag at `b3536aa`). No new release is authorized.
-  Its notes state the known timestamp limitation; its binaries are unchanged.
-- PR #55 (first feature batch) is merged into `develop`.
-- Branch `feature/complete-remaining`: screen splice drift fix, Streamer.bot
-  WebSocket connection, Stream Deck improvements and bundled plugin, vertical
-  video second input (ADR 0008), protection and hotkey-capture fixes,
-  credential file access lists.
-- Branch `reliability/alpha.5` (from the alpha.4 tag): media fixes only, the
-  Alpha.5 candidate. Keep it free of new features.
-- **#48**: two decoder/drift causes found and fixed (ADR 0006). Soak runs
-  48995073547 (old harness, drift violations expected) and 48999798474
-  (`reliability/alpha.5`) must be collected. Keep open until long soaks pass.
-- **#24**: not reproduced, cause unknown, no production change.
+## State on 2026-12-13
 
-## Next
-1. Collect the soak results and update #48.
-2. Alpha.5 needs: soak of the exact candidate (1 h uninterrupted, then the
-   original failure conditions), installer, portable and upgrade checks, and the
-   maintainer's go-ahead.
-3. Try Stream Deck, Streamer.bot and Aitum with the real products.
-4. External platforms only when the maintainer authorizes it.
+Alpha.5 candidate: **VALIDATION PENDING**. Candidate frozen at `af3a26c`
+(`reliability/alpha.5`, draft PR #57, do not add commits or merge without
+authorization). Evidence:
+[releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
+No release, tag or publication is authorized.
+
+Everything is done except the long soaks. First E (3 h) failed (healthy drift
+2125 ms, A/V 432 ms, runner stalled meanwhile) and L lost its runner.
+Run **49123329123** repeats E and L with the same executable and a harness that
+records when timing leaves its range and when the runner stalls
+(`validate/alpha.5`, 74d5254).
+
+### Next
+1. Read run 49123329123 once (`events.log`: excursions against stalls).
+   - Both pass: update the validation record to READY FOR AUTHORIZATION,
+     document on #48 and propose closing it.
+   - A failure with a stall at the same moment and `lastPacingDriftMS` back near
+     zero: the runner's; record it and repeat that step. Do not relax the limit.
+   - A failure without a stall: investigate the engine from the recorded
+     moments; #48 stays open, classification BLOCKED.
+2. Final report in PT-BR. Publishing needs the maintainer's authorization.
 
 ## Historical notes
 

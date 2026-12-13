@@ -14,6 +14,7 @@ All notable changes are recorded here, following
 - A destination that is the application's own ingest is refused.
 - Arming protection with a shorter time could lower the delay it already held,
   for integrations and shortcuts without permission to weaken it.
+- The tray menu could lower the delay that strict protection holds.
 - Global shortcuts no longer run while a new combination is being recorded.
 - The default 600 s preset exceeded the default 300 s maximum.
 - Under a delay, each reconnection of the publisher could leave the output up to

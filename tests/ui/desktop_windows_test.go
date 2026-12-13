@@ -73,7 +73,9 @@ func children(parent int) (pids []int) {
 	var entry windows.ProcessEntry32
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		if int(entry.ParentProcessID) == parent {
+		// Windows keeps the parent's number after it ended and reuses it: without
+		// the age check csrss and wininit pass for children of the application
+		if int(entry.ParentProcessID) == parent && startedSince(int(entry.ProcessID), suiteStarted) {
 			pids = append(pids, int(entry.ProcessID))
 		}
 	}

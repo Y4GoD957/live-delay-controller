@@ -158,7 +158,7 @@ func TestInstalledApplication(t *testing.T) {
 			})
 		}
 		// created by this run, as checked above
-		if err := os.RemoveAll(data); err != nil {
+		if err := removeAllWhenReleased(data); err != nil {
 			t.Error(err)
 		}
 	})
@@ -235,7 +235,7 @@ func TestInstalledApplication(t *testing.T) {
 	}
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	l.Close()
-	engine := startProcess(t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port}, exe)
+	engine := startProcess(t, debugPort(t, port), exe)
 	healthy.waitReady()
 	b := attach(t, port)
 	b.until("the assistant", "document.querySelector('#wizard[open]')")

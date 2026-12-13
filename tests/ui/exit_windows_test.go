@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,6 +96,7 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 		postMessageW.Call(uintptr(tray), wmKeyDown, vkUp, 0)
 		time.Sleep(100 * time.Millisecond)
 		postMessageW.Call(uintptr(tray), wmKeyDown, vkReturn, 0)
+		chosen := time.Now()
 
 		exited := func(limit time.Duration) bool {
 			deadline := time.Now().Add(limit)
@@ -109,8 +111,12 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 		if exited(20 * time.Second) {
 			continue
 		}
-		t.Logf("attempt %d (%v after the window): menu open at the choice=%v, engine running=%v, window processes=%d",
-			i, after, open, engine.running(), len(children(pid)))
+		// the application logs this before anything else it does about Exit, so
+		// its absence means the choice never arrived
+		data, _ := os.ReadFile(filepath.Join(dir, "logs", "ldc.log"))
+		t.Logf("attempt %d (%v after the window): menu open at the choice=%v, exit reached the application=%v, engine running=%v, window processes=%d",
+			i, after, open, strings.Contains(string(data), "exit requested"), engine.running(), len(children(pid)))
+		t.Logf("attempt %d left after %v: %s", i, time.Since(chosen).Round(time.Second), describeChildren(pid))
 		if !engine.running() {
 			stuck++
 			for _, child := range children(pid) {

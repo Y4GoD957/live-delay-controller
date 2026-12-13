@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -183,5 +184,16 @@ func TestSharedSlotsAreFound(t *testing.T) {
 	}
 	if shared < 100 {
 		t.Errorf("only %d of 500 frames half a frame off the grid were found sharing a slot", shared)
+	}
+}
+
+func TestAnExcursionIsReportedOnceEachWay(t *testing.T) {
+	var e episode
+	var changes []bool
+	for _, v := range []time.Duration{0, 600, 900, 400, 100, 0} {
+		changes = append(changes, e.add(v*time.Millisecond, 500*time.Millisecond, 250*time.Millisecond))
+	}
+	if want := []bool{false, true, false, false, true, false}; !slices.Equal(changes, want) {
+		t.Errorf("changes = %v, want %v", changes, want)
 	}
 }
