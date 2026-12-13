@@ -14,9 +14,15 @@ passed on the new one. Evidence:
 [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
 No release, tag or publication is authorized.
 
+Checked at 16:06 UTC: both soak runs in progress. Assessed meanwhile: a delay
+change over the backlog of a stall leaves the output ahead of the clock (up to
+the stall length). Not fixed, decision with the maintainer; see the validation
+record. Local branch `docs/alpha5-assessment` holds this, not pushed to
+`develop` yet.
+
 ### Next
 1. Read once, when finished: soaks **49128384263** (new candidate: A to C, then D,
-   E, L; L ends about 22:00 UTC) and 49123329123 (old candidate, instrumented:
+   E, L; long steps start after the short ones, L ends about 23:00 UTC) and 49123329123 (old candidate, instrumented:
    only to see when the 432 ms gap happens).
 2. All pass and the gap does not return: update the validation record to READY
    FOR AUTHORIZATION, mark PR #57 ready, comment on #48 and propose closing it,
