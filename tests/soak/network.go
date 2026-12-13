@@ -26,6 +26,7 @@ type sink struct {
 	sharedPTS int // video frames presented in the slot of another frame
 	maxDrift  time.Duration
 	endDrift  time.Duration // signed: positive is ahead of the clock
+	maxAhead  time.Duration // the furthest ahead, apart from how far behind
 	maxSkew   time.Duration
 	note      func(format string, args ...any) // when something leaves its range
 }
@@ -52,6 +53,9 @@ type sinkStats struct {
 	// EndDriftMS is the same at the last packet, positive when ahead of the
 	// clock: a passing stall returns to zero, a pacing fault stays.
 	EndDriftMS int64 `json:"lastPacingDriftMS"`
+	// MaxAheadMS tells timestamps run ahead of the clock from media that
+	// arrived late, which DriftMS counts alike
+	MaxAheadMS int64 `json:"maxPacingAheadMS"`
 }
 
 // episode reports when a value leaves its range and when it comes back.
@@ -204,7 +208,7 @@ func (s *sink) stats() sinkStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return sinkStats{s.sessions, s.packets, s.backwards, s.maxSkew.Milliseconds(), s.offGrid, s.sharedPTS,
-		s.maxDrift.Milliseconds(), s.endDrift.Milliseconds()}
+		s.maxDrift.Milliseconds(), s.endDrift.Milliseconds(), s.maxAhead.Milliseconds()}
 }
 
 func (s *sink) handle(conn net.Conn) {
@@ -260,6 +264,7 @@ func (s *sink) handle(conn net.Conn) {
 		if last == &video {
 			s.endDrift = pace.drift(dts, time.Now())
 			s.maxDrift = max(s.maxDrift, s.endDrift.Abs())
+			s.maxAhead = max(s.maxAhead, s.endDrift)
 			driftNote = drifting.add(s.endDrift.Abs(), 500*time.Millisecond, 250*time.Millisecond)
 		}
 		skew.add(last == &video, dts)
