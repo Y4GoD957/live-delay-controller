@@ -13,6 +13,9 @@ on:
       version:
         description: With a ref, build it as this release version (scripts/package.ps1)
         default: ''
+      steps:
+        description: Run only these long steps, as a JSON list such as ["E","L"]
+        default: ''
       long:
         description: Also run 1 h, 3 h and 5 h 30 min after A to C pass
         type: boolean
@@ -32,6 +35,7 @@ env:
 
 jobs:
   short:
+    if: ${{ !inputs.steps }}
     runs-on: windows-latest
     timeout-minutes: 80
     steps:
@@ -44,13 +48,13 @@ jobs:
 
   long:
     needs: short
-    if: inputs.long
+    if: ${{ !cancelled() && (inputs.steps != '' || inputs.long && needs.short.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
-        step: [D, E, L]
+        step: ${{ fromJSON(inputs.steps || '["D","E","L"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/soak
