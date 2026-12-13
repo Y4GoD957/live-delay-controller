@@ -3,29 +3,26 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State on 2026-12-13
+## State on 2026-12-13, 15:45 UTC
 
-Alpha.5 candidate: **VALIDATION PENDING**. Candidate frozen at `af3a26c`
-(`reliability/alpha.5`, draft PR #57, do not add commits or merge without
-authorization). Evidence:
+Alpha.5: **VALIDATION PENDING**. New candidate `a4505a8`
+(`reliability/alpha.5`, draft PR #57), executable SHA-256 `3d315688...bbd44d`.
+The previous one (`af3a26c`) failed the 3 h step, which led to a real defect:
+the transition screen over media that was only late after a stall (fixed, also
+on `develop`). CI, long e2e, real OBS, native window, installer and upgrades
+passed on the new one. Evidence:
 [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
 No release, tag or publication is authorized.
 
-Everything is done except the long soaks. First E (3 h) failed (healthy drift
-2125 ms, A/V 432 ms, runner stalled meanwhile) and L lost its runner.
-Run **49123329123** repeats E and L with the same executable and a harness that
-records when timing leaves its range and when the runner stalls
-(`validate/alpha.5`, 74d5254).
-
 ### Next
-1. Read run 49123329123 once (`events.log`: excursions against stalls).
-   - Both pass: update the validation record to READY FOR AUTHORIZATION,
-     document on #48 and propose closing it.
-   - A failure with a stall at the same moment and `lastPacingDriftMS` back near
-     zero: the runner's; record it and repeat that step. Do not relax the limit.
-   - A failure without a stall: investigate the engine from the recorded
-     moments; #48 stays open, classification BLOCKED.
-2. Final report in PT-BR. Publishing needs the maintainer's authorization.
+1. Read once, when finished: soaks **49128384263** (new candidate: A to C, then D,
+   E, L; L ends about 22:00 UTC) and 49123329123 (old candidate, instrumented:
+   only to see when the 432 ms gap happens).
+2. All pass and the gap does not return: update the validation record to READY
+   FOR AUTHORIZATION, mark PR #57 ready, comment on #48 and propose closing it,
+   ask for publication authorization. Merging into `main` waits for it too
+   unless the maintainer's integration request covers it.
+3. A failure: investigate from `events.log`; #48 stays open, BLOCKED.
 
 ## Historical notes
 
