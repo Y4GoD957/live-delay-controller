@@ -45,7 +45,10 @@ type Status struct {
 	Remaining time.Duration // estimated time until a pending change applies
 	Resyncs   uint64        // forced jumps because unsent content was evicted
 	Clamps    uint64        // timestamps adjusted to stay monotonic
-	Warning   string
+	// Recoveries counts the jumps back to the requested delay after late media
+	// had to be held.
+	Recoveries uint64
+	Warning    string
 
 	Protection Protection
 	Covering   bool // the transition screen is on air
@@ -57,6 +60,7 @@ type Status struct {
 type change struct {
 	delay       time.Duration
 	requestedAt time.Time
+	recovery    bool // back to the requested delay after holding late media
 }
 
 // Engine reads the buffer at a configurable delay. All methods are safe for
@@ -92,6 +96,9 @@ type Engine struct {
 	degraded bool // the delay was reduced because the content did not fit
 	resyncs  uint64
 	clamps   uint64
+
+	surplus    surplus
+	recoveries uint64
 }
 
 // New returns an engine that starts in live mode.
@@ -225,12 +232,13 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 		}
 
 		if next != nil {
-			due := next.Arrival.Add(e.delay)
+			due := e.sendAt(next)
 			// the old position is not sent past the instant of the jump
 			if !due.After(now) && (!hasCut || due.Before(c.due)) {
 				e.cover = nil
 				if f, ok := e.emit(next, now); ok {
 					frames = append(frames, f)
+					e.watchSurplus(next, now)
 				}
 				e.cursor++
 				continue
@@ -264,12 +272,15 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 			e.needKey = true
 			e.cover = nil
 			e.reached = e.strict
+			e.surplus = surplus{}
 			continue
 		}
 
 		var wake time.Time
-		if next != nil && (!hasCut || next.Arrival.Add(e.delay).Before(c.due)) {
-			wake = next.Arrival.Add(e.delay)
+		if next != nil {
+			if due := e.sendAt(next); !hasCut || due.Before(c.due) {
+				wake = due
+			}
 		}
 		if hasCut && (wake.IsZero() || c.ready.Before(wake)) {
 			wake = c.ready
@@ -342,11 +353,12 @@ func (e *Engine) Status(now time.Time) (s Status) {
 	defer e.mu.Unlock()
 
 	s = Status{
-		Requested: e.requested,
-		Applied:   e.applied,
-		Progress:  1,
-		Resyncs:   e.resyncs,
-		Clamps:    e.clamps,
+		Requested:  e.requested,
+		Applied:    e.applied,
+		Progress:   1,
+		Resyncs:    e.resyncs,
+		Clamps:     e.clamps,
+		Recoveries: e.recoveries,
 	}
 	defer e.describeProtection(&s)
 
@@ -356,7 +368,7 @@ func (e *Engine) Status(now time.Time) (s Status) {
 		return
 	}
 
-	if e.pending == nil {
+	if e.pending == nil || e.recovering() {
 		if e.degraded {
 			s.State = StateError
 			s.Warning = "delay was reduced: the buffer memory limit cannot hold it"
