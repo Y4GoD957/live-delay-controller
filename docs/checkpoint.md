@@ -3,25 +3,24 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State on 2026-12-13, 23:50 UTC
+## State on 2026-12-14, 13:55 UTC
 
 Alpha.5: **VALIDATION PENDING**. Candidate `5ce850e`, executable SHA-256
-`4f48bc9d...20df5b`. Passed: CI, local checks, real OBS, native window,
-installer, upgrades, soaks A to E. L failed by 2965 ms of late media from runner
-stalls and is being run again. Record:
+`4f48bc9d...20df5b`, unchanged. Everything passed except soak L: 2965 ms of late
+media (test publisher adding up runner stalls), then a lost runner (run
+49179546679). Harness fixed with controls; PR #60 merged. Record:
 [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
-Correction ported to `develop` in PR #60.
+Failure artifacts kept in `dist/alpha.5-evidence/` (ignored by git).
 
 ### Next
-1. Read run **49179546679** once (step L only, same executable; harness also
-   reports `maxPacingAheadMS`; ends about 05:05 UTC on 2026-12-14).
-2. Passes: READY FOR AUTHORIZATION, update the record, mark PR #57 ready, ask
-   for publication authorization.
-3. Fails behind the clock with stalls again: keep BLOCKED from release by the
-   criterion and let the maintainer decide (another run, or a test publisher
-   that catches up at once). Fails ahead of the clock: application defect.
-4. Merge PR #60 if its CI passed and it is not merged; open the pull request of
-   `docs/alpha5-assessment` into `develop` with the final record.
+1. Read run **49301660848** once (L only, ends about 19:30 UTC on 2026-12-14).
+2. Passes: update the record to READY FOR AUTHORIZATION, comment on #48 and
+   close it, merge `docs/alpha5-assessment` into `develop` through a pull
+   request, mark PR #57 ready, ask for publication authorization.
+3. Runner lost again: no measurement; ask the maintainer (another attempt or a
+   local 5 h 30 on the development computer).
+4. Fails: read `maxPacingAheadMS`, `lastPacingDriftMS` and the stall lines. Ahead
+   of the clock is an application defect.
 
 ## Historical notes
 
