@@ -258,8 +258,12 @@ func (r *run) startPublisher() error {
 	gop := fmt.Sprint(2 * r.o.FPS)
 	rate := r.o.Bitrate
 	// without the initial burst of -re, which would be counted against the
-	// application as drift from real time (issue #48)
+	// application as drift from real time (issue #48). When this computer stalls,
+	// what was not sent goes at once, as from an encoder that was only held up:
+	// the default of 1.05 times real time takes a minute to repay three seconds,
+	// so that stalls add up into drift the application did not cause.
 	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-readrate", "1", "-readrate_initial_burst", "0.001",
+		"-readrate_catchup", "1000",
 		"-f", "lavfi", "-i", fmt.Sprintf("testsrc2=size=%s:rate=%d", r.o.Size, r.o.FPS),
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
