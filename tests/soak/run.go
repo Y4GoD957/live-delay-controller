@@ -52,6 +52,8 @@ type run struct {
 	platforms          map[string]string // id to destination name
 
 	start           time.Time
+	trace           *trace // only with -trace
+	feed            string // where the publisher sends
 	events, samples *os.File
 	cancel          context.CancelFunc
 
@@ -211,6 +213,12 @@ func (r *run) setup() error {
 		}
 	}
 	r.start = time.Now()
+	r.feed = r.ingest
+	if r.o.Trace {
+		if err := r.startTrace(); err != nil {
+			return fmt.Errorf("start the trace: %w", err)
+		}
+	}
 	return r.startPublisher()
 }
 
@@ -270,7 +278,7 @@ func (r *run) startPublisher() error {
 		"-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate,
 		"-x264-params", "nal-hrd=cbr", "-g", gop, "-keyint_min", gop, "-sc_threshold", "0",
 		"-c:a", "aac", "-b:a", "160k", "-ac", "2",
-		"-f", "flv", "rtmp://"+r.ingest+"/live/soak")
+		"-f", "flv", "rtmp://"+r.feed+"/live/soak")
 	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Start(); err != nil {
 		return err
@@ -324,6 +332,7 @@ func (r *run) teardown() {
 	for _, d := range r.destinations {
 		d.server.down()
 	}
+	r.trace.close()
 }
 
 func (r *run) request(method, path string, body any) (*http.Response, error) {
@@ -425,6 +434,10 @@ func (r *run) drive(parent context.Context) (string, error) {
 	go func() {
 		defer close(sampled)
 		go r.watchStalls(ctx)
+		if r.trace != nil {
+			go r.trace.heartbeat(ctx)
+			go r.traceLoop(ctx)
+		}
 		r.sampleLoop(ctx)
 	}()
 	r.scenario(ctx)
@@ -811,6 +824,7 @@ func (r *run) summary(finished bool) summary {
 		Sinks: sinks, Cycles: r.cycles, Evidence: r.evidence, Commit: revision(r.o.Bin),
 		Version: version(r.o.Bin), Harness: harnessRevision(), Host: host(), MaxBufferMB: r.maxBufferMB(),
 		Violations: append([]string{}, r.violations...),
+		Trace:      r.trace.summary(),
 	}
 	if n := len(r.taken); n > 0 {
 		last := r.taken[n-1]
