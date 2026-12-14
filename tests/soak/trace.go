@@ -67,14 +67,17 @@ type streamTrace struct {
 	sec      second
 	last     time.Duration // arrival of the previous packet
 	seen     bool
-	Sessions int   `json:"sessions"`
-	Behind   peak  `json:"furthestBehind"`
-	Ahead    peak  `json:"furthestAhead"`
-	Skew     peak  `json:"widestAudioVideoGap"`
-	Gap      peak  `json:"longestSilence"`
-	MinAgeMS int64 `json:"minProtectedMediaAgeMS,omitempty"`
-	outSince time.Duration
-	out      bool
+	Sessions int  `json:"sessions"`
+	Behind   peak `json:"furthestBehind"`
+	Ahead    peak `json:"furthestAhead"`
+	Skew     peak `json:"widestAudioVideoGap"`
+	Gap      peak `json:"longestSilence"`
+	// Margin is the youngest media received under steady protection, as its age
+	// less the requested delay; negative is younger than protected
+	Margin          int64 `json:"minProtectedAgeLessRequestedMS"`
+	MarginedSeconds int   `json:"protectedSecondsMeasured"`
+	outSince        time.Duration
+	out             bool
 }
 
 type traceSummary struct {
@@ -110,10 +113,8 @@ type trace struct {
 	pending []pendingDump
 	total   traceSummary
 	harness time.Duration // longest stall since the last row
-	protect struct {
-		on        bool
-		requested time.Duration
-	}
+	// the delay protected at the previous row, zero when not steadily protected
+	protected float64
 
 	ln    net.Listener
 	rows  *csv.Writer
@@ -208,9 +209,6 @@ func (t *trace) packet(name string, video bool, dts, drift, skew time.Duration, 
 			s.sec.ageMin, s.sec.ageMax, s.sec.aged = age, age, true
 		}
 		s.sec.ageMin, s.sec.ageMax = min(s.sec.ageMin, age), max(s.sec.ageMax, age)
-		if t.protect.on && (s.MinAgeMS == 0 || age.Milliseconds() < s.MinAgeMS) {
-			s.MinAgeMS = age.Milliseconds()
-		}
 	}
 	if video {
 		if !s.sec.drifted {
@@ -425,7 +423,14 @@ func (t *trace) row(x traced) {
 	num := func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
 
 	t.mu.Lock()
-	t.protect.on = x.Protection == "protected" && !x.Covering
+	// only a second protected at both ends: the status is read once a row, so
+	// the second of a change holds packets of before and after it
+	var protected float64
+	if x.Protection == "protected" && !x.Covering {
+		protected = x.Requested
+	}
+	steady := protected > 0 && protected == t.protected
+	t.protected = protected
 	out := []string{num(at.Seconds()), t.wall(at), x.State, x.Protection, num(x.Requested),
 		strconv.FormatFloat(x.Applied, 'f', 3, 64), strconv.FormatBool(x.Covering), num(x.APIMillis),
 		fmt.Sprint(x.Dropped), fmt.Sprint(x.HealthyDropped), num(x.SystemCPU), num(x.AppCPU), num(x.PublisherCPU),
@@ -443,6 +448,13 @@ func (t *trace) row(x traced) {
 			cells[5], cells[6] = ms(c.ageMin), ms(c.ageMax)
 		}
 		out = append(out, cells...)
+		if c.aged && steady {
+			margin := (c.ageMin - time.Duration(protected*float64(time.Second))).Milliseconds()
+			if s.MarginedSeconds == 0 || margin < s.Margin {
+				s.Margin = margin
+			}
+			s.MarginedSeconds++
+		}
 		s.sec = second{}
 	}
 	pending := t.pending
