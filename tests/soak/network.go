@@ -29,6 +29,7 @@ type sink struct {
 	maxAhead  time.Duration // the furthest ahead, apart from how far behind
 	maxSkew   time.Duration
 	note      func(format string, args ...any) // when something leaves its range
+	trace     *trace                           // only with -trace
 }
 
 type sinkStats struct {
@@ -219,7 +220,11 @@ func (s *sink) handle(conn net.Conn) {
 	}
 	s.mu.Lock()
 	s.sessions++
+	tr := s.trace
 	s.mu.Unlock()
+	if tr != nil {
+		tr.session(s.name)
+	}
 
 	var video, audio time.Duration = -1, -1
 	var slots slotTracker
@@ -233,6 +238,7 @@ func (s *sink) handle(conn net.Conn) {
 		}
 		var last *time.Duration
 		var dts time.Duration
+		var sound []byte
 		switch m := msg.(type) {
 		case *message.Video:
 			if m.PacketType != message.VideoPacketTypeAU {
@@ -248,7 +254,7 @@ func (s *sink) handle(conn net.Conn) {
 			if m.AACType != message.AudioAACTypeAU {
 				continue
 			}
-			last, dts = &audio, m.DTS
+			last, dts, sound = &audio, m.DTS, m.AU
 		default:
 			continue
 		}
@@ -270,8 +276,11 @@ func (s *sink) handle(conn net.Conn) {
 		skew.add(last == &video, dts)
 		s.maxSkew = max(s.maxSkew, skew.worst)
 		skewNote = skewed.add(skew.last.Abs(), 200*time.Millisecond, 100*time.Millisecond)
-		drift, note := s.endDrift, s.note
+		drift, note, gapNow := s.endDrift, s.note, skew.last
 		s.mu.Unlock()
+		if tr != nil {
+			tr.packet(s.name, last == &video, dts, drift, gapNow, sound)
+		}
 		if note != nil && driftNote {
 			note("%s: video timestamps %+d ms from the clock (at %v)", s.name, drift.Milliseconds(), dts.Round(time.Millisecond))
 		}
