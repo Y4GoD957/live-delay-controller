@@ -3,24 +3,26 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State on 2026-12-14, 13:55 UTC
+## State on 2026-12-14, 20:10 UTC
 
 Alpha.5: **VALIDATION PENDING**. Candidate `5ce850e`, executable SHA-256
-`4f48bc9d...20df5b`, unchanged. Everything passed except soak L: 2965 ms of late
-media (test publisher adding up runner stalls), then a lost runner (run
-49179546679). Harness fixed with controls; PR #60 merged. Record:
+`4f48bc9d...20df5b`, unchanged. Everything passed except soak L. With the
+corrected harness (run 49301660848) it ran the full 5 h 30 and failed on one
+measure: 2100 ms of late media, limit 2000 ms, after runner stalls of 1.7 and
+1.2 s; no other violation, no application defect found. Record:
 [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
-Failure artifacts kept in `dist/alpha.5-evidence/` (ignored by git).
+Artifacts kept in `dist/alpha.5-evidence/` (ignored by git). PR #57 stays draft,
+#48 and #24 open.
 
 ### Next
-1. Read run **49301660848** once (L only, ends about 19:30 UTC on 2026-12-14).
-2. Passes: update the record to READY FOR AUTHORIZATION, comment on #48 and
-   close it, merge `docs/alpha5-assessment` into `develop` through a pull
-   request, mark PR #57 ready, ask for publication authorization.
-3. Runner lost again: no measurement; ask the maintainer (another attempt or a
-   local 5 h 30 on the development computer).
-4. Fails: read `maxPacingAheadMS`, `lastPacingDriftMS` and the stall lines. Ahead
-   of the clock is an application defect.
+1. Maintainer decides: a local uninterrupted 5 h 30 on the development computer
+   (recommended; needs their permission, the computer awake for the whole run and
+   about 2 GB of RAM free) with `dist/alpha.5-candidate-5ce850e` and the harness of
+   `7d0a474`, same 2000 ms limit. Do not start it, or another hosted run, without
+   their answer.
+2. Passes: record READY FOR AUTHORIZATION, comment on #48 and close it, merge
+   `docs/alpha5-assessment` into `develop` through a pull request, mark PR #57
+   ready, ask for publication authorization.
 
 ## Historical notes
 
