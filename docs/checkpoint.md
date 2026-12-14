@@ -14,15 +14,21 @@ measure: 2100 ms of late media, limit 2000 ms, after runner stalls of 1.7 and
 Artifacts kept in `dist/alpha.5-evidence/` (ignored by git). PR #57 stays draft,
 #48 and #24 open.
 
+The maintainer authorized a local 5 h 30. It runs on the development computer:
+candidate executable (hash checked at start), harness `49c69f4` (branch
+`ci/alpha5-soak-l`) with `-trace -keep-awake`, same limits. Results, including
+partial ones, are in `dist/alpha.5-evidence/soak-local-L/`; `run.pid` there holds
+the process id. Do not load the computer, start a second run or delete anything
+there while it runs.
+
 ### Next
-1. Maintainer decides: a local uninterrupted 5 h 30 on the development computer
-   (recommended; needs their permission, the computer awake for the whole run and
-   about 2 GB of RAM free) with `dist/alpha.5-candidate-5ce850e` and the harness of
-   `7d0a474`, same 2000 ms limit. Do not start it, or another hosted run, without
-   their answer.
-2. Passes: record READY FOR AUTHORIZATION, comment on #48 and close it, merge
-   `docs/alpha5-assessment` into `develop` through a pull request, mark PR #57
-   ready, ask for publication authorization.
+1. Read `summary.md` there once it ends; `timeline.csv` and `deviation-*.csv`
+   attribute any deviation.
+2. Passes: record READY FOR AUTHORIZATION, comment on #48 and close it, bring
+   the harness commits and `docs/alpha5-assessment` into `develop` through a pull
+   request, mark PR #57 ready, ask for publication authorization.
+3. Fails: establish the cause from the trace before proposing anything; do not
+   restart it blindly.
 
 ## Historical notes
 
