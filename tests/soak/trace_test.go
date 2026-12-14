@@ -26,6 +26,11 @@ func TestTraceAgeAndPeaks(t *testing.T) {
 	tr.packet("healthy1", true, time.Second, -1500*time.Millisecond, 0, nil)
 	tr.packet("healthy1", true, 2*time.Second, 20*time.Millisecond, 0, nil)
 	tr.row(traced{})
+	protected := traced{Protection: "protected", Requested: 0.04}
+	for range 2 {
+		tr.packet("healthy1", false, 0, 0, 0, []byte("frame"))
+		tr.row(protected)
+	}
 	tr.close()
 
 	s := tr.summary()
@@ -50,6 +55,10 @@ func TestTraceAgeAndPeaks(t *testing.T) {
 	}
 	if age, err := time.ParseDuration(cell("healthy1.ageMinMS") + "ms"); err != nil || age < 50*time.Millisecond {
 		t.Errorf("media age %q", cell("healthy1.ageMinMS"))
+	}
+	// the row where protection began is not measured
+	if h.MarginedSeconds != 1 || h.Margin < 10 {
+		t.Errorf("protected margin %d ms over %d s", h.Margin, h.MarginedSeconds)
 	}
 	if cell("healthy1.unmatched") != "1" || cell("healthy1.driftMinMS") != "-1500" {
 		t.Errorf("row %v", row)
