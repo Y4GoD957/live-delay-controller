@@ -23,8 +23,11 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/Y4GoD957/live-delay-controller/internal/app"
+	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"github.com/Y4GoD957/live-delay-controller/internal/media"
 	"github.com/Y4GoD957/live-delay-controller/internal/obs"
+	"github.com/Y4GoD957/live-delay-controller/internal/output"
 )
 
 // The tests in this file drive a real OBS Studio. They need LDC_OBS_DIR to point
@@ -439,5 +442,94 @@ func TestRealOBS(t *testing.T) {
 			h.pipeline.Outputs.Stop()
 			decodeCheck(t, rec.save(t))
 		})
+	}
+}
+
+// Two real OBS instances, one per canvas, feed the two lanes: a landscape one to
+// the main ingest and a portrait one to the second input, as Aitum Vertical
+// would. Protection and a delay change must hold for both destinations. It needs
+// a second disposable copy in LDC_OBS_DIR_VERTICAL.
+func TestRealOBSHorizontalAndVertical(t *testing.T) {
+	wideRoot := obsDir(t)
+	tallRoot := os.Getenv("LDC_OBS_DIR_VERTICAL")
+	if tallRoot == "" {
+		t.Skip("set LDC_OBS_DIR_VERTICAL to a second portable OBS copy")
+	}
+	if strings.Contains(strings.ToLower(tallRoot), "program files") || tallRoot == wideRoot {
+		t.Fatal("LDC_OBS_DIR_VERTICAL must be its own disposable copy")
+	}
+	wideSize := videoFromEnv(t)
+	tallSize := wideSize
+	tallSize.width, tallSize.height = wideSize.height, wideSize.width
+	t.Logf("landscape %dx%d and portrait %dx%d, %d kbps each", wideSize.width, wideSize.height, tallSize.width, tallSize.height, wideSize.kbps)
+
+	h := newHarness(t, withSlate, func(o *app.Options) { o.Second = true })
+	wide, tall := newRecorder(t, "127.0.0.1:0"), newRecorder(t, "127.0.0.1:0")
+	h.add("wide", wide.url())
+	if err := h.pipeline.Outputs.Set(output.Destination{ID: "tall", Name: "tall", URL: tall.url(), StreamKey: "test-key",
+		Enabled: true, Vertical: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.pipeline.Outputs.Start()
+
+	enc := obsEncoders["x264"]
+	configureOBS(t, wideRoot, strings.TrimSuffix(h.rtmpURL, "/obs"), testVideo(t, wideSize), enc, wideSize)
+	configureOBS(t, tallRoot, strings.TrimSuffix(h.verticalURL, "/vertical"), testVideo(t, tallSize), enc, tallSize)
+	startOBS(t, wideRoot)
+	startOBS(t, tallRoot)
+
+	deadline := time.Now().Add(45 * time.Second)
+	for !(h.pipeline.Ingest.Status().Publishing && h.pipeline.Second.Ingest.Status().Publishing) {
+		if time.Now().After(deadline) {
+			t.Fatalf("not both publishing: main %v, vertical %v", h.pipeline.Ingest.Status().Publishing, h.pipeline.Second.Ingest.Status().Publishing)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	time.Sleep(10 * time.Second)
+	h.expectDelay(wide, 0)
+	h.expectDelay(tall, 0)
+
+	h.change(6*time.Second, 8*time.Second)
+	h.expectDelay(wide, 6*time.Second)
+	h.expectDelay(tall, 6*time.Second)
+
+	const d = 30 * time.Second
+	armed := h.protect(d)
+	h.waitProtected(40 * time.Second)
+	time.Sleep(5 * time.Second)
+	end := time.Now()
+	if st := h.pipeline.Second.Engine.Status(end); st.Protection != delay.ProtectionProtected {
+		t.Errorf("protected reported while the portrait video is %v", st.Protection)
+	}
+	for id, rec := range map[string]*recorder{"wide": wide, "tall": tall} {
+		h.checkOneSession(rec, id)
+		_, _, packets := rec.snapshot()
+		game, screen := h.checkWindow(packets, armed, end, d)
+		t.Logf("%s: %d gameplay and %d screen frames", id, game, screen)
+		if game == 0 || screen == 0 {
+			t.Errorf("%s: expected both the screen and delayed gameplay", id)
+		}
+		h.checkStream(packets)
+	}
+	for _, lane := range []struct {
+		name string
+		st   delay.Status
+	}{{"main", h.pipeline.Engine.Status(end)}, {"vertical", h.pipeline.Second.Engine.Status(end)}} {
+		if lane.st.Resyncs != 0 || lane.st.Clamps != 0 {
+			t.Errorf("%s lane had to repair the stream: %+v", lane.name, lane.st)
+		}
+	}
+	h.pipeline.Outputs.Stop()
+	for _, check := range []struct {
+		rec  *recorder
+		size string
+	}{{wide, fmt.Sprintf("%d,%d", wideSize.width, wideSize.height)}, {tall, fmt.Sprintf("%d,%d", tallSize.width, tallSize.height)}} {
+		path := check.rec.save(t)
+		decodeCheck(t, path)
+		out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+			"-of", "csv=p=0", path).Output()
+		if err != nil || !strings.HasPrefix(strings.TrimSpace(string(out)), check.size) {
+			t.Errorf("recording is %q (%v), want %s", out, err, check.size)
+		}
 	}
 }

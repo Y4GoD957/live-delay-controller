@@ -93,7 +93,7 @@ func startShortcutApp(t *testing.T) *shortcutApp {
 		}
 		return h
 	}
-	dir := t.TempDir()
+	dir := scratchDir(t)
 	a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 	cfg := map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 		"interface": map[string]any{"setupDone": true, "notifications": false, "minimizeToTray": false},

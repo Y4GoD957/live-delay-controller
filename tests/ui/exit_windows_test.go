@@ -17,7 +17,7 @@ func TestExitClosesAWindowThatIsStillOpening(t *testing.T) {
 	bin := nativeBinary(t)
 	for _, after := range []time.Duration{0, 150 * time.Millisecond, 300 * time.Millisecond, 600 * time.Millisecond, time.Second, 2 * time.Second} {
 		t.Run(fmt.Sprint(after), func(t *testing.T) {
-			dir := t.TempDir()
+			dir := scratchDir(t)
 			a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 			writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 				"interface": map[string]any{"setupDone": true, "notifications": false}})
@@ -69,7 +69,7 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 	var dismissed, stuck int
 	for i := range attempts {
 		after := time.Duration(i%10) * 150 * time.Millisecond
-		dir := t.TempDir()
+		dir := scratchDir(t)
 		a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 		writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 			"interface": map[string]any{"setupDone": true, "notifications": false}})

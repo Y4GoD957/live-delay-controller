@@ -50,6 +50,7 @@ runs:
           git fetch --depth 1 origin $env:APPLICATION
           git worktree add "$env:RUNNER_TEMP/application" FETCH_HEAD
           Push-Location "$env:RUNNER_TEMP/application"
+          if ($env:VERSION) { git tag "v$env:VERSION" }  # as a release is built; stays on the runner
           if ($env:VERSION) {
             ./scripts/package.ps1 -Version $env:VERSION
             Copy-Item build/app/LiveDelayController.exe "$env:GITHUB_WORKSPACE/bin/ldc-soak.exe"
