@@ -33,30 +33,39 @@ published or tagged, and none of that is authorized.
 - `docs/alpha6-checkpoint` (local only, from `develop`): this text. Merge it with
   the next change.
 
-### Running remotely
-Run `49472286695`, "Release validation" on `validate/alpha.6`. When paused:
-build, `govulncheck` of the executable, packaged broadcast, installer and
-upgrades from alpha.1 to alpha.5 **passed**; **"Browser, window and tray tests"
-failed, not yet examined**; resource measurements still running. Its summary
-holds the hashes and the measurement table.
+### Candidate 7225e7473b71 (develop, merge of PR #66)
+Its product code is that of `729d531`: PR #66 only fixed tests, the benchmark
+script and the soak action. Real OBS on this computer (isolated copies, local
+destinations) passed on the branch: one canvas with x264 and AMD AMF (1080p60,
+delays 5/12/3/0 s measured within 40 ms, protection window, A/V offset 0, no
+engine repairs) and **landscape 1280x720 plus portrait 720x1280 together** (delay
+6 s and protection 30 s measured on both destinations, A/V offset 0, both
+recordings decode at their own size). `TestRealOBSHorizontalAndVertical` is in
+`tests/e2e`.
+
+Findings of validation run 49472286695 (candidate 729d531): only `TestTrayMenu`
+failed, in the removal of its temporary folder (WebView2 still held the cache),
+fixed by `scratchDir`; the benchmark table was empty because the script printed
+through `Format-List` (fixed with `-PassThru`). The rest passed: build,
+`govulncheck` of the executable, packaged broadcast, installer, uninstall and
+upgrades from alpha.1 to alpha.5.
+
+### Running remotely, started 2026-12-15 on `validate/alpha.6`
+- Validation `49583686099`: window, tray, 100 exits, packaged broadcast, installer,
+  upgrades, window cost and resource use beside alpha.5 (the summary has tables).
+- Soak `49583596191`: A to C, then 1 h, 3 h and 5 h 30 min, each on its own runner.
+  Alpha.5 failed its hosted 5 h 30 min runs (runner noise, documented); judge a
+  failure by the evidence in `events.log`, not by the status alone.
 
 ### Continue here
-1. `gh run view 49472286695 --log-failed`: find the failing interface tests and
-   fix the cause (product or test). Do not weaken assertions.
-2. Read the resource table in the run summary; record it in `docs/benchmarks.md`
-   and bring `scripts/benchmark.ps1` to `develop` if the rows are complete.
-3. New candidate if the fix touches the product; rerun the validation.
-4. Progressive soaks of the exact candidate on hosted runners:
-   `gh workflow run soak.yml --ref validate/alpha.6 -f application=<commit>
-   -f version=0.1.0-alpha.6 -f long=true` (A to C, then 1 h, 3 h, 5 h 30 min).
-5. Real OBS with an isolated configuration, on this computer: check free memory
-   first, it ran out once during the local benchmark.
-6. Release notes `docs/releases/v0.1.0-alpha.6.md` once the evidence supports
-   them, then the final report. Practical testing:
-   [practical-testing.md](practical-testing.md).
-
-The local benchmark of 2026-12-15 showed equal memory for alpha.5 and the branch;
-its processor times differed by up to ten times between runs and mean nothing.
+1. Read both runs: `gh run view <id> --json jobs`, summaries and artifacts.
+2. Record the resource tables in `docs/benchmarks.md`; optimize only what they
+   justify.
+3. Release notes `docs/releases/v0.1.0-alpha.6.md`, validation record
+   `docs/releases/v0.1.0-alpha.6-validation.md`, ROADMAP, README on `develop` only.
+4. Final report: BLOCKED, VALIDATION PENDING or READY FOR AUTHORIZATION.
+   Practical testing: [practical-testing.md](practical-testing.md).
+Do not publish, tag or start a multi-hour local soak without authorization.
 
 ## Historical notes
 
