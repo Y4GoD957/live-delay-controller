@@ -233,7 +233,7 @@ func TestClosingTheWindowCanQuit(t *testing.T) {
 	for _, broadcasting := range []bool{false, true} {
 		t.Run(map[bool]string{false: "idle", true: "on air"}[broadcasting], func(t *testing.T) {
 			// the engine needs its tray here, which also owns the confirmation
-			dir := t.TempDir()
+			dir := scratchDir(t)
 			a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 			writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 				"interface": map[string]any{"setupDone": true, "closeToTray": false, "notifications": false}})

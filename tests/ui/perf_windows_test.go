@@ -98,7 +98,7 @@ func TestInterfaceCost(t *testing.T) {
 		t.Skip("LDC_UI_PERF is not set")
 	}
 	bin := executable(t)
-	dir := t.TempDir()
+	dir := scratchDir(t)
 	a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 	cfg := map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api}
 	mode := os.Getenv("LDC_UI_PERF")
