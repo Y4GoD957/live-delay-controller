@@ -47,21 +47,21 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 
 ## Now: product maturity
 
-Reliability before new features. Status as of v0.1.0-alpha.4 (2026-12-11); an
+Reliability before new features. Status as of v0.1.0-alpha.5 (2026-12-15); an
 item is done only when the validation in the last column has actually happened.
 
 | # | Item | Done when |
 |---|------|-----------|
-| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked. Alpha.5 candidate `5ce850e`: **5 min to 5 h 30 min passed**, not yet published |
+| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked. **Alpha.5: 5 min to 5 h 30 min passed** |
 | 2 | Exit reliability and shutdown diagnostics (#24) | **done for diagnostics and tests**; the problem itself is not reproduced and #24 stays open; native exit tests are occasionally flaky |
 | 3 | Resource baseline of engine and window | **measured** (docs/benchmarks.md); nothing optimized: no problem shown |
 | 4 | Clear handling of a missing WebView2 | **done**, simulated absence only; not a computer that really lacks it |
-| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; installing from alpha.4 to a later release not yet seen |
+| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; the update from alpha.4 to alpha.5 passed on a hosted runner |
 | 6 | Diagnostic center with a redacted report | **done** |
 | 7 | Settings backup, restore and recovery from a damaged file | **done** |
 | 8 | OBS setup checks (codecs, keyframe interval, stream delay) | **done**, tested with real OBS |
 | 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
-| 10 | Next experimental release | **v0.1.0-alpha.4 published** after its exact files were validated |
+| 10 | Next experimental release | **v0.1.0-alpha.5 published** after its exact files were validated |
 
 ## Waiting for something outside this project
 
