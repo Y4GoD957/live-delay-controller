@@ -52,7 +52,7 @@ item is done only when the validation in the last column has actually happened.
 
 | # | Item | Done when |
 |---|------|-----------|
-| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked |
+| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked. Alpha.5 candidate `5ce850e`: **5 min to 5 h 30 min passed**, not yet published |
 | 2 | Exit reliability and shutdown diagnostics (#24) | **done for diagnostics and tests**; the problem itself is not reproduced and #24 stays open; native exit tests are occasionally flaky |
 | 3 | Resource baseline of engine and window | **measured** (docs/benchmarks.md); nothing optimized: no problem shown |
 | 4 | Clear handling of a missing WebView2 | **done**, simulated absence only; not a computer that really lacks it |
@@ -80,7 +80,7 @@ item is done only when the validation in the last column has actually happened.
 
 | Item | Level | Missing |
 |------|-------|---------|
-| Output frame grid and screen splice fixes (#48) | Local, live decoder | soaks of the fixed build |
+| Output frame grid and screen splice fixes (#48) | Local, live decoder, 5 h 30 min soak | real platforms |
 | Delay presets, shortcut profiles, themes | Local (browser, native window) | physical keyboard, display scaling |
 | Stream Deck plugin, installed from Settings | Simulated Stream Deck | Stream Deck software and hardware; ready-made profiles |
 | Streamer.bot WebSocket connection and C# snippets | Simulated server and stub | Streamer.bot itself |

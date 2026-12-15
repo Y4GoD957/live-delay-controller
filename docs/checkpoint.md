@@ -3,32 +3,23 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State on 2026-12-14, 20:10 UTC
+## State on 2026-12-15
 
-Alpha.5: **VALIDATION PENDING**. Candidate `5ce850e`, executable SHA-256
-`4f48bc9d...20df5b`, unchanged. Everything passed except soak L. With the
-corrected harness (run 49301660848) it ran the full 5 h 30 and failed on one
-measure: 2100 ms of late media, limit 2000 ms, after runner stalls of 1.7 and
-1.2 s; no other violation, no application defect found. Record:
-[releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
-Artifacts kept in `dist/alpha.5-evidence/` (ignored by git). PR #57 stays draft,
-#48 and #24 open.
-
-The maintainer authorized a local 5 h 30. It runs on the development computer:
-candidate executable (hash checked at start), harness `49c69f4` (branch
-`ci/alpha5-soak-l`) with `-trace -keep-awake`, same limits. Results, including
-partial ones, are in `dist/alpha.5-evidence/soak-local-L/`; `run.pid` there holds
-the process id. Do not load the computer, start a second run or delete anything
-there while it runs.
+Alpha.5: **READY FOR AUTHORIZATION**. Candidate `5ce850e`, executable SHA-256
+`4f48bc9d...20df5b`, unchanged. The local 5 h 30 passed (896 ms, no violation);
+record: [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
+Evidence in `dist/alpha.5-evidence/` (ignored by git). #24 open, not blocking.
+Nothing published, no tag.
 
 ### Next
-1. Read `summary.md` there once it ends; `timeline.csv` and `deviation-*.csv`
-   attribute any deviation.
-2. Passes: record READY FOR AUTHORIZATION, comment on #48 and close it, bring
-   the harness commits and `docs/alpha5-assessment` into `develop` through a pull
-   request, mark PR #57 ready, ask for publication authorization.
-3. Fails: establish the cause from the trace before proposing anything; do not
-   restart it blindly.
+Ask the maintainer to authorize publication. With it: merge PR #57 into `main`,
+tag `v0.1.0-alpha.5` on `5ce850e`, verify the executable of the draft release
+against the hash, complete the #24 text, publish. Without it, do nothing.
+
+Seen once on `develop` code, 2026-12-15:
+`TestDelayChangesKeepOutputSessionsConnected` measured 5.038 to 5.453 s for 5 s
+(limit 5.3 s) during `go test ./...` with packages in parallel; 8 of 8 runs alone
+passed, 5.02 to 5.09 s. Cause not established. Watch for it.
 
 ## Historical notes
 
