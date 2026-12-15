@@ -70,6 +70,50 @@ change was made: polling and rendering are not a demonstrated cost. The window's
 memory is the WebView2 runtime; closing the window releases it. A single run does
 not separate differences of a few percent of CPU.
 
+## Alpha.6 candidate beside the published alpha.5
+
+Measured on a hosted Windows runner (validation run 49583686099, commit
+`7225e7473b71`), 1080p60 at 8 Mbps, three local destinations, a 30 s delay, three
+rounds of 30 s, the same runner for both builds. CPU is counted in processor
+**cycles** (`QueryProcessCycleTime`), because the sampled CPU time of Windows
+gave 0.9 % and 9.9 % for the same alpha.5 binary on one computer.
+
+| Case                      | Mcycles/s (3 rounds) | Working set | Buffer | Dropped, reconnects |
+|---------------------------|----------------------|-------------|--------|---------------------|
+| alpha.5                   | 51.2, 52.0, 52.3     | 120-122 MB  | 74 MB  | 0, 0                |
+| alpha.6                   | 52.1, 51.2, 51.4     | 120-122 MB  | 74 MB  | 0, 0                |
+| alpha.6 + vertical video  | 72.8, 72.3, 71.7     | 218-221 MB  | 75 MB  | 0, 0                |
+| alpha.6 + chat (20 msg/s) | 69.2, 68.3, 69.5     | 121 MB      | 74 MB  | 0, 0                |
+| alpha.6 + two control surfaces following the state | 58.5, 57.9, 57.5 | 122-123 MB | 74 MB | 0, 0 |
+
+- With everything optional off, alpha.6 costs what alpha.5 does: the difference
+  (about 1 Mcycle/s) is inside the spread between rounds.
+- The vertical video is a second stream of its own: about 20 Mcycles/s and 100 MB
+  more, and 75 MB of buffer for the second lane at this size. It is only paid
+  when the vertical input is on.
+- The chat load is 20 messages per second, each an authenticated HTTP request: far
+  more than a real chat. It adds about 17 Mcycles/s, roughly 0.85 Mcycle per
+  message. How much of that is the request and how much the chat was **not**
+  separated, so no optimization was made; memory did not change.
+- Two control surfaces (Stream Deck and Streamer.bot style state followers) add
+  about 6 Mcycles/s.
+
+The window and tray, same run, sampled CPU time (the less stable measure):
+
+| Phase                   | alpha.5 engine, window    | alpha.6 engine, window    |
+|-------------------------|---------------------------|---------------------------|
+| Idle, no window         | 0.00 %, 51 MB             | 0.83 %, 51 MB             |
+| Idle, window open       | 0.05 %, 51 MB; 0.73 %, 157 MB | 0.57 %, 51 MB; 0.57 %, 162 MB |
+| Broadcasting, dashboard | 0.42 %, 61 MB; 0.73 %, 158 MB | 1.15 %, 61 MB; 0.52 %, 160 MB |
+| Broadcasting, minimized | 0.52 %, 70 MB; 0.21 %, 160 MB | 1.77 %, 70 MB; 0.31 %, 160 MB |
+| Broadcasting, tray only | 0.31 %, 79 MB             | 1.30 %, 80 MB             |
+| Delay changing, tray only | 0.76 %, 95 MB           | 1.80 %, 97 MB             |
+
+Memory matches within 5 MB. The CPU percentages move between 0 and 2 % in both
+builds and, with the cycle counts above, do not show a regression; they cannot
+show a difference of that size either. The page's own work is 2.3 layouts/s and
+0.6-0.7 ms/s of script with the window visible, and none when it is minimized.
+
 ## Limits of these numbers
 
 - The 30 s cases buffered only about 76 s. Memory grows with the buffered
