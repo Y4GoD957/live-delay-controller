@@ -62,6 +62,7 @@ item is done only when the validation in the last column has actually happened.
 | 8 | OBS setup checks (codecs, keyframe interval, stream delay) | **done**, tested with real OBS |
 | 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
 | 10 | Next experimental release | **v0.1.0-alpha.5 published** after its exact files were validated |
+| 11 | Alpha.6: features of `develop` | **candidate `7225e74` validated natively** (CI, window and tray, installer and upgrades, real OBS with a landscape and a portrait instance, soaks of 5 to 30 min); soaks of 1 h, 3 h and 5 h 30 min running; **not published**, waiting for the maintainer ([record](docs/releases/v0.1.0-alpha.6-validation.md)) |
 
 ## Waiting for something outside this project
 
