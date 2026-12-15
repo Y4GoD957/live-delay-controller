@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/media"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 )
 
@@ -41,5 +42,33 @@ func TestAVerticalDestinationNeverGetsTheMainVideo(t *testing.T) {
 	}
 	if err := p.Outputs.Remove("a"); err != nil || len(p.Outputs.Destinations()) != 0 {
 		t.Fatalf("remove: %v", err)
+	}
+}
+
+type stillCover struct{}
+
+func (stillCover) FrameInterval() time.Duration { return 33 * time.Millisecond }
+func (stillCover) AudioInterval() time.Duration { return 0 }
+func (stillCover) Restart()                     {}
+func (stillCover) Audio() *media.Packet         { return nil }
+func (stillCover) Video(time.Duration) *media.Packet {
+	return &media.Packet{Kind: media.KindVideo, Keyframe: true}
+}
+
+func TestACoveredLaneDoesNotKeepTheOtherFromBeingFlushed(t *testing.T) {
+	p := New(Options{MaxDelay: time.Minute, MaxBytes: 1 << 20, Retry: output.DefaultPolicy(), Second: true})
+	now := time.Now()
+	p.Engine.main.SetCover(func(*media.Config, time.Duration) (delay.Cover, error) { return stillCover{}, nil }, true)
+	p.Buffer.Append(&media.Packet{Kind: media.KindVideo, Keyframe: true, Config: &media.Config{}, Arrival: now})
+	if err := p.Engine.Protect(30*time.Second, now); err != nil {
+		t.Fatal(err)
+	}
+	p.Engine.main.Poll(now)
+
+	if !p.Engine.main.Status(now).Covering {
+		t.Fatal("the main lane should be showing its screen")
+	}
+	if main, second := p.sendingYounger(30*time.Second, now); main || !second {
+		t.Fatalf("flush main=%v second=%v, want only the lane without a screen", main, second)
 	}
 }

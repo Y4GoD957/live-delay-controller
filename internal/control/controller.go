@@ -199,9 +199,7 @@ func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.T
 		return fmt.Errorf("%w: delay out of range (maximum %v)", ErrInvalid, c.pipeline.Engine.MaxDelay())
 	}
 	// anything queued but unsent may be younger than the new delay
-	if status.Applied < d && !status.Covering {
-		c.pipeline.Outputs.Flush()
-	}
+	c.pipeline.FlushUnsentYounger(d, time.Now())
 	if err := arm(d, time.Now()); err != nil {
 		if errors.Is(err, delay.ErrWouldWeaken) {
 			return fmt.Errorf("%w: %v", ErrForbidden, err)
@@ -416,6 +414,10 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	if pointsAt(p.URL, c.cfg.IngestAddress) || c.cfg.Vertical.Enabled && pointsAt(p.URL, c.cfg.Vertical.Address) {
 		return config.Platform{}, fmt.Errorf("%w: this destination is the application's own ingest, which would loop the stream", ErrInvalid)
 	}
+	if other := c.publishingTo(p, key); other != "" {
+		return config.Platform{}, fmt.Errorf("%w: %q already sends to this server with this stream key; a platform takes one video at a time",
+			ErrInvalid, other)
+	}
 
 	next := c.cfg
 	next.Platforms = slices.Clone(c.cfg.Platforms)
@@ -503,6 +505,41 @@ func (c *Controller) sample(now time.Time) {
 	}
 	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
 	c.stats.runtime = rt
+}
+
+// publishingTo names another enabled destination that would publish the same
+// stream as p, or "". Two publishers of one stream make the platform drop one of
+// them again and again, whichever video each sends.
+func (c *Controller) publishingTo(p config.Platform, key string) string {
+	if !p.Enabled || key == "" {
+		return ""
+	}
+	at := streamAddress(p.URL)
+	for _, o := range c.cfg.Platforms {
+		if o.ID == p.ID || !o.Enabled || streamAddress(o.URL) != at {
+			continue
+		}
+		if stored, err := c.secrets.Get(o.ID); err == nil && stored == key {
+			return o.Name
+		}
+	}
+	return ""
+}
+
+// streamAddress writes the ways of spelling one server alike.
+func streamAddress(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return address
+	}
+	port := u.Port()
+	if port == "" {
+		port = "1935"
+		if u.Scheme == "rtmps" {
+			port = "443"
+		}
+	}
+	return strings.ToLower(u.Scheme+"://"+net.JoinHostPort(u.Hostname(), port)) + strings.TrimRight(u.Path, "/")
 }
 
 // pointsAt reports whether a destination URL is the local address given.

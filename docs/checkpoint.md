@@ -1,27 +1,38 @@
 # Work checkpoint
 
 Written so a later session can resume without rebuilding the history. Last update:
-2026-12-12.
+2026-12-15.
 
 ## State on 2026-12-15
 
-**v0.1.0-alpha.5 is published** (pre-release, from `5ce850e`); record:
-[releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
-#48 closed; #24 open, not blocking.
+**v0.1.0-alpha.5 is published** (pre-release, from `5ce850e`); it is the public
+release until the maintainer authorizes another. #48 closed; #24 open, not
+blocking.
+
+**Alpha.6 is in development** on `feat/alpha.6`: `main` merged into `develop`
+(release tests kept; `develop`'s command catalog already refuses what the
+release's `keeping.go` did), then fixes for the gaps of an audit: queued media
+flushed lane by lane, two destinations publishing one stream refused, vertical
+video diagnostics, Stream Deck plugin version, more Streamer.bot state.
+
+The intermittent failure of `TestDelayChangesKeepOutputSessionsConnected` was
+reproduced under load: the late packets were held in the engine, because the
+test publisher began half a second ahead of real time (FFmpeg's `-re` burst).
+The publisher no longer does that; 9 runs under the same load passed.
+
+Resource use: one comparison of alpha.5 with the branch (1080p60, 8 Mbps, three
+local destinations) showed the same memory; processor time differed by up to ten
+times between runs of one binary, so it says nothing about CPU. The benchmark
+was then stopped because the computer ran low on memory. Still to measure: CPU
+by cycle count and the cost of the vertical video, chat and integrations.
 
 ### Next
-1. `main` was not merged back into `develop`: they conflict in `cmd/ldc`
-   (hotkeys, tray), `tests/soak` and `tests/ui`, where `develop` has its own
-   version of the fixes next to unreleased features. Resolve in a branch of its
-   own, keeping `develop`'s behaviour and the release's tests.
-2. The test files that reach the window on a hosted runner exist only on the
-   validation branches; bring them into `develop` with that merge.
-3. Practical testing: [practical-testing.md](practical-testing.md).
-
-Seen once on `develop` code, 2026-12-15:
-`TestDelayChangesKeepOutputSessionsConnected` measured 5.038 to 5.453 s for 5 s
-(limit 5.3 s) during `go test ./...` with packages in parallel; 8 of 8 runs alone
-passed, 5.02 to 5.09 s. Cause not established. Watch for it.
+1. Consolidated CI, then validation of one candidate on hosted runners:
+   installer, portable, upgrade from the published alpha.5, window and tray.
+2. Real OBS with an isolated configuration (needs memory on this computer).
+3. Progressive soaks of the exact candidate, 5 min to 5 h 30 min.
+4. Resource measurements, above.
+5. Practical testing: [practical-testing.md](practical-testing.md).
 
 ## Historical notes
 

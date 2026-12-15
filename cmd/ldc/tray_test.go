@@ -59,3 +59,35 @@ func TestTrayMenuDoesNotLowerProtectionUnasked(t *testing.T) {
 	}
 	try(m.menu())
 }
+
+// The same holds for every stored shortcut the user has not confirmed.
+func TestUnconfirmedShortcutsDoNotLowerProtection(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	pipeline := app.New(app.Options{MaxDelay: 5 * time.Minute, MaxBytes: 1 << 20, Retry: output.DefaultPolicy(), Logger: log})
+	c, err := control.New(pipeline, config.Default(), filepath.Join(t.TempDir(), "config.json"), &secrets.Memory{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Protect(2 * time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []config.Hotkey{
+		{Action: "enable", Seconds: 1},
+		{Action: "disable"},
+		{Action: "toggle"},
+		{Action: "decrease"},
+		{Action: "decrease", Seconds: 1000},
+		{Action: "protect", Seconds: 1},
+		{Action: "protectOn", Seconds: 1},
+		{Action: "protectOff"},
+	} {
+		// refused or ignored, either way protection must hold
+		err := c.RunShortcut(h)
+		if d := c.Delay(); d.Protection == "disabled" || d.RequestedSeconds != 120 {
+			t.Fatalf("%+v lowered protection (error %v): %+v", h, err, d)
+		}
+	}
+	if err := c.RunShortcut(config.Hotkey{Action: "increase"}); err != nil || c.Delay().RequestedSeconds != 180 {
+		t.Fatalf("raising was refused: %v, %+v", err, c.Delay())
+	}
+}

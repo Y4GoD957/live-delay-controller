@@ -107,6 +107,7 @@ func TestTrayMenu(t *testing.T) {
 	writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api, "defaultDelaySeconds": 30,
 		"interface": map[string]any{"setupDone": true, "notifications": false}})
 	engine := startProcess(t, nil, bin, "-config", filepath.Join(dir, "config.json"), "-no-window", "-no-hotkeys")
+	attachLog(t, dir)
 	a.waitReady()
 
 	var tray windows.HWND

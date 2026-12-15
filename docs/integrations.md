@@ -38,8 +38,9 @@ made to this computer.
   commands in 10 seconds are ignored.
 - **State**: with *Read* ticked, an action named `LDC state`, if you create it,
   runs on each change with `ldcMode`, `ldcDelay`, `ldcProtection`,
-  `ldcObsVideo`, `ldcBroadcasting`, `ldcDestinations`,
-  `ldcDestinationsConnected` and `ldcPresets`.
+  `ldcObsVideo`, `ldcObsConnected`, `ldcBroadcasting`, `ldcDestinations`,
+  `ldcDestinationsConnected`, `ldcDestinationStates` (name and state of each),
+  `ldcBypassOutputs` (OBS outputs going around the delay) and `ldcPresets`.
 
 Anyone who can run a `LDC …` action controls the delay: do not attach one to a
 chat command or redemption viewers can use.

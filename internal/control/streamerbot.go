@@ -194,10 +194,12 @@ func (c *Controller) notifyStreamerbot(ctx context.Context) {
 		return
 	}
 	connected := 0
-	for _, d := range state.Destinations {
+	destinations := make([]string, len(state.Destinations))
+	for i, d := range state.Destinations {
 		if d.State == "connected" {
 			connected++
 		}
+		destinations[i] = d.Name + ": " + d.State
 	}
 	presets := make([]string, len(state.Presets))
 	for i, p := range state.Presets {
@@ -208,7 +210,8 @@ func (c *Controller) notifyStreamerbot(ctx context.Context) {
 	}
 	c.bot.NotifyState(ctx, map[string]any{
 		"ldcMode": state.Mode, "ldcDelay": int(state.RequestedSeconds), "ldcProtection": state.Protection,
-		"ldcObsVideo": state.OBSVideo, "ldcBroadcasting": state.Broadcasting,
+		"ldcObsVideo": state.OBSVideo, "ldcObsConnected": state.OBSConnected, "ldcBroadcasting": state.Broadcasting,
+		"ldcDestinationStates": strings.Join(destinations, ", "), "ldcBypassOutputs": state.BypassOutputs,
 		"ldcDestinationsConnected": connected, "ldcDestinations": len(state.Destinations),
 		"ldcPresets": strings.Join(presets, ", "),
 	})

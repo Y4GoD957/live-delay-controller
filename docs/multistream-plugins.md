@@ -44,6 +44,11 @@ publisher. In Aitum Multistream add an output to the vertical canvas, choose
 application with **Vertical video** ticked. Delay and protection apply to both
 videos ([ADR 0008](adr/0008-second-video-lane.md)). A third video has no input.
 
+*Diagnostics* says when the vertical input is off while a destination expects it,
+on while no destination takes it, waiting, or refusing the publisher. Two enabled
+destinations cannot share one server and stream key: give the vertical video its
+own stream on the platform.
+
 The application cannot read where a plugin output sends, so while such an output
 is active it keeps warning that it cannot be checked, and integrations see
 `degraded`.

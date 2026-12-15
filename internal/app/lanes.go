@@ -219,3 +219,26 @@ func (r *Router) Statuses() []output.Status {
 
 // Broadcast sends a frame of the main video.
 func (r *Router) Broadcast(f delay.Frame) { r.main.Broadcast(f) }
+
+// FlushUnsentYounger discards what is queued for the destinations of each lane
+// that may be sending something younger than d. It is decided lane by lane: the
+// merged status says "covering" when either screen is on air, which would leave
+// the gameplay queued in the other lane to go out.
+func (p *Pipeline) FlushUnsentYounger(d time.Duration, now time.Time) {
+	main, second := p.sendingYounger(d, now)
+	if main {
+		p.Outputs.main.Flush()
+	}
+	if second {
+		p.Outputs.second.Flush()
+	}
+}
+
+func (p *Pipeline) sendingYounger(d time.Duration, now time.Time) (main, second bool) {
+	younger := func(s delay.Status) bool { return s.Applied < d && !s.Covering }
+	main = younger(p.Engine.main.Status(now))
+	if p.Second != nil {
+		second = younger(p.Second.Engine.Status(now))
+	}
+	return main, second
+}

@@ -86,10 +86,12 @@ try {
     # the optional Stream Deck plugin: inside the application, and a download of its own
     if (Get-Command npm -ErrorAction SilentlyContinue) {
         Push-Location plugins\streamdeck
+        $env:LDC_VERSION = $Version
         try {
             npm ci --no-fund --no-audit
             npm run pack
         } finally {
+            Remove-Item Env:LDC_VERSION
             Pop-Location
         }
         New-Item -ItemType Directory -Force "$app\streamdeck" | Out-Null

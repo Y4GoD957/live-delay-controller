@@ -46,6 +46,9 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 			WebView:             desktop.WebViewVersion(),
 			HotkeyProblems:      c.HotkeyProblems(),
 		}
+		if v := status.Vertical; v != nil {
+			facts.VerticalServer, facts.VerticalPublishing, facts.VerticalError = v.Server, v.Publishing, v.LastError
+		}
 		if _, err := store.Get("diagnostics-probe"); err != nil && !errors.Is(err, secrets.ErrNotFound) {
 			facts.CredentialsErr = err
 		}
@@ -58,7 +61,7 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 		}
 		for _, p := range status.Platforms {
 			facts.Destinations = append(facts.Destinations, diagnostics.Destination{
-				Enabled: p.Enabled, HasKey: p.HasStreamKey, State: p.State, LastError: p.LastError,
+				Enabled: p.Enabled, HasKey: p.HasStreamKey, State: p.State, LastError: p.LastError, Vertical: p.Vertical,
 			})
 			private.Names = append(private.Names, p.Name)
 		}

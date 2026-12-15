@@ -5,51 +5,48 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
-### Fixed
-- The `delay.decrease` command could lower the delay that strict protection
-  holds.
-- A destination that is the application's own ingest is refused.
-- Arming protection with a shorter time could lower the delay it already held,
-  for integrations and shortcuts without permission to weaken it.
-- Global shortcuts no longer run while a new combination is being recorded.
-- The default 600 s preset exceeded the default 300 s maximum.
-- The popped-out chat window stopped updating while covered by another window.
+Planned as 0.1.0-alpha.6. The integrations have been tested with simulations
+only, not with the Stream Deck software, Streamer.bot, Aitum Multistream or a
+chat platform.
+
+### Changed
+
+- Shortcuts that remove protection, including *return to live* while protection
+  holds and *toggle protection* (Ctrl+Alt+F11 by default), now need *may remove
+  protection* ticked in the shortcut settings. Without it, *toggle protection*
+  only arms. A settings file you import never carries the tick, and the command
+  API refuses commands that can remove protection (403).
 
 ### Added
+
 - Named delay presets: create, rename, reorder, duplicate, choose a default and
   an increase/decrease step.
-- Shortcut profiles, application-only shortcuts and preset shortcuts; more
-  actions.
+- Shortcut profiles, application-only shortcuts, preset shortcuts and more
+  actions, including only arming or only leaving protection, and opening pages,
+  compact mode, always on top, and showing or hiding the window.
 - *Appearance*: color themes with preview, contrast warnings, import and export.
-- A read-only unified chat fed by local tools, with filters and a pop-out window.
-  It does not connect to any platform by itself.
-- Stream Deck plugin (tested only with simulated Stream Deck software), pairing
-  approved in the window, and a state endpoint for integrations.
-- The Stream Deck plugin ships with the application and is installed from
-  Settings; keys have icons and editable text, a deleted preset is named on its
-  key, and a preset dial was added.
-- Optional second video input for a vertical canvas (off by default). Delay and
-  protection apply to both videos; each destination chooses which it takes.
-  Tested with a test publisher, not with the Aitum plugin.
+- Always on top in any window mode, remembered.
+- *Settings > Integrations*: authorize, replace and revoke the credentials of
+  control surfaces and tools, each with chosen permissions; pairing approved in
+  the window; a command catalog and a state endpoint.
+- Stream Deck plugin, installed from Settings: keys with icons, editable text and
+  the real state, a preset dial, and a notice on a key whose preset was deleted.
 - Streamer.bot connection over its WebSocket server: chat, commands from action
-  names within chosen permissions, and state changes, plus C# snippets as an
-  alternative. Tested only against a simulated server and a stub.
+  names within chosen permissions, and state changes, plus C# snippets.
+- A read-only unified chat fed by those tools, with filters, colors and a
+  separate window. It does not connect to any platform by itself.
+- Optional second video input for a vertical canvas (off by default). Delay and
+  protection apply to both videos; each destination chooses which it takes, and
+  *Diagnostics* checks the input.
 - A warning when OBS streams through another output or to another place, which
   the delay and protection do not cover.
 
-- Settings > Integrations: authorize, replace and revoke the credentials of control surfaces and tools, each with chosen permissions; they survive restarts.
-- Always on top works in any window mode, not only compact, and is remembered.
-- The shortcut editor lists its actions from the engine's command catalog.
-
 ### Fixed
-- A "show window" shortcut sent right after "hide" is no longer lost.
-- Window commands from the engine are queued instead of replacing each other, are handed to the window once, and report an uncertain result when the window took them but did not confirm.
 
-### Added
-
-- **Changed behavior:** the shortcut "toggle protection" (Ctrl+Alt+F11 by default) now only arms protection until you tick *may remove protection* for it in the shortcut settings. A shortcut that removes protection is refused without that tick, a settings file you import never carries it, and the command API refuses commands that can remove protection (403).
-- The engine can move the open window to a page or in and out of compact mode and learns whether it happened (`/api/window/command`). Shortcuts to open settings or diagnostics, toggle compact mode or the pin, and show or hide the window use it.
-- Shortcut actions to only arm protection and to only leave it. Leaving protection is never in the defaults and is shown with a warning.
+- A destination that is the application's own ingest is refused.
+- Two enabled destinations with the same server and stream key are refused: the
+  platform would drop one of them over and over.
+- The default 600 s preset exceeded the default 300 s maximum.
 
 ## [0.1.0-alpha.5] - 2026-12-15
 
