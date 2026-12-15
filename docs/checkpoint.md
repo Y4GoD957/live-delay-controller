@@ -53,7 +53,8 @@ upgrades from alpha.1 to alpha.5.
 ### Running remotely, started 2026-12-15 on `validate/alpha.6`
 - Validation `49583686099`: window, tray, 100 exits, packaged broadcast, installer,
   upgrades, window cost and resource use beside alpha.5 (the summary has tables).
-- Soak `49583596191`: A to C, then 1 h, 3 h and 5 h 30 min, each on its own runner.
+- Soak `49589388270` (the first, `49583596191`, failed in 7 s: the download step needs the
+  full commit hash, not the abbreviated one): A to C, then 1 h, 3 h and 5 h 30 min, each on its own runner.
   Alpha.5 failed its hosted 5 h 30 min runs (runner noise, documented); judge a
   failure by the evidence in `events.log`, not by the status alone.
 
