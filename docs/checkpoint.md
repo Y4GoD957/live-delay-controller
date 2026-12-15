@@ -9,30 +9,54 @@ Written so a later session can resume without rebuilding the history. Last updat
 release until the maintainer authorizes another. #48 closed; #24 open, not
 blocking.
 
-**Alpha.6 is in development** on `feat/alpha.6`: `main` merged into `develop`
-(release tests kept; `develop`'s command catalog already refuses what the
-release's `keeping.go` did), then fixes for the gaps of an audit: queued media
-flushed lane by lane, two destinations publishing one stream refused, vertical
-video diagnostics, Stream Deck plugin version, more Streamer.bot state.
+**Alpha.6 is in development.** Paused by the maintainer on 2026-12-15; nothing is
+published or tagged, and none of that is authorized.
 
-The intermittent failure of `TestDelayChangesKeepOutputSessionsConnected` was
-reproduced under load: the late packets were held in the engine, because the
-test publisher began half a second ahead of real time (FFmpeg's `-re` burst).
-The publisher no longer does that; 9 runs under the same load passed.
+### Done
+- `main` merged into `develop` (release tests kept; `develop`'s command catalog
+  already refuses what the release's `keeping.go` did), PR #65, merge `729d531`,
+  CI passed on the pull request and on `develop`.
+- Audit fixes: queued media flushed lane by lane (`6748db9`), one stream cannot be
+  published twice (`50422de`), vertical video diagnostics (`73cfdf7`), Stream Deck
+  plugin version and more Streamer.bot state (`b3c9d9c`).
+- The intermittent `TestDelayChangesKeepOutputSessionsConnected` was reproduced
+  under load: the test publisher began half a second ahead of real time (FFmpeg's
+  `-re` burst) and the engine held that video. Fixed in the test (`786683b`);
+  9 runs under the same load passed.
+- Full `go test ./...` passed locally on the product code of this batch.
 
-Resource use: one comparison of alpha.5 with the branch (1080p60, 8 Mbps, three
-local destinations) showed the same memory; processor time differed by up to ten
-times between runs of one binary, so it says nothing about CPU. The benchmark
-was then stopped because the computer ran low on memory. Still to measure: CPU
-by cycle count and the cost of the vertical video, chat and integrations.
+### Branches
+- `develop` = `729d531`. `main` = the published alpha.5 and its documentation.
+- `validate/alpha.6` = `a8ffe6a` (pushed): validation workflow for the candidate
+  `729d531`, `git tag` step in the soak action, and `scripts/benchmark.ps1` with
+  `-Features` and cycle counts. The last two are not in `develop` yet.
+- `docs/alpha6-checkpoint` (local only, from `develop`): this text. Merge it with
+  the next change.
 
-### Next
-1. Consolidated CI, then validation of one candidate on hosted runners:
-   installer, portable, upgrade from the published alpha.5, window and tray.
-2. Real OBS with an isolated configuration (needs memory on this computer).
-3. Progressive soaks of the exact candidate, 5 min to 5 h 30 min.
-4. Resource measurements, above.
-5. Practical testing: [practical-testing.md](practical-testing.md).
+### Running remotely
+Run `49472286695`, "Release validation" on `validate/alpha.6`. When paused:
+build, `govulncheck` of the executable, packaged broadcast, installer and
+upgrades from alpha.1 to alpha.5 **passed**; **"Browser, window and tray tests"
+failed, not yet examined**; resource measurements still running. Its summary
+holds the hashes and the measurement table.
+
+### Continue here
+1. `gh run view 49472286695 --log-failed`: find the failing interface tests and
+   fix the cause (product or test). Do not weaken assertions.
+2. Read the resource table in the run summary; record it in `docs/benchmarks.md`
+   and bring `scripts/benchmark.ps1` to `develop` if the rows are complete.
+3. New candidate if the fix touches the product; rerun the validation.
+4. Progressive soaks of the exact candidate on hosted runners:
+   `gh workflow run soak.yml --ref validate/alpha.6 -f application=<commit>
+   -f version=0.1.0-alpha.6 -f long=true` (A to C, then 1 h, 3 h, 5 h 30 min).
+5. Real OBS with an isolated configuration, on this computer: check free memory
+   first, it ran out once during the local benchmark.
+6. Release notes `docs/releases/v0.1.0-alpha.6.md` once the evidence supports
+   them, then the final report. Practical testing:
+   [practical-testing.md](practical-testing.md).
+
+The local benchmark of 2026-12-15 showed equal memory for alpha.5 and the branch;
+its processor times differed by up to ten times between runs and mean nothing.
 
 ## Historical notes
 
