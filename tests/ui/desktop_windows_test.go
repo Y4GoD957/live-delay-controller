@@ -102,7 +102,7 @@ func chooseFromTray(t *testing.T, tray windows.HWND, pid int, key uintptr, press
 
 func TestTrayMenu(t *testing.T) {
 	bin := nativeBinary(t)
-	dir := t.TempDir()
+	dir := scratchDir(t)
 	a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 	writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api, "defaultDelaySeconds": 30,
 		"interface": map[string]any{"setupDone": true, "notifications": false}})

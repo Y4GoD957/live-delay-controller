@@ -15,7 +15,7 @@ permissions:
 env:
   CANDIDATE: 0.1.0-alpha.6
   # the frozen candidate; the tests are the ones of this branch
-  COMMIT: 729d531
+  COMMIT: 7225e7473b71
   LDC_UI_WEBVIEW_POLICY: '1'
 
 jobs:
@@ -98,6 +98,22 @@ jobs:
             if ($LASTEXITCODE) { $failed += "upgrade from alpha.$n" }
           }
           if ($failed) { throw "failed: $($failed -join ', ')" }
+      - name: Cost of the window beside the published alpha.5
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LDC_UI_NATIVE: '1'
+          LDC_UI_PERF: '1'
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/published-ui"
+          gh release download v0.1.0-alpha.5 --dir $dir --pattern '*-portable.zip' --clobber
+          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
+          foreach ($bin in "$dir/app/LiveDelayController.exe", "$env:APP/build/app/LiveDelayController.exe") {
+            "=== $bin" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            $env:LDC_UI_BIN = $bin
+            go test -count=1 -timeout 15m -v -run TestInterfaceCost ./tests/ui | Select-String 'RESULT|RENDER|PASS|FAIL' | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
       - name: Resource use beside the published alpha.5
         if: ${{ !cancelled() }}
         shell: pwsh
@@ -114,7 +130,7 @@ jobs:
           "| round | run | Mcycles/s | working set MB | peak MB | buffer MB | dropped | reconnects |`n|---|---|---|---|---|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
           foreach ($round in 1..3) {
             foreach ($run in $runs) {
-              $r = ./scripts/benchmark.ps1 -Binary $run.bin -Cases '1920x1080,60,8,3' -Features $run.f
+              $r = ./scripts/benchmark.ps1 -Binary $run.bin -Cases '1920x1080,60,8,3' -Features $run.f -PassThru
               if (-not $r) { throw "no result for $($run.n)" }
               "| $round | $($run.n) | $($r.McyclesPerSec) | $($r.WorkingSetMB) | $($r.PeakMB) | $($r.BufferMB) | $($r.Dropped) | $($r.Reconnects) |" |
                 Tee-Object -Append $env:GITHUB_STEP_SUMMARY

@@ -124,7 +124,7 @@ func TestExitFromEveryState(t *testing.T) {
 	bin := nativeBinary(t)
 
 	t.Run("repeated launches with hotkeys", func(t *testing.T) {
-		dir := t.TempDir()
+		dir := scratchDir(t)
 		// unlikely to be taken by anything else on the computer
 		keys := []map[string]any{{"keys": "Ctrl+Alt+Shift+F5", "action": "toggle"}}
 		for range 8 {
@@ -139,7 +139,7 @@ func TestExitFromEveryState(t *testing.T) {
 	})
 
 	t.Run("destination hanging in the handshake", func(t *testing.T) {
-		app := startWithTray(t, bin, t.TempDir(), nil, "-no-hotkeys")
+		app := startWithTray(t, bin, scratchDir(t), nil, "-no-hotkeys")
 		app.addDestination("rtmp://" + silentServer(t) + "/live")
 		app.publish()
 		waitUntil(t, 30*time.Second, "video", func() bool {
@@ -153,7 +153,7 @@ func TestExitFromEveryState(t *testing.T) {
 	})
 
 	t.Run("transition screen on air, cancel then confirm", func(t *testing.T) {
-		app := startWithTray(t, bin, t.TempDir(), nil, "-no-hotkeys")
+		app := startWithTray(t, bin, scratchDir(t), nil, "-no-hotkeys")
 		destination := startSink(t)
 		app.addDestination("rtmp://" + destination.address + "/live")
 		app.publish()
@@ -175,7 +175,7 @@ func TestExitFromEveryState(t *testing.T) {
 	})
 
 	t.Run("OBS WebSocket not answering", func(t *testing.T) {
-		app := startWithTray(t, bin, t.TempDir(), map[string]any{
+		app := startWithTray(t, bin, scratchDir(t), map[string]any{
 			"obs": map[string]any{"enabled": true, "address": silentServer(t)}}, "-no-hotkeys")
 		time.Sleep(2 * time.Second)
 		app.chooseExit()

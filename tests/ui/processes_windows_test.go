@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"testing"
 	"time"
 	"unsafe"
 
@@ -64,4 +65,23 @@ func startedSince(pid int, since time.Time) bool {
 		return false
 	}
 	return time.Unix(0, created.Nanoseconds()).After(since)
+}
+
+// scratchDir is t.TempDir for tests that open the application's window. The
+// browser processes of the window hold their cache files for a moment after the
+// application ends, which made the plain directory's removal fail a test that
+// had passed. It is registered before the process is started, so it is removed
+// after the process is stopped.
+func scratchDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ldc-ui-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := removeAllWhenReleased(dir); err != nil {
+			t.Logf("could not remove %s: %v", dir, err)
+		}
+	})
+	return dir
 }

@@ -21,7 +21,13 @@ param(
     [int]$DelaySeconds = 30,
     # resolution, frame rate, video Mbps, destinations
     [string[]]$Cases = @('1280x720,60,6,1', '1920x1080,60,6,1', '1920x1080,60,8,3', '1920x1080,60,12,3'),
+<<<<<<< HEAD
     [ValidateSet('vertical', 'chat', 'surfaces')][string[]]$Features = @()
+=======
+    [ValidateSet('vertical', 'chat', 'surfaces')][string[]]$Features = @(),
+    # return the results as objects, for another script, instead of printing them
+    [switch]$PassThru
+>>>>>>> origin/develop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -153,4 +159,4 @@ $results = foreach ($case in $Cases) {
     }
 }
 
-$results | Format-List
+if ($PassThru) { $results } else { $results | Format-List }
