@@ -796,6 +796,16 @@ Object.assign(MESSAGES, {
 });
 Object.assign(MESSAGES, {
   "banner.bypass": ["O OBS está transmitindo por outra saída ({names}), sem passar pelo delay nem pela proteção.", "OBS is streaming through another output ({names}), around the delay and the protection."],
+  "diag.vertical": ["Vídeo vertical", "Vertical video"],
+  "diag.vertical.off": ["Há destinos marcados como vídeo vertical ({count}), mas a entrada vertical está desligada: eles não enviam nada.", "Destinations are marked as vertical video ({count}), but the vertical input is off: they send nothing."],
+  "diag.vertical.off.fix": ["Ligue o vídeo vertical em Configurações e reabra o aplicativo, ou desmarque a opção nesses destinos.", "Turn vertical video on in Settings and restart the application, or untick it on those destinations."],
+  "diag.vertical.rejected": ["A última conexão do vídeo vertical falhou: {error}", "The last vertical video connection failed: {error}"],
+  "diag.vertical.rejected.fix": ["Use vídeo H.264 e áudio AAC na saída vertical, e confira o endereço.", "Use H.264 video and AAC audio on the vertical output, and check the address."],
+  "diag.vertical.unused": ["A entrada vertical está ligada, mas nenhum destino usa o vídeo vertical.", "The vertical input is on, but no destination takes the vertical video."],
+  "diag.vertical.unused.fix": ["Em Plataformas, marque Vídeo vertical no destino, ou desligue a entrada em Configurações.", "Under Platforms, tick Vertical video on the destination, or turn the input off in Settings."],
+  "diag.vertical.receiving": ["Chegando.", "Arriving."],
+  "diag.vertical.waiting": ["Nada chegando na entrada vertical.", "Nothing arriving at the vertical input."],
+  "diag.vertical.waiting.fix": ["Envie a saída vertical para o servidor {address} e inicie-a.", "Send the vertical output to the server {address} and start it."],
   "diag.obsOutputs": ["Saídas do OBS", "OBS outputs"],
   "diag.obsOutputs.bypass": ["Há saídas transmitindo sem passar por este aplicativo: {names}.", "Outputs are streaming around this application: {names}."],
   "diag.obsOutputs.bypass.fix": ["Pare essas saídas no OBS ou no plugin e cadastre os destinos em Plataformas.", "Stop those outputs in OBS or in the plugin and add the destinations under Platforms."],

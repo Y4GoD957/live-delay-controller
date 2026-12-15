@@ -34,6 +34,7 @@ type Destination struct {
 	HasKey    bool
 	State     string
 	LastError string
+	Vertical  bool // takes the second video
 }
 
 // Facts is everything the checks are made from.
@@ -52,6 +53,11 @@ type Facts struct {
 	IngestAddress   string
 	IngestError     string
 	KeyframeSeconds float64
+
+	// VerticalServer is where the second video is sent, "" when that input is off.
+	VerticalServer     string
+	VerticalPublishing bool
+	VerticalError      string
 
 	BufferByteLimited bool
 	BufferMaxBytes    uint64
@@ -127,6 +133,27 @@ func Run(f Facts) []Check {
 		} else {
 			add("keyframes", OK, "good", "seconds", seconds)
 		}
+	}
+
+	vertical := 0
+	for _, d := range f.Destinations {
+		if d.Enabled && d.Vertical {
+			vertical++
+		}
+	}
+	switch {
+	case f.VerticalServer == "":
+		if vertical > 0 {
+			add("vertical", Warning, "off", "count", fmt.Sprint(vertical))
+		}
+	case f.VerticalError != "" && !f.VerticalPublishing:
+		add("vertical", Problem, "rejected", "error", f.VerticalError)
+	case vertical == 0:
+		add("vertical", Warning, "unused")
+	case f.VerticalPublishing:
+		add("vertical", OK, "receiving")
+	default:
+		add("vertical", Info, "waiting", "address", f.VerticalServer)
 	}
 
 	if f.BufferByteLimited {
