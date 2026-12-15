@@ -47,12 +47,12 @@ type packetRecord struct {
 
 // second accumulates what one stream did since the last row.
 type second struct {
-	packets, unmatched           int
-	driftMin, driftMax           time.Duration
-	ageMin, ageMax               time.Duration
-	gap, skew                    time.Duration
-	drifted, aged                bool
-	forwardBlocked, forwardBytes time.Duration // ingest: waiting for the application
+	packets, unmatched int
+	driftMin, driftMax time.Duration
+	ageMin, ageMax     time.Duration
+	gap, skew          time.Duration
+	drifted, aged      bool
+	forwardBlocked     time.Duration // ingest: waiting for the application
 }
 
 // peak is the largest value of one measure and when it happened.
