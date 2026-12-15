@@ -61,6 +61,18 @@ buffer. Those guarantees come from tests that run on every change:
 
 All but the last are in `internal/` and use a simulated clock and publisher.
 
+## Attributing a deviation
+
+`-trace` adds `timeline.csv` (a row a second: delay and protection state, stalls
+of the computer, silences of the publisher, time waiting for the application,
+drift, audio/video gap and age of the media at each destination, CPU and memory),
+dates the worst values in `summary.json` and writes the packets around drifts
+over 1 s to `deviation-*.csv`. It puts a relay between the publisher and the
+application. It decides nothing: the criteria are the same with or without it.
+
+`-keep-awake` asks the system not to sleep while the run lasts, as a media player
+does; no setting is changed.
+
 ## Safety
 
 - It refuses to start without enough available RAM, commit headroom and disk, or

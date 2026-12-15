@@ -3,26 +3,23 @@
 Written so a later session can resume without rebuilding the history. Last update:
 2026-12-12.
 
-## State on 2026-12-13, 15:45 UTC
+## State on 2026-12-15
 
-Alpha.5: **VALIDATION PENDING**. New candidate `a4505a8`
-(`reliability/alpha.5`, draft PR #57), executable SHA-256 `3d315688...bbd44d`.
-The previous one (`af3a26c`) failed the 3 h step, which led to a real defect:
-the transition screen over media that was only late after a stall (fixed, also
-on `develop`). CI, long e2e, real OBS, native window, installer and upgrades
-passed on the new one. Evidence:
-[releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
-No release, tag or publication is authorized.
+Alpha.5: **READY FOR AUTHORIZATION**. Candidate `5ce850e`, executable SHA-256
+`4f48bc9d...20df5b`, unchanged. The local 5 h 30 passed (896 ms, no violation);
+record: [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
+Evidence in `dist/alpha.5-evidence/` (ignored by git). #24 open, not blocking.
+Nothing published, no tag.
 
 ### Next
-1. Read once, when finished: soaks **49128384263** (new candidate: A to C, then D,
-   E, L; L ends about 22:00 UTC) and 49123329123 (old candidate, instrumented:
-   only to see when the 432 ms gap happens).
-2. All pass and the gap does not return: update the validation record to READY
-   FOR AUTHORIZATION, mark PR #57 ready, comment on #48 and propose closing it,
-   ask for publication authorization. Merging into `main` waits for it too
-   unless the maintainer's integration request covers it.
-3. A failure: investigate from `events.log`; #48 stays open, BLOCKED.
+Ask the maintainer to authorize publication. With it: merge PR #57 into `main`,
+tag `v0.1.0-alpha.5` on `5ce850e`, verify the executable of the draft release
+against the hash, complete the #24 text, publish. Without it, do nothing.
+
+Seen once on `develop` code, 2026-12-15:
+`TestDelayChangesKeepOutputSessionsConnected` measured 5.038 to 5.453 s for 5 s
+(limit 5.3 s) during `go test ./...` with packages in parallel; 8 of 8 runs alone
+passed, 5.02 to 5.09 s. Cause not established. Watch for it.
 
 ## Historical notes
 

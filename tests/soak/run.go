@@ -52,6 +52,8 @@ type run struct {
 	platforms          map[string]string // id to destination name
 
 	start           time.Time
+	trace           *trace // only with -trace
+	feed            string // where the publisher sends
 	events, samples *os.File
 	cancel          context.CancelFunc
 
@@ -211,6 +213,12 @@ func (r *run) setup() error {
 		}
 	}
 	r.start = time.Now()
+	r.feed = r.ingest
+	if r.o.Trace {
+		if err := r.startTrace(); err != nil {
+			return fmt.Errorf("start the trace: %w", err)
+		}
+	}
 	return r.startPublisher()
 }
 
@@ -258,15 +266,19 @@ func (r *run) startPublisher() error {
 	gop := fmt.Sprint(2 * r.o.FPS)
 	rate := r.o.Bitrate
 	// without the initial burst of -re, which would be counted against the
-	// application as drift from real time (issue #48)
+	// application as drift from real time (issue #48). When this computer stalls,
+	// what was not sent goes at once, as from an encoder that was only held up:
+	// the default of 1.05 times real time takes a minute to repay three seconds,
+	// so that stalls add up into drift the application did not cause.
 	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-readrate", "1", "-readrate_initial_burst", "0.001",
+		"-readrate_catchup", "1000",
 		"-f", "lavfi", "-i", fmt.Sprintf("testsrc2=size=%s:rate=%d", r.o.Size, r.o.FPS),
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
 		"-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate,
 		"-x264-params", "nal-hrd=cbr", "-g", gop, "-keyint_min", gop, "-sc_threshold", "0",
 		"-c:a", "aac", "-b:a", "160k", "-ac", "2",
-		"-f", "flv", "rtmp://"+r.ingest+"/live/soak")
+		"-f", "flv", "rtmp://"+r.feed+"/live/soak")
 	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Start(); err != nil {
 		return err
@@ -320,6 +332,7 @@ func (r *run) teardown() {
 	for _, d := range r.destinations {
 		d.server.down()
 	}
+	r.trace.close()
 }
 
 func (r *run) request(method, path string, body any) (*http.Response, error) {
@@ -421,6 +434,10 @@ func (r *run) drive(parent context.Context) (string, error) {
 	go func() {
 		defer close(sampled)
 		go r.watchStalls(ctx)
+		if r.trace != nil {
+			go r.trace.heartbeat(ctx)
+			go r.traceLoop(ctx)
+		}
 		r.sampleLoop(ctx)
 	}()
 	r.scenario(ctx)
@@ -807,6 +824,7 @@ func (r *run) summary(finished bool) summary {
 		Sinks: sinks, Cycles: r.cycles, Evidence: r.evidence, Commit: revision(r.o.Bin),
 		Version: version(r.o.Bin), Harness: harnessRevision(), Host: host(), MaxBufferMB: r.maxBufferMB(),
 		Violations: append([]string{}, r.violations...),
+		Trace:      r.trace.summary(),
 	}
 	if n := len(r.taken); n > 0 {
 		last := r.taken[n-1]

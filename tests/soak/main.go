@@ -43,6 +43,8 @@ type options struct {
 	Limits       limits        `json:"limits"`
 	AllowRunning bool          `json:"-"`
 	Decode       bool          `json:"decoderDestination"`
+	Trace        bool          `json:"trace"`
+	KeepAwake    bool          `json:"keepAwake"`
 }
 
 func parseOptions(args []string) (o options, check, cleanup bool, err error) {
@@ -64,6 +66,8 @@ func parseOptions(args []string) (o options, check, cleanup bool, err error) {
 	f.Float64Var(&o.Limits.MaxEngineMB, "max-engine-mb", 0, "stop when the application exceeds this (default: twice the expected)")
 	f.BoolVar(&o.Decode, "decode", true, "add a destination that decodes everything with FFmpeg")
 	f.BoolVar(&o.AllowRunning, "allow-running", false, "run even with OBS or the controller open")
+	f.BoolVar(&o.Trace, "trace", false, "record a timeline to attribute timing deviations (relays the publisher)")
+	f.BoolVar(&o.KeepAwake, "keep-awake", false, "ask the system not to sleep while the run lasts; no setting is changed")
 	f.BoolVar(&check, "check", false, "only report whether there are enough resources")
 	f.BoolVar(&cleanup, "cleanup", false, "only remove what a killed run in -out left behind")
 	if err := f.Parse(args); err != nil {
@@ -158,6 +162,13 @@ func execute(ctx context.Context, o options, checkOnly bool) (string, error) {
 	}
 	if err := removeLeftovers(o.Out); err != nil {
 		return "", err
+	}
+	if o.KeepAwake {
+		release, err := keepAwake()
+		if err != nil {
+			return "", fmt.Errorf("keep the computer awake: %w", err)
+		}
+		defer release()
 	}
 	r := &run{o: o, expected: need, machine: machine}
 	if err := r.setup(); err != nil {

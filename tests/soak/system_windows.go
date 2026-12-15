@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 	"unsafe"
@@ -15,6 +16,8 @@ var (
 	getHandleCount = kernel32.NewProc("GetProcessHandleCount")
 	getMemoryInfo  = kernel32.NewProc("K32GetProcessMemoryInfo")
 	memoryStatusEx = kernel32.NewProc("GlobalMemoryStatusEx")
+	systemTimes    = kernel32.NewProc("GetSystemTimes")
+	executionState = kernel32.NewProc("SetThreadExecutionState")
 )
 
 type memoryCounters struct {
@@ -149,4 +152,40 @@ func streamingPrograms() ([]string, error) {
 		}
 	}
 	return found, nil
+}
+
+// processorTimes returns the busy and total time of all processors since boot.
+func processorTimes() (busy, total time.Duration, err error) {
+	var idle, kernel, user windows.Filetime
+	if r, _, e := systemTimes.Call(uintptr(unsafe.Pointer(&idle)), uintptr(unsafe.Pointer(&kernel)), uintptr(unsafe.Pointer(&user))); r == 0 {
+		return 0, 0, e
+	}
+	ticks := func(f windows.Filetime) time.Duration {
+		return time.Duration(int64(f.HighDateTime)<<32|int64(f.LowDateTime)) * 100
+	}
+	total = ticks(kernel) + ticks(user) // kernel time includes idle time
+	return total - ticks(idle), total, nil
+}
+
+// keepAwake holds the system awake, as a media player does, until release or
+// the end of the process. The display may still turn off.
+func keepAwake() (release func(), err error) {
+	const continuous, systemRequired = 0x80000000, 0x00000001
+	done, failed := make(chan struct{}), make(chan error, 1)
+	go func() {
+		// the request belongs to the thread that made it
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if r, _, e := executionState.Call(continuous | systemRequired); r == 0 {
+			failed <- e
+			return
+		}
+		failed <- nil
+		<-done
+		executionState.Call(continuous)
+	}()
+	if err := <-failed; err != nil {
+		return nil, err
+	}
+	return func() { close(done) }, nil
 }
