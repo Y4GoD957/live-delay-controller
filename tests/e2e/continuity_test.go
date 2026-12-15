@@ -143,7 +143,11 @@ func (h *harness) publish() {
 
 func (h *harness) publishTo(url, size string) {
 	h.t.Helper()
-	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-re",
+	// Paced like -re but without its initial burst of half a second: media made
+	// faster than real time is held by the engine until the clock reaches it,
+	// which showed as extra delay whenever a loaded computer put off the jump
+	// that removes it.
+	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-readrate", "1", "-readrate_initial_burst", "0.001",
 		"-f", "lavfi", "-i", "testsrc2=size="+size+":rate=30",
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", "3M",
