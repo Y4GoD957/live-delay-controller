@@ -45,7 +45,10 @@ type Status struct {
 	Remaining time.Duration // estimated time until a pending change applies
 	Resyncs   uint64        // forced jumps because unsent content was evicted
 	Clamps    uint64        // timestamps adjusted to stay monotonic
-	Warning   string
+	// Recoveries counts the jumps back to the requested delay after late media
+	// had to be held.
+	Recoveries uint64
+	Warning    string
 
 	Protection Protection
 	Covering   bool // the transition screen is on air
@@ -57,6 +60,7 @@ type Status struct {
 type change struct {
 	delay       time.Duration
 	requestedAt time.Time
+	recovery    bool // back to the requested delay after holding late media
 }
 
 // Engine reads the buffer at a configurable delay. All methods are safe for
@@ -72,12 +76,13 @@ type Engine struct {
 	delay     time.Duration // delay used for pacing: target plus any cut wait
 	pending   *change
 
-	playing  bool
-	cursor   uint64
-	needKey  bool // next packet sent must be a video keyframe
-	cutDTS   time.Duration
-	session  uint64
-	timeline timeline
+	playing   bool
+	cursor    uint64
+	needKey   bool // next packet sent must be a video keyframe
+	cutDTS    time.Duration
+	session   uint64
+	sourceDTS time.Duration // source DTS of the last media packet sent
+	timeline  timeline
 
 	newCover CoverFactory
 	cover    *cover
@@ -91,6 +96,9 @@ type Engine struct {
 	degraded bool // the delay was reduced because the content did not fit
 	resyncs  uint64
 	clamps   uint64
+
+	surplus    surplus
+	recoveries uint64
 }
 
 // New returns an engine that starts in live mode.
@@ -112,6 +120,30 @@ func (e *Engine) MaxDelay() time.Duration {
 // unchanged until the change can be applied on a keyframe.
 func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	e.mu.Lock()
+	err := e.setDelay(d, now)
+	e.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	e.wake()
+	return nil
+}
+
+// ErrWouldWeaken is returned by SetDelayKeepingProtection when the change would
+// leave protection or lower the delay it is holding.
+var ErrWouldWeaken = errors.New("would weaken protection")
+
+// SetDelayKeepingProtection is SetDelay for callers that must not weaken strict
+// protection: while it is on, only a delay at least as long as the one being
+// held is accepted. The check and the change happen under one lock, so protection
+// cannot be dropped between them.
+func (e *Engine) SetDelayKeepingProtection(d time.Duration, now time.Time) error {
+	e.mu.Lock()
+	if e.strict && d < e.requested {
+		held := e.requested
+		e.mu.Unlock()
+		return fmt.Errorf("%w: %v is below the %v held by protection", ErrWouldWeaken, d, held)
+	}
 	err := e.setDelay(d, now)
 	e.mu.Unlock()
 	if err != nil {
@@ -200,12 +232,13 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 		}
 
 		if next != nil {
-			due := next.Arrival.Add(e.delay)
+			due := e.sendAt(next)
 			// the old position is not sent past the instant of the jump
 			if !due.After(now) && (!hasCut || due.Before(c.due)) {
 				e.cover = nil
 				if f, ok := e.emit(next, now); ok {
 					frames = append(frames, f)
+					e.watchSurplus(next, now)
 				}
 				e.cursor++
 				continue
@@ -239,12 +272,15 @@ func (e *Engine) Poll(now time.Time) ([]Frame, time.Time) {
 			e.needKey = true
 			e.cover = nil
 			e.reached = e.strict
+			e.surplus = surplus{}
 			continue
 		}
 
 		var wake time.Time
-		if next != nil && (!hasCut || next.Arrival.Add(e.delay).Before(c.due)) {
-			wake = next.Arrival.Add(e.delay)
+		if next != nil {
+			if due := e.sendAt(next); !hasCut || due.Before(c.due) {
+				wake = due
+			}
 		}
 		if hasCut && (wake.IsZero() || c.ready.Before(wake)) {
 			wake = c.ready
@@ -286,7 +322,7 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 			return Frame{}, false
 		}
 		_, frame := e.buf.Source() // averaged, so exact enough to count frames
-		e.timeline.rebase(p, now, frame)
+		e.timeline.rebase(p, now, frame, e.buf.PreciseFrame())
 		e.needKey = false
 		e.cutDTS = p.DTS
 		e.session = p.Session
@@ -297,6 +333,9 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 		return Frame{}, false
 	}
 
+	if e.cover == nil {
+		e.sourceDTS = p.DTS
+	}
 	dts, clamped := e.timeline.stamp(p, now)
 	if clamped {
 		e.clamps++
@@ -314,11 +353,12 @@ func (e *Engine) Status(now time.Time) (s Status) {
 	defer e.mu.Unlock()
 
 	s = Status{
-		Requested: e.requested,
-		Applied:   e.applied,
-		Progress:  1,
-		Resyncs:   e.resyncs,
-		Clamps:    e.clamps,
+		Requested:  e.requested,
+		Applied:    e.applied,
+		Progress:   1,
+		Resyncs:    e.resyncs,
+		Clamps:     e.clamps,
+		Recoveries: e.recoveries,
 	}
 	defer e.describeProtection(&s)
 
@@ -328,7 +368,7 @@ func (e *Engine) Status(now time.Time) (s Status) {
 		return
 	}
 
-	if e.pending == nil {
+	if e.pending == nil || e.recovering() {
 		if e.degraded {
 			s.State = StateError
 			s.Warning = "delay was reduced: the buffer memory limit cannot hold it"

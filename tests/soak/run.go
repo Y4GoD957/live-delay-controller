@@ -102,6 +102,7 @@ type status struct {
 			HeapLiveBytes, HeapRetainedBytes, GCCycles, GCPauseMaxMicros uint64
 		}
 		TimelineClamps, BufferResyncs uint64
+		DelayRecoveries               uint64
 	}
 }
 
@@ -187,6 +188,7 @@ func (r *run) setup() error {
 		if d.server, err = startSink(d.name, "127.0.0.1:0", time.Second/time.Duration(r.o.FPS)); err != nil {
 			return err
 		}
+		d.server.note = r.event
 		addr := d.server.addr
 		switch d.name {
 		case "flaky":
@@ -255,7 +257,9 @@ func (r *run) startEngine() error {
 func (r *run) startPublisher() error {
 	gop := fmt.Sprint(2 * r.o.FPS)
 	rate := r.o.Bitrate
-	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-re",
+	// without the initial burst of -re, which would be counted against the
+	// application as drift from real time (issue #48)
+	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-readrate", "1", "-readrate_initial_burst", "0.001",
 		"-f", "lavfi", "-i", fmt.Sprintf("testsrc2=size=%s:rate=%d", r.o.Size, r.o.FPS),
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
@@ -416,6 +420,7 @@ func (r *run) drive(parent context.Context) (string, error) {
 	sampled := make(chan struct{})
 	go func() {
 		defer close(sampled)
+		go r.watchStalls(ctx)
 		r.sampleLoop(ctx)
 	}()
 	r.scenario(ctx)
@@ -576,6 +581,26 @@ func (r *run) scenario(ctx context.Context) {
 // steadyAfter is when the buffer should be full.
 func (r *run) steadyAfter() float64 { return float64(r.o.MaxDelay) + 30 }
 
+// watchStalls records when this computer stopped running the test itself, which
+// makes every packet look late whatever the application did.
+func (r *run) watchStalls(ctx context.Context) {
+	const every, long = 100 * time.Millisecond, 500 * time.Millisecond
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	last := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if gap := time.Since(last); gap > long {
+			r.event("the computer running the test stalled for %v", gap.Round(time.Millisecond))
+		}
+		last = time.Now()
+	}
+}
+
 func (r *run) sampleLoop(ctx context.Context) {
 	tick := time.NewTicker(sampleEvery)
 	defer tick.Stop()
@@ -652,7 +677,7 @@ func (r *run) sampleOnce() {
 		AvailableMB: machine.AvailableMB, CommitMB: machine.CommitHeadroomMB,
 		State: st.Delay.State, Protection: st.Delay.Protection,
 		Requested: st.Delay.RequestedSeconds, Applied: st.Delay.AppliedSeconds,
-		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs,
+		Clamps: m.TimelineClamps, Resyncs: m.BufferResyncs, Recoveries: m.DelayRecoveries,
 		APIMillis: float64(answered.Microseconds()) / 1000,
 	}
 	var dropped uint64
@@ -725,6 +750,9 @@ func (r *run) checkDestinations() {
 		if s.OffGrid > 0 {
 			r.violate("%s: %d video timestamp steps off the frame grid", d.name, s.OffGrid)
 		}
+		if s.SharedSlots > 0 {
+			r.violate("%s: %d video frames presented in the slot of another frame", d.name, s.SharedSlots)
+		}
 		if d.healthy && s.DriftMS > maxDriftMS {
 			r.violate("%s: media %d ms away from real time", d.name, s.DriftMS)
 		}
@@ -783,7 +811,7 @@ func (r *run) summary(finished bool) summary {
 	if n := len(r.taken); n > 0 {
 		last := r.taken[n-1]
 		s.Sampled = (time.Duration(last.Seconds) * time.Second).String()
-		s.Clamps, s.Resyncs = last.Clamps, last.Resyncs
+		s.Clamps, s.Resyncs, s.Recoveries = last.Clamps, last.Resyncs, last.Recoveries
 		s.Evidence.HealthyDropped = last.Dropped
 		s.PrivateMB = span{First: r.taken[0].PrivateMB, Last: last.PrivateMB}
 		for _, x := range r.taken {

@@ -13,6 +13,10 @@ import (
 // reports itself as limited by memory.
 const byteLimitMemory = 30 * time.Second
 
+// preciseFrames is the run after which the average frame interval is within a few
+// microseconds, although each timestamp is a whole millisecond.
+const preciseFrames = 300
+
 // Limits bounds the buffer. Both must be positive.
 type Limits struct {
 	MaxAge   time.Duration // content at least this old is retained, older is evicted
@@ -43,6 +47,7 @@ type Buffer struct {
 	frame         time.Duration // average video frame interval
 	runStart      time.Duration // DTS where the current averaging run began
 	runFrames     int
+	precise       time.Duration // average over a run long enough to tell common rates apart
 	updated       chan struct{}
 }
 
@@ -90,6 +95,9 @@ func (b *Buffer) measureFrame(p *media.Packet) {
 	b.runFrames++
 	if b.frame == 0 || b.runFrames >= 30 {
 		b.frame = (p.DTS - b.runStart) / time.Duration(b.runFrames)
+	}
+	if b.runFrames >= preciseFrames {
+		b.precise = (p.DTS - b.runStart) / time.Duration(b.runFrames)
 	}
 	if b.runFrames >= 600 {
 		b.runStart, b.runFrames = p.DTS, 0
@@ -156,6 +164,14 @@ func (b *Buffer) Source() (*media.Packet, time.Duration) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.newestVideo, b.frame
+}
+
+// PreciseFrame is the frame interval measured over enough frames to distinguish
+// rates such as 60 and 59.94, or zero before there were that many.
+func (b *Buffer) PreciseFrame() time.Duration {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.precise
 }
 
 // First returns the sequence number of the oldest retained packet.

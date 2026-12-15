@@ -127,6 +127,16 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 	}
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	l.Close()
+	// the browser processes of the window release their files a moment after it
+	// ends; this runs after the process is stopped and before the folder goes
+	a.t.Cleanup(func() {
+		for range 50 {
+			if os.RemoveAll(filepath.Join(a.dir, "webview2")) == nil {
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	})
 	p := startProcess(a.t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port},
 		bin, "ui", "-config", filepath.Join(a.dir, "config.json"))
 	b := attach(a.t, port)

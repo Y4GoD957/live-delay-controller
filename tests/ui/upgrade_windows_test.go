@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,6 +103,8 @@ func configure(a *instance, destination string) {
 }
 
 // exitWithTray chooses Exit in the tray menu, as a user does, and waits.
+const vkEscape = 0x1B
+
 func exitWithTray(t *testing.T, which string) {
 	t.Helper()
 	var engine int
@@ -114,7 +117,34 @@ func exitWithTray(t *testing.T, which string) {
 		}
 		return tray != 0
 	})
-	chooseFromTray(t, tray, engine, vkUp, 1)
+	// A window that has just opened takes the focus and closes the menu before
+	// the choice arrives. The choice is made again only while the application
+	// never received it: an exit that started and hangs still fails.
+	log := filepath.Join(os.Getenv("APPDATA"), "LiveDelayController", "logs", "ldc.log")
+	requests := func() int {
+		data, _ := os.ReadFile(log)
+		return strings.Count(string(data), "exit requested")
+	}
+	before := requests()
+	for attempt := 1; attempt <= 3 && requests() == before; attempt++ {
+		if attempt > 1 {
+			t.Logf("%s did not receive the choice; opening the menu again", which)
+			time.Sleep(2 * time.Second)
+		}
+		// like chooseFromTray, but a choice that is lost may also leave the
+		// menu open with nothing selected: close it and start again
+		postMessageW.Call(uintptr(tray), trayCallback, 0, wmRButtonUp)
+		waitUntil(t, 10*time.Second, "the menu", func() bool { return topWindow("#32768", true, engine) != 0 })
+		postMessageW.Call(uintptr(tray), wmKeyDown, vkUp, 0)
+		time.Sleep(100 * time.Millisecond)
+		postMessageW.Call(uintptr(tray), wmKeyDown, vkReturn, 0)
+		for deadline := time.Now().Add(3 * time.Second); requests() == before && len(running()) != 0 &&
+			time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		}
+		if requests() == before && topWindow("#32768", true, engine) != 0 {
+			postMessageW.Call(uintptr(tray), wmKeyDown, vkEscape, 0)
+		}
+	}
 	waitUntil(t, 20*time.Second, which+" to exit", func() bool { return len(running()) == 0 })
 }
 

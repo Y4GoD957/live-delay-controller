@@ -64,6 +64,7 @@ type sample struct {
 	Applied    float64 `json:"appliedSeconds"`
 	Clamps     uint64  `json:"timelineClamps"`
 	Resyncs    uint64  `json:"bufferResyncs"`
+	Recoveries uint64  `json:"delayRecoveries"`
 	APIMillis  float64 `json:"apiMillis"` // time the application took to report its status
 }
 
@@ -129,6 +130,7 @@ type summary struct {
 	Cycles      int                  `json:"completeScenarioCycles"`
 	Clamps      uint64               `json:"timelineClamps"`
 	Resyncs     uint64               `json:"bufferResyncs"`
+	Recoveries  uint64               `json:"delayRecoveries"`
 	Violations  []string             `json:"violations"`
 
 	// Commit is the source revision recorded in the tested executable.
@@ -194,9 +196,9 @@ func (s summary) markdown() string {
 		fmt.Fprintf(&md, "**Stopped early:** %s\n\n", s.StopReason)
 	}
 	o := s.Settings
-	fmt.Fprintf(&md, "- Duration: %s of %s planned\n- Video: %s@%d, %s, %d destinations\n- Delays: %v s, maximum %d s, step %s, faults %t\n- Complete scenario cycles: %d\n- Timeline repairs: %d clamps, %d resyncs\n- Computer at start: %.0f MB RAM, %.0f available, %.0f commit headroom\n- Expected memory: buffer %.0f MB, application %.0f MB\n",
+	fmt.Fprintf(&md, "- Duration: %s of %s planned\n- Video: %s@%d, %s, %d destinations\n- Delays: %v s, maximum %d s, step %s, faults %t\n- Complete scenario cycles: %d\n- Timeline repairs: %d clamps, %d resyncs\n- Jumps back to the requested delay after late media: %d\n- Computer at start: %.0f MB RAM, %.0f available, %.0f commit headroom\n- Expected memory: buffer %.0f MB, application %.0f MB\n",
 		s.Sampled, s.Planned, o.Size, o.FPS, o.Bitrate, o.Destinations, o.Delays, o.MaxDelay, o.Step, o.Faults,
-		s.Cycles, s.Clamps, s.Resyncs, s.Machine.TotalMB, s.Machine.AvailableMB, s.Machine.CommitHeadroomMB,
+		s.Cycles, s.Clamps, s.Resyncs, s.Recoveries, s.Machine.TotalMB, s.Machine.AvailableMB, s.Machine.CommitHeadroomMB,
 		s.Expected.BufferMB, s.Expected.EngineMB)
 	e := s.Evidence
 	fmt.Fprintf(&md, "- Tested commit: %s\n- Delay commands: %d, of which %d checked and confirmed applied\n- Publisher: %d disconnections confirmed, %d reconnections confirmed\n- Injected destination failures: %d, recovered: %d\n- Unexpected reconnections of healthy destinations: %d; packets they lost: %d\n- Decoder: %d frames decoded, %d error lines\n- Application private memory: %.1f MB first, %.1f MB last, %.1f MB peak; buffer peak %.1f MB\n- Application CPU: %.1f %% mean, %.1f %% peak of one processor; healthy queue peak %d\n",
@@ -207,7 +209,7 @@ func (s summary) markdown() string {
 	fmt.Fprintf(&md, "- Tested version: %s; harness commit: %s\n- Environment: %s, %d logical processors, GitHub runner image: %s\n- Buffer limit: %d MB; packets dropped on all destinations: %d\n- Protection held again after the publisher returned: %d times\n",
 		s.Version, s.Harness, s.Host.OS, s.Host.Processors, cmp.Or(s.Host.Runner, "none (not a runner)"), s.MaxBufferMB, e.AllDropped, e.ProtectionRecovered)
 
-	md.WriteString("\n| Destination | Sessions | Packets | DTS violations | Off frame grid | Worst A/V gap | Pacing drift |\n|---|---|---|---|---|---|---|\n")
+	md.WriteString("\n| Destination | Sessions | Packets | DTS violations | Off frame grid | Shared frame slots | Worst A/V gap | Pacing drift |\n|---|---|---|---|---|---|---|---|\n")
 	names := make([]string, 0, len(s.Sinks))
 	for name := range s.Sinks {
 		names = append(names, name)
@@ -215,7 +217,7 @@ func (s summary) markdown() string {
 	slices.Sort(names)
 	for _, name := range names {
 		k := s.Sinks[name]
-		fmt.Fprintf(&md, "| %s | %d | %d | %d | %d | %d ms | %d ms |\n", name, k.Sessions, k.Packets, k.Backwards, k.OffGrid, k.MaxSkewMS, k.DriftMS)
+		fmt.Fprintf(&md, "| %s | %d | %d | %d | %d | %d | %d ms | %d ms |\n", name, k.Sessions, k.Packets, k.Backwards, k.OffGrid, k.SharedSlots, k.MaxSkewMS, k.DriftMS)
 	}
 
 	fmt.Fprintf(&md, "\nFigures after %.0f s (buffer filled):\n\n| Figure | First quarter | Last quarter | Peak | Slope per hour |\n|---|---|---|---|---|\n", s.SteadyAfter)

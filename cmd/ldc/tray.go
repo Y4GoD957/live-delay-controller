@@ -153,10 +153,11 @@ func (t *tray) menu() []desktop.MenuItem {
 	var presets []desktop.MenuItem
 	for _, seconds := range c.Settings().Presets {
 		presets = append(presets, desktop.MenuItem{
-			Label:    strconv.Itoa(seconds) + " s",
-			Checked:  d.RequestedSeconds == float64(seconds),
-			Disabled: float64(seconds) > d.MaxSeconds,
-			Action:   t.do("preset", func() error { return c.SetDelay(time.Duration(seconds) * time.Second) }),
+			Label:   strconv.Itoa(seconds) + " s",
+			Checked: d.RequestedSeconds == float64(seconds),
+			// below what protection holds would need a confirmation
+			Disabled: float64(seconds) > d.MaxSeconds || c.Protected() && float64(seconds) < d.RequestedSeconds,
+			Action:   t.do("preset", func() error { return c.SetDelayKeeping(time.Duration(seconds) * time.Second) }),
 		})
 	}
 
@@ -164,9 +165,9 @@ func (t *tray) menu() []desktop.MenuItem {
 		{Label: t.text("open"), Default: true, Action: t.open("")},
 		{Label: status[len(appName)+1:], Disabled: true},
 		{},
-		{Label: t.text("enable"), Action: t.do("enable", func() error { return c.Enable(0) })},
+		{Label: t.text("enable"), Action: t.do("enable", func() error { return c.EnableKeeping(0) })},
 		{Label: t.text("disable"), Action: t.do("disable", c.Disable)},
-		{Label: t.text("toggle"), Action: t.do("toggle", c.Toggle)},
+		{Label: t.text("toggle"), Action: t.do("toggle", c.ToggleKeeping)},
 		{Label: t.text("presets"), Submenu: presets},
 		{Label: t.text("protect"), Checked: c.Protected(), Action: t.do("protect", c.ToggleProtection)},
 		{},

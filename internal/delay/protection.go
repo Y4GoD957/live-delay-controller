@@ -85,7 +85,7 @@ func (e *Engine) Protect(d time.Duration, now time.Time) error {
 	}
 	e.strict = true
 	if !wasStrict {
-		e.reached = e.playing && e.pending == nil && e.delay >= d
+		e.reached = e.playing && (e.pending == nil || e.recovering()) && e.delay >= d
 	}
 	if !e.playing && e.pending == nil {
 		e.pending = &change{delay: d, requestedAt: now}
@@ -117,7 +117,7 @@ func (e *Engine) needsCover(next *media.Packet, now time.Time) bool {
 		wanted = e.cover != nil || e.requested > 0 && (e.strict || e.startup && !e.timeline.started)
 	case e.requested > 0:
 		// a hole in delayed playback
-		wanted = e.cover != nil || next != nil && next.Arrival.Add(e.delay).Sub(now) > coverGap
+		wanted = e.cover != nil || next != nil && next.Arrival.Add(e.delay).Sub(now) > coverGap && !e.onlyLate(next)
 	}
 
 	newest, _ := e.buf.Source()
@@ -126,6 +126,15 @@ func (e *Engine) needsCover(next *media.Packet, now time.Time) bool {
 		return false
 	}
 	return true
+}
+
+// onlyLate reports whether next carries on from the last packet sent: nothing
+// is missing, it only arrived late, as after the computer stalled. The screen
+// would spend timestamps on a time the media still accounts for, leaving the
+// output that far ahead of the clock for good (issue #48). Sending nothing until
+// the media is due keeps the two together.
+func (e *Engine) onlyLate(next *media.Packet) bool {
+	return e.timeline.started && next.Session == e.session && next.DTS-e.sourceDTS <= coverGap
 }
 
 // coverFrames returns the cover packets due at now and when the next one is.
@@ -143,7 +152,14 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 			return nil, time.Time{}
 		}
 		generator.Restart()
-		e.cover = &cover{source: newest.Config, media: generator, started: now}
+		// the screen begins only when a whole frame of real time has passed
+		// since what was sent: splicing it in at once would put the output
+		// timestamps ahead of the clock, a little more at every splice
+		started := now
+		if at := e.timeline.earliest(&media.Packet{}); at.After(started) {
+			started = at
+		}
+		e.cover = &cover{source: newest.Config, media: generator, started: started}
 		e.covers++
 		e.needKey = true
 	}
@@ -174,7 +190,8 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 				at, isAudio, offset = c.started.Add(audio), true, audio
 			}
 		}
-		if !limit.IsZero() && !at.Before(limit) {
+		// the last frame leaves a whole frame free for what follows
+		if !limit.IsZero() && !at.Before(limit.Add(-interval)) {
 			return frames, time.Time{}
 		}
 		if at.After(now) {
@@ -216,7 +233,7 @@ func (e *Engine) describeProtection(s *Status) {
 	switch {
 	case s.State == StateError, !e.playing && e.coverErr != nil:
 		s.Protection = ProtectionError
-	case e.playing && e.pending == nil && e.delay >= e.requested && !s.Covering:
+	case e.playing && (e.pending == nil || e.recovering()) && e.delay >= e.requested && !s.Covering:
 		s.Protection = ProtectionProtected
 	case e.reached:
 		s.Protection = ProtectionTransitioning
