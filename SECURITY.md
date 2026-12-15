@@ -23,7 +23,8 @@ Only the newest pre-release receives fixes. No version is stable yet.
 
 | Version       | Status |
 |---------------|--------|
-| 0.1.0-alpha.4 | current; built with Go 1.27.5 |
+| 0.1.0-alpha.5 | current; built with Go 1.27.5 |
+| 0.1.0-alpha.4 | superseded; no known vulnerability |
 | 0.1.0-alpha.3 | superseded; no known vulnerability |
 | 0.1.0-alpha.2 | superseded; built with Go 1.27.4, which has the vulnerabilities below |
 | 0.1.0-alpha.1 | superseded; built with Go 1.27.4, with the same vulnerabilities |

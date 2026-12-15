@@ -11,20 +11,22 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
 </h3>
 
 <p align="center">
-  Versão <b>0.1.0-alpha.4</b> · 6 MB · grátis · não precisa de conta<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-portable.zip">Versão portátil (ZIP)</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/SHA256SUMS.txt">SHA-256</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.4">Notas da versão</a>
+  Versão <b>0.1.0-alpha.5</b> · 6 MB · grátis · não precisa de conta<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-portable.zip">Versão portátil (ZIP)</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/SHA256SUMS.txt">SHA-256</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.5">Notas da versão</a>
 </p>
 
 > [!IMPORTANT]
-> **Usa o alpha.2 ou o alpha.1? Atualize.** Esta versão corrige
-> [falhas de segurança](SECURITY.md) conhecidas: escolha *Sair* na bandeja e
-> execute o instalador novo. Configurações e chaves são mantidas.
+> **Usa uma versão anterior? Atualize.** O 0.1.0-alpha.5 corrige o ritmo da
+> saída após reconexões e travadas do computador, e impede que a bandeja e os
+> atalhos reduzam a proteção por engano. Do alpha.4, use *Sobre > Atualizações*
+> no canal experimental; senão, escolha *Sair* na bandeja e execute o instalador
+> novo. Configurações e chaves são mantidas.
 
 > [!WARNING]
 > **Versão experimental.** YouTube, Twitch, Kick e Facebook **não foram
@@ -92,7 +94,7 @@ gratuito, devolve a janela do programa.
    guia completo com imagens também fica no menu Iniciar.
 
 Para conferir se o arquivo não foi alterado, compare o SHA-256 com o publicado
-nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.4).
+nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.5).
 O programa gratuito [7-Zip](https://www.7-zip.org/) mostra o código: botão direito
 no arquivo > *7-Zip* > *CRC SHA* > *SHA-256*.
 
