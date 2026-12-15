@@ -50,22 +50,23 @@ through `Format-List` (fixed with `-PassThru`). The rest passed: build,
 `govulncheck` of the executable, packaged broadcast, installer, uninstall and
 upgrades from alpha.1 to alpha.5.
 
-### Running remotely, started 2026-12-15 on `validate/alpha.6`
-- Validation `49583686099`: window, tray, 100 exits, packaged broadcast, installer,
-  upgrades, window cost and resource use beside alpha.5 (the summary has tables).
-- Soak `49589388270` (the first, `49583596191`, failed in 7 s: the download step needs the
-  full commit hash, not the abbreviated one): A to C, then 1 h, 3 h and 5 h 30 min, each on its own runner.
-  Alpha.5 failed its hosted 5 h 30 min runs (runner noise, documented); judge a
-  failure by the evidence in `events.log`, not by the status alone.
+### Soak run 49589388270 on the candidate: all passed
+5, 15, 30 min, 1 h, 3 h and 5 h 30 min on hosted runners (the first dispatch, 49583596191,
+failed in 7 s: the download step needs the full commit hash, not the abbreviated one).
+0 DTS violations, 0 decoder errors, 0 repairs, 0 unexpected reconnections; largest
+pacing figure 1025 ms (limit 2000). Details: `docs/releases/v0.1.0-alpha.6-validation.md`.
+Validation run 49583686099 (window, tray, 100 exits, packaged broadcast, installer,
+upgrades, resource tables) passed; tables are in `docs/benchmarks.md`.
 
 ### Continue here
-1. Read both runs: `gh run view <id> --json jobs`, summaries and artifacts.
-2. Record the resource tables in `docs/benchmarks.md`; optimize only what they
-   justify.
-3. Release notes `docs/releases/v0.1.0-alpha.6.md`, validation record
-   `docs/releases/v0.1.0-alpha.6-validation.md`, ROADMAP, README on `develop` only.
-4. Final report: BLOCKED, VALIDATION PENDING or READY FOR AUTHORIZATION.
-   Practical testing: [practical-testing.md](practical-testing.md).
+1. Everything independent is done. Alpha.6 is **READY FOR AUTHORIZATION**: the
+   maintainer decides whether to publish. Tag `v0.1.0-alpha.6` must point at
+   `7225e7473b71f2dd870c1f1c82c3acddcb16d733` (the validated commit; any other commit
+   gives another executable hash). Notes are drafted in
+   `docs/releases/v0.1.0-alpha.6.md`; fill in installer, ZIP and plugin hashes from the
+   release build.
+2. Practical tests that need hardware, software or accounts:
+   [practical-testing.md](practical-testing.md).
 Do not publish, tag or start a multi-hour local soak without authorization.
 
 ## Historical notes
