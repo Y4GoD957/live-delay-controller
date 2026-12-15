@@ -8,7 +8,7 @@ conta como validada depois que você **assistir à reprodução** nela.
 Adicionar plataforma*. Não a cole em conversas, issues ou capturas de tela, e não
 deixe o painel da plataforma aparecer na live.
 
-Escrito para a versão **0.1.0-alpha.4**.
+Escrito para a versão **0.1.0-alpha.5**.
 
 ## Baixar e instalar
 

@@ -6,26 +6,13 @@ All notable changes are recorded here, following
 ## [Unreleased]
 
 ### Fixed
-- After reconnections or delay changes, cuts could drift off the output frame
-  grid until a decoder reported non monotonic DTS (#48). Every cut now lands on
-  one grid. Long soaks of the fix are still pending.
 - The `delay.decrease` command could lower the delay that strict protection
   holds.
 - A destination that is the application's own ingest is refused.
 - Arming protection with a shorter time could lower the delay it already held,
   for integrations and shortcuts without permission to weaken it.
-- The tray menu could lower the delay that strict protection holds.
-- After the computer stalled under delay, the transition screen covered media
-  that was only late, leaving the output that far ahead of the clock for good
-  and dropping up to a keyframe interval of gameplay (#48).
-- Output timestamps could run ahead of the clock for good when the delay was
-  changed over the media of a stall (also in alpha.4). Video is now held until
-  the clock reaches its timestamp, and the surplus delay is removed by an
-  automatic jump on a keyframe (#48).
 - Global shortcuts no longer run while a new combination is being recorded.
 - The default 600 s preset exceeded the default 300 s maximum.
-- Under a delay, each reconnection of the publisher could leave the output up to
-  a frame ahead of real time when the transition screen was spliced in (#48).
 - The popped-out chat window stopped updating while covered by another window.
 
 ### Added
@@ -63,6 +50,27 @@ All notable changes are recorded here, following
 - **Changed behavior:** the shortcut "toggle protection" (Ctrl+Alt+F11 by default) now only arms protection until you tick *may remove protection* for it in the shortcut settings. A shortcut that removes protection is refused without that tick, a settings file you import never carries it, and the command API refuses commands that can remove protection (403).
 - The engine can move the open window to a page or in and out of compact mode and learns whether it happened (`/api/window/command`). Shortcuts to open settings or diagnostics, toggle compact mode or the pin, and show or hide the window use it.
 - Shortcut actions to only arm protection and to only leave it. Leaving protection is never in the defaults and is shown with a warning.
+
+## [0.1.0-alpha.5] - 2026-12-15
+
+Reliability release: fixes only. Still experimental; no real platform has been
+verified. See
+[release notes](docs/releases/v0.1.0-alpha.5.md).
+
+### Fixed
+
+- Pictures could share one instant at a destination that decodes at a constant
+  frame rate, after the publisher reconnected under delay (#48).
+- Output timestamps ran ahead of the clock at each such reconnection.
+- After the computer stalled under delay, the transition screen covered media
+  that was only late, leaving the output that far ahead of the clock for good
+  and dropping up to a keyframe interval of gameplay.
+- Output timestamps could run ahead of the clock for good when the delay was
+  changed over the media of a stall (also in alpha.4). Video is now held until
+  the clock reaches its timestamp, and the surplus delay is removed by an
+  automatic jump on a keyframe.
+- The tray menu and global shortcuts could lower or drop strict protection
+  without confirmation.
 
 ## [0.1.0-alpha.4] - 2026-12-11
 

@@ -11,20 +11,22 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
 </h3>
 
 <p align="center">
-  Version <b>0.1.0-alpha.4</b> · 6 MB · free · no account needed<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/LiveDelayController-0.1.0-alpha.4-portable.zip">Portable ZIP</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4/SHA256SUMS.txt">Checksums</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.4">Release notes</a>
+  Version <b>0.1.0-alpha.5</b> · 6 MB · free · no account needed<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-portable.zip">Portable ZIP</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/SHA256SUMS.txt">Checksums</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.5">Release notes</a>
 </p>
 
 > [!IMPORTANT]
-> **Using alpha.2 or alpha.1? Update.** This version fixes known
-> [security vulnerabilities](SECURITY.md): choose *Exit* in the tray, then run
-> the new installer. Settings and stream keys are kept.
+> **Using an older version? Update.** 0.1.0-alpha.5 fixes output timing after
+> reconnections and computer stalls, and stops the tray and shortcuts from
+> weakening protection by accident. From alpha.4, use *About > Updates* on the
+> experimental channel; otherwise choose *Exit* in the tray and run the new
+> installer. Settings and stream keys are kept.
 
 > [!WARNING]
 > **Experimental pre-release.** YouTube, Twitch, Kick and Facebook have **not**

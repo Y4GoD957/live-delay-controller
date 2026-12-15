@@ -5,16 +5,18 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-15
 
-Alpha.5: **READY FOR AUTHORIZATION**. Candidate `5ce850e`, executable SHA-256
-`4f48bc9d...20df5b`, unchanged. The local 5 h 30 passed (896 ms, no violation);
-record: [releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
-Evidence in `dist/alpha.5-evidence/` (ignored by git). #24 open, not blocking.
-Nothing published, no tag.
+**v0.1.0-alpha.5 is published** (pre-release, from `5ce850e`); record:
+[releases/v0.1.0-alpha.5-validation.md](releases/v0.1.0-alpha.5-validation.md).
+#48 closed; #24 open, not blocking.
 
 ### Next
-Ask the maintainer to authorize publication. With it: merge PR #57 into `main`,
-tag `v0.1.0-alpha.5` on `5ce850e`, verify the executable of the draft release
-against the hash, complete the #24 text, publish. Without it, do nothing.
+1. `main` was not merged back into `develop`: they conflict in `cmd/ldc`
+   (hotkeys, tray), `tests/soak` and `tests/ui`, where `develop` has its own
+   version of the fixes next to unreleased features. Resolve in a branch of its
+   own, keeping `develop`'s behaviour and the release's tests.
+2. The test files that reach the window on a hosted runner exist only on the
+   validation branches; bring them into `develop` with that merge.
+3. Practical testing: [practical-testing.md](practical-testing.md).
 
 Seen once on `develop` code, 2026-12-15:
 `TestDelayChangesKeepOutputSessionsConnected` measured 5.038 to 5.453 s for 5 s

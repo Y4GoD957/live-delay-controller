@@ -20,6 +20,13 @@ grid.
 | 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
 | 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
 
+### v0.1.0-alpha.5
+
+2026-12-14, with the published executable and local destinations. REAL OBS
+VALIDATED: 1080p60, packaged broadcast with protection on and off (one session,
+audio and video offsets identical), x264, AMD AMF and the OBS WebSocket. NVENC
+and Quick Sync remain NOT TESTED.
+
 ### v0.1.0-alpha.4
 
 2026-12-11, with the published files. REAL OBS VALIDATED: the packaged executable at
