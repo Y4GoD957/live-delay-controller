@@ -2,8 +2,8 @@
 
 What is left can only be done with hardware, third party software, accounts or a
 person at the computer. Page and button names are those of the Portuguese
-interface, with English in parentheses. These features are on `develop`; they are
-not part of the 0.1.0-alpha.5 reliability release.
+interface, with English in parentheses. These features are planned for
+0.1.0-alpha.6; they are not part of 0.1.0-alpha.5.
 
 Rules for every item: use a test profile in OBS, never paste a stream key into a
 report or screenshot, and do not go on a real platform until the maintainer has
@@ -99,6 +99,10 @@ Procedure: turn the chat on, open *Janela separada* (Pop out), send a message
 from another account on each signed-in platform, and check author, platform and
 order in both windows. Cover the separate window and check that it kept up.
 
+Direct connections are a different item: each needs an application registered by
+the maintainer with that platform, under its terms. Nothing is implemented or
+registered for them.
+
 ## Physical keyboard shortcuts
 
 - **Implemented:** global and application shortcuts, profiles, capture, test
@@ -133,6 +137,23 @@ Procedure, with a disposable portable OBS (never your own):
 .\scripts\obs-validation.ps1 -Encoders nvenc
 .\scripts\obs-validation.ps1 -Encoders qsv
 ```
+
+## Windows 10 and a clean Windows installation
+
+- **Tested:** Windows 11 with everything already present; a missing WebView2 only
+  by simulation.
+- **Needs:** a Windows 10 computer, and a Windows 10 or 11 installation that has
+  never had developer tools (a spare computer or a virtual machine).
+- **Authorization:** creating a virtual machine or enabling Windows Sandbox
+  changes your computer and needs an administrator.
+
+Procedure: download the installer in the browser and compare its SHA-256 with
+the release page. Install it, noting the SmartScreen warning. Open it from the
+Start menu: the setup assistant must appear. If WebView2 is missing, the message
+must say so and offer the choices without downloading anything by itself. Add a
+local destination, send video from OBS, turn a delay on and off, *Sair* in the
+tray, then uninstall from *Windows Settings > Apps* keeping the settings, and
+install again: they must still be there.
 
 ## Real platforms
 
