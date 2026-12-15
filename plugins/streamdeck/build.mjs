@@ -55,11 +55,17 @@ const actions = [
   ["status", "Status", "Delay state, OBS video or a destination", ["Keypad"]],
 ];
 
+// Stream Deck replaces an installed plugin only with a higher version, so it
+// follows the application's: 0.1.0-alpha.6 is 0.1.0.6, and a release without a
+// suffix sorts above its pre-releases.
+const [, numbers, suffix] = /^(\d+\.\d+\.\d+)(?:-[A-Za-z]+\.(\d+))?$/.exec(process.env.LDC_VERSION || "0.0.0-dev.0") ??
+  (() => { throw new Error(`unexpected version ${process.env.LDC_VERSION}`); })();
+
 writeFileSync(join(out, "manifest.json"), JSON.stringify({
   $schema: "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   UUID: id,
   Name: "Live Delay Controller",
-  Version: "0.1.0.0",
+  Version: `${numbers}.${suffix ?? 9999}`,
   Author: "Y4GoD957",
   Description: "Control Live Delay Controller: stream delay and stream sniping protection.",
   Category: "Live Delay Controller",
