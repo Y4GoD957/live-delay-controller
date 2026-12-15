@@ -1,26 +1,21 @@
 name: Release validation
 
-# Checks of the files of a release: first of the draft the release workflow made,
-# then, once published, of the update an installed older version offers. Runs on
-# a throwaway runner; nothing is uploaded or published.
+# The update an installed alpha.4 offers to the published release, through the
+# application's own interface, on a throwaway runner.
 on:
   push:
     branches: ['validate/**']
 
-# a draft release is only visible with write access; the token is given to the
-# download step alone
 permissions:
-  contents: write
+  contents: read
 
 env:
-  VERSION: 0.1.0-alpha.5
-  EXECUTABLE_SHA256: 4f48bc9d80fa989163a77c79511069a711cc04848d1df9dba54c4eabe220df5b
   LDC_UI_WEBVIEW_POLICY: '1'
 
 jobs:
-  draft:
+  update:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,59 +23,21 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install FFmpeg
-        run: choco install ffmpeg --no-progress -y
-      - name: Use the real FFmpeg, not the launcher that survives when killed
+      - name: Download alpha.4 as anyone would
         shell: pwsh
         run: |
-          $bin = 'C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin'
-          if (-not (Test-Path "$bin\ffmpeg.exe")) { throw "ffmpeg not found in $bin" }
-          $bin >> $env:GITHUB_PATH
-      - name: Download the draft and alpha.4
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          gh release download "v$env:VERSION" --dir "$env:RUNNER_TEMP/draft"
-          gh release download v0.1.0-alpha.4 --dir "$env:RUNNER_TEMP/old" --pattern '*-setup.exe' --pattern SHA256SUMS.txt
-      - name: Checksums and the exact executable, portable and installed
-        shell: pwsh
-        run: |
-          $draft = "$env:RUNNER_TEMP/draft"
-          Get-ChildItem $draft | Select-Object Name, Length | Format-Table
-          foreach ($dir in $draft, "$env:RUNNER_TEMP/old") {
-            foreach ($f in Get-ChildItem $dir -File | Where-Object Name -ne 'SHA256SUMS.txt') {
-              $hash = (Get-FileHash $f).Hash.ToLower()
-              if (-not (Select-String -Path "$dir/SHA256SUMS.txt" -SimpleMatch "$hash  $($f.Name)")) { throw "checksum mismatch: $($f.Name)" }
-              "$hash  $($f.Name)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-            }
-          }
-          Expand-Archive "$draft/LiveDelayController-$env:VERSION-portable.zip" "$env:RUNNER_TEMP/portable"
-          $exe = Get-ChildItem "$env:RUNNER_TEMP/portable" -Recurse -Filter LiveDelayController.exe
-          $hash = (Get-FileHash $exe).Hash.ToLower()
-          "portable executable  $hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          if ($hash -ne $env:EXECUTABLE_SHA256) { throw "the portable executable differs from the approved one" }
-          $dir = "$env:RUNNER_TEMP\installed"
-          Start-Process -Wait "$draft\LiveDelayController-$env:VERSION-setup.exe" '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',"/DIR=$dir"
-          $hash = (Get-FileHash "$dir\LiveDelayController.exe").Hash.ToLower()
-          "installed executable  $hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          if ($hash -ne $env:EXECUTABLE_SHA256) { throw "the installed executable differs from the approved one" }
-          $version = (& "$dir\LiveDelayController.exe" -version | Out-String).Trim()
-          "installed version  $version" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          if ($version -notmatch [regex]::Escape($env:VERSION)) { throw "unexpected version $version" }
-          Start-Process -Wait "$dir\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
-          Start-Sleep 5
-          if (Test-Path "$dir\LiveDelayController.exe") { throw "not uninstalled" }
-      - name: Installation and upgrade with the draft installer
+          $base = 'https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.4'
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/old"
+          foreach ($f in 'LiveDelayController-0.1.0-alpha.4-setup.exe', 'SHA256SUMS.txt') { Invoke-WebRequest "$base/$f" -OutFile "$dir/$f" }
+          $setup = Get-Item "$dir/*-setup.exe"
+          $hash = (Get-FileHash $setup).Hash.ToLower()
+          if (-not (Select-String -Path "$dir/SHA256SUMS.txt" -SimpleMatch "$hash  $($setup.Name)")) { throw "checksum mismatch" }
+      - name: Update from alpha.4 to alpha.5 in the interface
         shell: pwsh
         env:
           LDC_UI_NATIVE: '1'
-          LDC_SETUP_VERSION: ${{ env.VERSION }}
+          LDC_UPDATE_VERSION: 0.1.0-alpha.5
+          LDC_UPDATE_SHA256: 4f48bc9d80fa989163a77c79511069a711cc04848d1df9dba54c4eabe220df5b
         run: |
-          $env:LDC_SETUP = "$env:RUNNER_TEMP\draft\LiveDelayController-$env:VERSION-setup.exe"
-          go test -count=1 -timeout 9m -v -run 'TestInstalledApplication|TestInstallerWaits' ./tests/ui
-          if ($LASTEXITCODE) { throw "installation failed" }
           $env:LDC_SETUP_OLD = (Get-Item "$env:RUNNER_TEMP/old/*-setup.exe").FullName
-          go test -count=1 -timeout 9m -v -run TestUpgradeKeeps ./tests/ui
-          if ($LASTEXITCODE) { throw "upgrade from alpha.4 failed" }
+          go test -count=1 -timeout 12m -v -run TestGraphicalUpdateToThePublishedRelease ./tests/ui
