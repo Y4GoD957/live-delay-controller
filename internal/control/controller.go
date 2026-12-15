@@ -199,9 +199,7 @@ func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.T
 		return fmt.Errorf("%w: delay out of range (maximum %v)", ErrInvalid, c.pipeline.Engine.MaxDelay())
 	}
 	// anything queued but unsent may be younger than the new delay
-	if status.Applied < d && !status.Covering {
-		c.pipeline.Outputs.Flush()
-	}
+	c.pipeline.FlushUnsentYounger(d, time.Now())
 	if err := arm(d, time.Now()); err != nil {
 		if errors.Is(err, delay.ErrWouldWeaken) {
 			return fmt.Errorf("%w: %v", ErrForbidden, err)
