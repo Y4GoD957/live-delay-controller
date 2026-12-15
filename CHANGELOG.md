@@ -5,9 +5,10 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
-## [0.1.0-alpha.5] - unreleased
+## [0.1.0-alpha.5] - 2026-12-15
 
-Reliability candidate: fixes only. See
+Reliability release: fixes only. Still experimental; no real platform has been
+verified. See
 [release notes](docs/releases/v0.1.0-alpha.5.md).
 
 ### Fixed
