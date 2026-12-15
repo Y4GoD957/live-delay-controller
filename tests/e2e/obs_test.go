@@ -432,7 +432,7 @@ func TestRealOBS(t *testing.T) {
 			t.Logf("destination: %d video packets, %d keyframes", videoPackets, keyframes)
 			h.checkStream(packets)
 			st := h.pipeline.Engine.Status(time.Now())
-			t.Logf("engine: resyncs=%d clamps=%d", st.Resyncs, st.Clamps)
+			t.Logf("engine: resyncs=%d clamps=%d recoveries=%d", st.Resyncs, st.Clamps, st.Recoveries)
 			if st.Resyncs != 0 || st.Clamps != 0 {
 				t.Errorf("engine had to repair the stream: %+v", st)
 			}
