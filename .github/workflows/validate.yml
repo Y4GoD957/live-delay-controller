@@ -1,0 +1,38 @@
+name: Release validation
+
+# Uninstalls the published alpha.6 asking to delete its data, on a throwaway
+# runner. It reports what is left behind; nothing is published.
+on:
+  push:
+    branches: ['validate/alpha.6-uninstall']
+
+permissions:
+  contents: read
+
+jobs:
+  uninstall:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6'
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/published"
+          foreach ($f in 'LiveDelayController-0.1.0-alpha.6-setup.exe', 'SHA256SUMS.txt') { Invoke-WebRequest "$base/$f" -OutFile "$dir/$f" }
+          $setup = Get-Item "$dir/*-setup.exe"
+          $hash = (Get-FileHash $setup).Hash.ToLower()
+          if (-not (Select-String -Path "$dir/SHA256SUMS.txt" -SimpleMatch "$hash  $($setup.Name)")) { throw "checksum mismatch" }
+      - name: Uninstall removing the data
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+        run: |
+          $env:LDC_SETUP_PUBLISHED = (Get-Item "$env:RUNNER_TEMP/published/*-setup.exe").FullName
+          go test -count=1 -timeout 10m -v -run TestUninstallRemovingTheData ./tests/ui
