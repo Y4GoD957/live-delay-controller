@@ -158,3 +158,26 @@ path or token. Both recordings made by the local destination decode with no erro
 3. Read the Windows notifications for protection on and for a refused shortcut.
 4. Compact mode kept on top of a borderless game.
 5. Anything that reads as confusing.
+
+## Corrections for 0.1.0-alpha.7
+
+Fixed in the code and covered by automated tests; none of this is validation by a
+person or on physical hardware.
+
+| Finding | Correction | Covered by |
+|---|---|---|
+| A-1, A-2 | authorizations deleted first, discarded on a first start, incomplete removal reported; `window.json` removed | unit tests; installer test on a hosted runner |
+| A-3 | the built-in profile follows the language until renamed | browser test |
+| A-4 | one editor for delay buttons; the same delays sent again change nothing | unit and browser tests |
+| A-5 | buttons take the width of their names and wrap | browser test at 320 to 1180 px, scales 1 and 2 |
+| A-6 | editor and questions keep built-in colors; unreadable colors are not saved or applied | browser test |
+| A-7 | menu names are set again on a change of language | browser test over every page |
+| A-8 | the checkbox sits under its row | browser test |
+| A-9 | the port check says OBS is connected | diagnostics check |
+| A-10 | singular forms, buffer wording, one name for protection | - |
+| O-1 | confirmed from the code: a registered combination never reached the field; the engine now returns it | unit and browser tests with a simulated press |
+| O-6 | no dash on the disabled button | - |
+
+O-2 and O-3 were not reproduced and nothing was changed for them. O-4 is the
+intended behaviour of a shortcut without permission, which arms and never disarms.
+O-5 is addressed only in part, by the single editor for delay buttons.

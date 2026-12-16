@@ -105,8 +105,9 @@ transmissão* no OBS já envia para os destinos ativados.
 
 ## 9. Ajustar os delays
 
-Em *Configurações* > *Transmissão*: delay padrão (30 s), delay da proteção
-(120 s) e os botões de delay. O **delay máximo** (300 s) fica em *Buffer*, limita
+Em *Configurações* > *Transmissão*: delay padrão (30 s) e delay da proteção
+(120 s). Os botões de delay são editados em *Controle de delay* > *Presets de
+delay*. O **delay máximo** (300 s) fica em *Buffer*, limita
 o delay comum e o da proteção e vale na próxima inicialização; aumente-o antes de
 criar delays maiores.
 
@@ -164,8 +165,12 @@ Clique em **Voltar ao vivo** (`Ctrl+Alt+F9`). O trecho guardado é pulado.
   reordena e apaga delays com nome, escolhe o padrão e o passo de aumentar e
   diminuir.
 - Em *Atalhos* cada **perfil** tem os seus atalhos, e só o selecionado vale. Um
-  atalho pode ser *Global* ou *No aplicativo* (só com a janela em foco).
+  atalho pode ser *Global* ou *No aplicativo* (só com a janela em foco). Ao
+  gravar uma combinação que outro atalho do perfil já usa, aparece um aviso e é
+  preciso mudar um deles para salvar.
 - Em *Aparência* escolha ou crie temas de cores, com prévia, e importe ou exporte.
+  Cores que deixariam o texto invisível não são salvas nem aplicadas; o editor
+  usa sempre as cores originais, para você conseguir desfazer.
 
 ## Vídeo vertical
 
@@ -207,7 +212,13 @@ com o OBS enviando vídeo, transmissão no ar ou proteção ativa. Nada é insta
 sem você confirmar.
 
 Para desinstalar, use *Configurações do Windows* > *Aplicativos*. Ele pergunta se
-deve apagar também configurações e chaves.
+deve apagar também configurações, registros e chaves; nesse caso as autorizações
+de integrações também são apagadas. Se algo não puder ser apagado, um aviso diz
+onde está. Respondendo *não*, tudo é mantido para a próxima instalação.
+
+Quem apagou os dados com o **alpha.6 ou anterior** ficou com as autorizações de
+integrações no computador. Se instalou de novo antes desta versão, abra
+*Configurações* > *Integrações* e revogue as que não reconhecer.
 
 ### Backup das configurações
 
