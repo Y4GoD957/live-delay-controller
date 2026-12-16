@@ -13,7 +13,7 @@ local destinations and synthetic keys only.
 
 | Source | Machine | State |
 |---|---|---|
-| Maintainer's computer | Windows 11 Pro, 2560x1440 | automated part done; keyboard and game tests pending |
+| Maintainer's computer | Windows 11 Pro, 2560x1440 at 100% | six groups run by automation; a person's checks pending |
 | Independent tester | another computer | report not received; nothing assumed |
 
 ## Done on the maintainer's computer
@@ -34,6 +34,25 @@ local destinations and synthetic keys only.
 - Real OBS (portable test copy, x264 1080p60 6000 kbps) through the published
   executable: delay up to 120 s within 0.13 s, one session, no repair.
 - Uninstall that removes the data, on a GitHub-hosted runner: see A-1.
+
+## Native window session
+
+Run on the installed application on 2026-12-16, with a synthetic publisher and a
+local destination. Controls were driven through Windows UI Automation (as a screen
+reader does), key presses were **simulated**, and only the application's own
+windows were captured. Nothing here is a physical keyboard or a user's opinion.
+
+| Group | Result |
+|---|---|
+| 1. Setup wizard | passed: seven steps, destination added in the wizard, video detected, outputs held until started |
+| 2. Language, themes, presets | passed except A-4, A-6, A-7: Portuguese and English on every page; theme create, preview, contrast warning, save, export, delete, import; preset rename, reorder, duplicate, delete |
+| 3. Profiles and conflicts | profiles passed (new, rename, duplicate, delete); **conflict detection not verified**, see O-1 |
+| 4. Shortcuts | global shortcuts F6 to F10 passed with another application in front, one destination session; test mode showed the press without changing the delay. **OBS focused and game in front not run** |
+| 5. Protection | passed: every weakening shortcut refused; lower and live ask for confirmation; the permission on one shortcut lets only that one remove protection; no clamp or resync |
+| 6. Window and tray | passed except A-5: compact, always on top, close and reopen during the broadcast, tray menu in Portuguese, exit asks while on air, settings identical after restart. **Notification text not read** |
+
+The diagnostic data holds no stream key, destination name or address, user name,
+path or token. Both recordings made by the local destination decode with no error.
 
 ## Findings
 
@@ -60,9 +79,69 @@ local destinations and synthetic keys only.
 
 ### A-3: default profile is named in English
 
-- **Severity:** low (usability). The first shortcut profile is stored and shown as
-  "Default" in the Portuguese interface. Found by reading the code; to be
-  confirmed on screen.
+- **Severity:** low. **Confirmed on screen:** *Atalhos* shows "Default" in
+  Portuguese. Stored name in `internal/config/custom.go`.
+
+### A-4: saving Settings drops presets and their order
+
+- **Severity:** medium (loses the user's setup). No streaming effect.
+- **Reproduce:** in *Controle de delay*, reorder presets and keep two with the same
+  seconds; save; open *Configurações* and press *Salvar* without changing anything.
+- **Expected:** presets unchanged.
+- **Actual:** from `:10 | Curto:5 | Curto 2:5 | :15 ...` to `Curto:5 | :10 | :15 ...`:
+  "Curto 2" is gone and the order is sorted. The comma separated field of that
+  page rewrites the list.
+- **Risk:** a shortcut or key bound to a dropped preset loses its target.
+
+### A-5: named presets overlap in compact mode
+
+- **Severity:** medium. In the 400x600 window "Curto · 5 s" and "Ranqueada · 30 s"
+  are cut and cover the neighbouring buttons, inviting a wrong delay.
+
+### A-6: previewing a low contrast theme hides the way back
+
+- **Severity:** medium (accessibility). Text `#333333` on `#2a1f4a` also paints the
+  warnings, *Cancelar* and *Restaurar padrão*, which become unreadable.
+
+### A-7: menu names stay in the old language for screen readers
+
+- **Severity:** medium (accessibility). After switching to English the side menu
+  reads English on screen but its accessible names stay Portuguese.
+  `internal/web/static/js/main.js` sets `aria-label` only with the sidebar.
+
+### A-8: protection checkbox breaks the shortcut rows
+
+- **Severity:** low. The *Voltar ao vivo* and *Alternar proteção* rows wrap onto
+  three lines, with the delete button far from its row.
+
+### A-9: diagnostics says it waits for OBS while receiving
+
+- **Severity:** low. *Porta de entrada: Aguardando o OBS* sits above *Vídeo do OBS:
+  Chegando normalmente*.
+
+### A-10: wording
+
+- **Severity:** low. "1 ativos, sem falhas"; "317 s de 300 s" for the buffer against
+  the maximum delay; the tray says *Proteção anti stream sniping* and the
+  application *Proteção contra stream sniping*.
+
+## Observations, not confirmed as defects
+
+- **O-1, recording shortcuts:** simulated keys never changed a key field, not even
+  a free combination, so recording and the duplicate warning were not verified
+  natively (both are covered by browser tests). The code keeps shortcuts
+  registered while recording and only ignores their action
+  (`cmd/ldc/hotkeys.go`), so a combination already assigned may never reach the
+  field: to be tried by hand.
+- **O-2:** seen once, the full interface squeezed into the compact size, on top,
+  after reopening. Not reproduced by toggling, closing or minimizing.
+- **O-3:** the window was found minimized several times while the maintainer was
+  using the computer. No code path minimizes it by itself.
+- **O-4:** *Alternar proteção* without permission, pressed while protected, keeps
+  protection and says nothing.
+- **O-5:** integrations and Streamer.bot are at the bottom of a long Settings page,
+  and delay buttons are configured in two places (see A-4).
+- **O-6:** the disabled decrease button shows "− –".
 
 ## Already corrected on `develop`, still in alpha.6
 
@@ -73,6 +152,9 @@ local destinations and synthetic keys only.
 
 ## Pending, with a person
 
-Physical keyboard, shortcuts with OBS and with a game in front, shortcut capture
-and conflict, compact mode, always on top, tray and notifications on screen, first
-run as a new user.
+1. Physical keys F6 to F11 with a game windowed, borderless and full screen, and
+   with OBS focused.
+2. Record a free combination, then one already used (O-1).
+3. Read the Windows notifications for protection on and for a refused shortcut.
+4. Compact mode kept on top of a borderless game.
+5. Anything that reads as confusing.

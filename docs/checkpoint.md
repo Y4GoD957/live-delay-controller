@@ -27,12 +27,18 @@ untouched. Issue #24 stays open.
 
 ### Stage A (2026-12-16)
 The published alpha.6 is installed on the maintainer's computer; the automated
-part passed and found one high severity defect, A-1: removing the data on
-uninstall leaves integration credentials valid. Findings, to be fixed in one
-batch: [stage-a-results.md](stage-a-results.md).
+part and a native window session of the six groups are done. Ten findings, to be
+fixed in one batch: A-1 high (removing the data on uninstall leaves integration
+credentials valid; needs a regression test that uninstalls, reinstalls and expects
+the old token refused), A-4 to A-7 medium, the rest low. See
+[stage-a-results.md](stage-a-results.md).
+
+Test state left on that computer: alpha.6 installed, destination "Teste local"
+with a fake key, renamed presets, a profile "Jogo" and a theme "Meu tema". The
+test signal and local destination are stopped.
 
 ### Continue here
-The keyboard and game tests of stage A with the maintainer, and the report of the
+The maintainer's physical checks (end of stage-a-results.md) and the report of the
 independent tester. Then the consolidated correction batch.
 
 ## Historical notes
