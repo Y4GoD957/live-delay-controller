@@ -255,4 +255,6 @@ async function loadPreferences() {
   translate();
   if (typeof applyColors === "function") applyColors();
   if (currentPage) $("page-title").textContent = t("nav." + currentPage);
+  // names set from the visible text follow the language too
+  if (typeof applySidebar === "function") applySidebar();
 }
