@@ -578,6 +578,7 @@ const MESSAGES = {
   "diag.port.listening": ["Aguardando o OBS em {address}.", "Listening for OBS at {address}."],
   "diag.ingest": ["Vídeo do OBS", "Video from OBS"],
   "diag.ingest.receiving": ["Chegando normalmente (H.264 e AAC).", "Arriving normally (H.264 and AAC)."],
+  "diag.port.connected": ["OBS conectado em {address}.", "OBS is connected at {address}."],
   "diag.ingest.waiting": ["Nada chegando.", "Nothing arriving."],
   "diag.ingest.waiting.fix": ["No OBS, use o serviço Personalizado com o servidor {address} e inicie a transmissão.", "In OBS, use the Custom service with server {address} and start streaming."],
   "diag.ingest.rejected": ["A última conexão falhou: {error}", "The last connection failed: {error}"],
