@@ -81,6 +81,23 @@ jobs:
           if ($out.Trim() -ne "0.0.0-ci.$env:GITHUB_RUN_NUMBER") { throw "unexpected version: $out" }
           Get-Content dist/SHA256SUMS.txt
           go version -m build/app/LiveDelayController.exe
+      - name: Verify the release files, and that a wrong one is refused
+        shell: pwsh
+        run: |
+          $version = "0.0.0-ci.$env:GITHUB_RUN_NUMBER"
+          ./scripts/verify-package.ps1 -Dist dist -Version $version -Install
+          function Assert-Refused([scriptblock]$check, [string]$what) {
+            try { & $check } catch { "refused as it should: $what"; return }
+            throw "accepted $what"
+          }
+          Assert-Refused { ./scripts/verify-package.ps1 -Dist dist -Version $version -ExecutableSha256 ('0' * 64) } 'another executable'
+          Copy-Item dist dist-altered -Recurse
+          Add-Content "dist-altered/LiveDelayController-$version-portable.zip" 'x'
+          Assert-Refused { ./scripts/verify-package.ps1 -Dist dist-altered -Version $version } 'an altered download'
+          Assert-Refused { ./scripts/release-preflight.ps1 -Source . -Version 0.0.0-ci.1 -Commit (git rev-parse HEAD) } 'a version without notes'
+          Assert-Refused { ./scripts/release-preflight.ps1 -Source . -Version 0.1.0-alpha.6 -Commit 7225e74 } 'an abbreviated commit'
+          Assert-Refused { ./scripts/release-preflight.ps1 -Source . -Version 0.1.0-alpha.6 -Commit (git rev-parse HEAD) -Draft } 'a draft without the validated hash'
+          exit 0
       - name: Vulnerability scan of the packaged executable
         run: go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary build/app/LiveDelayController.exe
       - uses: actions/upload-artifact@v7
