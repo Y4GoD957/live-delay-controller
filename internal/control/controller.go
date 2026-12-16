@@ -75,6 +75,8 @@ type Controller struct {
 	test   hotkeyTest
 	// capture is until when the user is recording a shortcut
 	capture time.Time
+	// captured is the last registered shortcut pressed while recording
+	captured string
 }
 
 type rates struct {

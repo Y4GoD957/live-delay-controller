@@ -164,6 +164,7 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			// not on the listener thread: apply waits for it while holding the
 			// controller lock that the action needs
 			go func() {
+				c.RecordPress(h.Keys)
 				if c.CapturingHotkey(h.Action) {
 					return
 				}

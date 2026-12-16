@@ -3,6 +3,8 @@ package secrets
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 )
 
@@ -14,6 +16,11 @@ type Store interface {
 	Get(id string) (string, error)
 	Set(id, secret string) error
 	Delete(id string) error // deleting a missing secret is not an error
+}
+
+// Lister is a Store that can name what it holds.
+type Lister interface {
+	List() ([]string, error)
 }
 
 // Memory is a non-persistent Store for tests.
@@ -50,4 +57,11 @@ func (s *Memory) Delete(id string) error {
 	defer s.mu.Unlock()
 	delete(s.m, id)
 	return nil
+}
+
+// List implements Lister.
+func (s *Memory) List() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Sorted(maps.Keys(s.m)), nil
 }

@@ -186,20 +186,21 @@ func TestSettingsLanguageAndThemePersist(t *testing.T) {
 	// by keyboard: focus the menu entry and activate it
 	b.eval("document.querySelector('#nav [data-page=settings]').focus()", nil)
 	b.press("Enter", 13)
-	b.until("the form", "document.querySelector('#s-presets').value")
-	b.fill("#s-presets", "ten, twenty")
+	b.until("the form", "document.querySelector('#s-default').value")
+	b.fill("#s-default", "0")
 	b.click("#settings-form button[type=submit]")
-	b.until("the validation message", "!document.querySelector('#s-error').hidden")
+	if !b.is("!document.querySelector('#s-default').checkValidity()") {
+		t.Error("a delay of zero was accepted")
+	}
 
 	// going elsewhere and back keeps the edit
 	b.click("#nav [data-page=about]")
 	b.click("#nav [data-page=settings]")
-	if !b.is("document.querySelector('#s-presets').value === 'ten, twenty'") {
+	if !b.is("document.querySelector('#s-default').value === '0'") {
 		t.Error("the unsaved edit was lost")
 	}
 	b.click("#s-discard")
-	b.until("the form restored", "document.querySelector('#s-error').hidden && document.querySelector('#s-dirty').hidden")
-	b.fill("#s-presets", "20, 10")
+	b.until("the form restored", "document.querySelector('#s-default').value !== '0' && document.querySelector('#s-dirty').hidden")
 	b.fill("#s-language", "en")
 	b.fill("#s-theme", "light")
 	b.until("the unsaved mark", "!document.querySelector('#s-dirty').hidden")
@@ -213,7 +214,7 @@ func TestSettingsLanguageAndThemePersist(t *testing.T) {
 	if err := app.call("GET", "settings", nil, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.Interface.Language != "en" || saved.Interface.Theme != "light" || fmt.Sprint(saved.Presets) != "[10 20]" {
+	if saved.Interface.Language != "en" || saved.Interface.Theme != "light" || fmt.Sprint(saved.Presets) != "[5 10 15 30 60 120 180 300]" {
 		t.Errorf("saved %+v", saved)
 	}
 	b.open("about:blank")
@@ -221,7 +222,7 @@ func TestSettingsLanguageAndThemePersist(t *testing.T) {
 	b.until("the choices after reopening", "document.documentElement.lang === 'en' && document.documentElement.dataset.theme === 'light'")
 
 	// the match-Windows theme follows the system; the page reopens where it was
-	b.until("the form", "document.querySelector('#s-presets').value")
+	b.until("the form", "document.querySelector('#s-default').value")
 	b.fill("#s-theme", "system")
 	b.click("#settings-form button[type=submit]")
 	for _, scheme := range []string{"dark", "light"} {
@@ -307,7 +308,7 @@ func TestKeyboardReachesEveryControl(t *testing.T) {
 		var wanted int
 		b.eval(`(() => {
 			const list = [...document.querySelectorAll('button, input, select, textarea, summary, [tabindex]')].filter(
-				(e) => e.checkVisibility({ visibilityProperty: true }) && !e.matches(':disabled, [tabindex="-1"]'));
+				(e) => e.checkVisibility({ visibilityProperty: true }) && !e.matches(':disabled, [tabindex="-1"]') && !e.closest('[inert]'));
 			list.forEach((e, i) => (e.dataset.tab = i));
 			document.activeElement.blur();
 			window.reached = new Set(); window.invisibleFocus = new Set();

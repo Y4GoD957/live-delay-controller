@@ -469,7 +469,8 @@ func (s *server) setHotkeyCapture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.control.SetHotkeyCapture(body.Capturing)
-	w.WriteHeader(http.StatusNoContent)
+	// a combination already registered reaches the engine and not the window
+	writeJSON(w, http.StatusOK, map[string]string{"pressed": s.control.TakeRecordedPress()})
 }
 
 func (s *server) setHotkeyTest(w http.ResponseWriter, r *http.Request) {

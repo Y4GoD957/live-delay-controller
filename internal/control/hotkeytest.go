@@ -62,8 +62,28 @@ func (c *Controller) SetHotkeyCapture(on bool) {
 	if on {
 		c.capture = time.Now().Add(captureLease)
 	} else {
-		c.capture = time.Time{}
+		c.capture, c.captured = time.Time{}, ""
 	}
+}
+
+// RecordPress notes a registered shortcut pressed while the user is recording
+// one. Windows gives such a press to the application and not to the window, so
+// this is the only way the field being recorded can learn of it.
+func (c *Controller) RecordPress(keys string) {
+	c.testMu.Lock()
+	defer c.testMu.Unlock()
+	if time.Now().Before(c.capture) {
+		c.captured = keys
+	}
+}
+
+// TakeRecordedPress returns the noted shortcut once, or "".
+func (c *Controller) TakeRecordedPress() string {
+	c.testMu.Lock()
+	defer c.testMu.Unlock()
+	keys := c.captured
+	c.captured = ""
+	return keys
 }
 
 // CapturingHotkey reports whether a press must be ignored because a combination

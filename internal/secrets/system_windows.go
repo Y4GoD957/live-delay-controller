@@ -3,6 +3,7 @@ package secrets
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/danieljoos/wincred"
 )
@@ -49,4 +50,22 @@ func (credentialManager) Delete(id string) error {
 		return fmt.Errorf("delete credential: %w", err)
 	}
 	return nil
+}
+
+// List implements Lister: the ids of every entry under the application's name.
+func (credentialManager) List() ([]string, error) {
+	all, err := wincred.List()
+	if errors.Is(err, wincred.ErrElementNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list credentials: %w", err)
+	}
+	var ids []string
+	for _, c := range all {
+		if id, ok := strings.CutPrefix(c.TargetName, targetPrefix); ok {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }

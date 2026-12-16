@@ -2,6 +2,7 @@ package control
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -156,5 +157,45 @@ func TestNoUnattendedPathWeakensProtection(t *testing.T) {
 		if d := c.Delay(); d.Protection == "disabled" || d.RequestedSeconds < 60 {
 			t.Fatalf("unconfirmed shortcut %s weakened protection: %+v", action, d)
 		}
+	}
+}
+
+// Saving a setting that has nothing to do with the delay buttons must not merge,
+// reorder or rename them, whichever way the client sends the settings.
+func TestSavingSettingsLeavesThePresetsAlone(t *testing.T) {
+	c, _, _ := newController(t)
+	s := c.Settings()
+	want := []config.Preset{{ID: "a", Seconds: 10}, {ID: "b", Name: "Short", Seconds: 5},
+		{ID: "c", Name: "Short 2", Seconds: 5}, {ID: "d", Name: "Ranked", Seconds: 30}, {ID: "e", Seconds: 15}}
+	s.PresetList, s.Presets = want, []int{5, 10, 15, 30}
+	if err := c.SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]func(*Settings){
+		"the whole settings back": func(*Settings) {},
+		"only the plain delays":   func(s *Settings) { s.PresetList = nil },
+		"delays repeated":         func(s *Settings) { s.PresetList, s.Presets = nil, []int{30, 5, 5, 10, 15} },
+		"neither list":            func(s *Settings) { s.PresetList, s.Presets = nil, nil },
+		"an unrelated preference": func(s *Settings) { s.Interface.Language = "en" },
+	} {
+		next := c.Settings()
+		edit(&next)
+		if next.PresetList == nil && next.Presets == nil {
+			next.PresetList = c.Settings().PresetList // as the request handler does
+		}
+		if err := c.SetSettings(next); err != nil {
+			t.Fatal(name, err)
+		}
+		if got := c.Settings().PresetList; !slices.Equal(got, want) {
+			t.Fatalf("%s: %+v", name, got)
+		}
+	}
+	// and the file keeps them for the next start
+	saved, err := config.Load(c.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(saved.PresetList, want) {
+		t.Fatalf("after a restart: %+v", saved.PresetList)
 	}
 }

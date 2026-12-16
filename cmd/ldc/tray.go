@@ -35,7 +35,7 @@ var trayText = map[string][2]string{ // pt-BR, en
 	"disable":   {"Voltar ao vivo", "Return to live"},
 	"toggle":    {"Alternar delay", "Toggle delay"},
 	"presets":   {"Delays prontos", "Delay presets"},
-	"protect":   {"Proteção anti stream sniping", "Stream sniping protection"},
+	"protect":   {"Proteção contra stream sniping", "Stream sniping protection"},
 	"settings":  {"Configurações", "Settings"},
 	"exit":      {"Sair", "Exit"},
 	"confirm":   {"A transmissão está no ar. Sair agora encerra a live em todas as plataformas. Sair mesmo assim?", "You are broadcasting. Exiting now ends the stream on every platform. Exit anyway?"},

@@ -119,8 +119,13 @@ func (c *Controller) Config() config.Config {
 // apply puts the preferences into next.
 func apply(next *config.Config, s Settings) {
 	// a client that only knows the plain list of delays still edits the presets
-	if s.PresetList == nil || slices.Equal(s.PresetList, next.PresetList) && !slices.Equal(s.Presets, next.Presets) {
-		s.PresetList = config.PresetsFrom(s.Presets, next.PresetList)
+	// The same delays in another order or repeated are no change: rebuilding the
+	// list then would merge and reorder the user's presets.
+	if s.PresetList == nil || slices.Equal(s.PresetList, next.PresetList) {
+		s.PresetList = next.PresetList
+		if s.Presets != nil && !slices.Equal(slices.Compact(slices.Sorted(slices.Values(s.Presets))), next.Presets) {
+			s.PresetList = config.PresetsFrom(s.Presets, next.PresetList)
+		}
 	}
 	next.PresetList = s.PresetList
 	next.AdjustStepSeconds = s.AdjustStepSeconds

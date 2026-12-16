@@ -117,7 +117,11 @@ func Run(f Facts) []Check {
 		add("obsOutputs", Problem, "elsewhere")
 	}
 
-	add("port", OK, "listening", "address", f.IngestAddress)
+	if f.Publishing {
+		add("port", OK, "connected", "address", f.IngestAddress)
+	} else {
+		add("port", OK, "listening", "address", f.IngestAddress)
+	}
 	switch {
 	case f.Publishing:
 		add("ingest", OK, "receiving")

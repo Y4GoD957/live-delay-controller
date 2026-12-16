@@ -235,6 +235,11 @@ func run(o options) error {
 	defer unmark()
 
 	dir := filepath.Dir(o.config)
+	// before the settings are created, which ends the only sign of a first start
+	orphaned, err := discardOrphanAuthorization(o.config)
+	if err != nil {
+		return fmt.Errorf("discard integration credentials of an earlier installation: %w", err)
+	}
 	cfg, recovered, err := config.Recover(o.config)
 	if err != nil {
 		return err
@@ -250,6 +255,9 @@ func run(o options) error {
 	defer end.done()
 	debug.SetGCPercent(gcPercent)
 	log.Info("starting", "version", version)
+	if orphaned {
+		log.Warn("integration credentials of an earlier installation were discarded")
+	}
 	if recovered != "" {
 		log.Warn("settings recovered", "details", recovered)
 	}

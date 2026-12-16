@@ -5,8 +5,29 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+### Security
+
+- Uninstalling and choosing to delete the data left `integrations.json` behind,
+  so an integration authorized before stayed authorized after a reinstallation.
+  Authorizations are now deleted first, ones left by an earlier removal are
+  discarded on a first start, and an incomplete removal is reported. Affects
+  0.1.0-alpha.6; if you deleted the data with it and installed again, revoke
+  unknown entries in *Settings > Integrations*.
+
 ### Fixed
 
+- The same removal left `window.json` behind.
+- Saving *Settings* merged repeated delay presets and sorted them. The presets
+  are now edited only in *Delay control*, which *Settings* links to.
+- Named delay buttons overlapped each other in compact mode.
+- A theme with unreadable colors could hide the way to undo it.
+- Menu names read by screen readers stayed in the previous language.
+- Recording a key combination already assigned gave no warning.
+- The built-in shortcut profile was called *Default* in Portuguese.
+- The *may remove protection* box broke shortcut rows apart.
+- *Diagnostics* said it was waiting for OBS while receiving from it.
+- Wording: singular counts, the buffer size against the maximum delay, the tray
+  protection entry and the disabled delay step button.
 - A shortcut or tray entry refused to keep protection now says so in the user's
   language, instead of appearing as a "streaming problem" with technical text.
 - The user guide describes how shortcuts treat protection, and the features of

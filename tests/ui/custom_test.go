@@ -13,14 +13,20 @@ import (
 )
 
 type uiSettings struct {
-	PresetList []struct {
-		ID      string
-		Name    string
-		Seconds int
-	}
+	PresetList          []uiPreset
 	HotkeyProfiles      []struct{ ID, Name string }
 	ActiveHotkeyProfile string
 	ActiveTheme         string
+	Themes              []struct {
+		ID, Name string
+		Colors   map[string]string
+	}
+}
+
+type uiPreset struct {
+	ID      string
+	Name    string
+	Seconds int
 }
 
 func settingsNow(t *testing.T, app *instance) (s uiSettings) {

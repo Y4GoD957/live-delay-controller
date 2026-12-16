@@ -32,7 +32,7 @@ function presetRow(preset) {
       // say what stops working before it does; integrations keep their own
       // reference, which cannot be listed from here
       const users = settings.hotkeyProfiles.flatMap((p) => p.hotkeys
-        .filter((h) => h.action === "preset" && h.preset === preset.id && h.keys).map((h) => p.name + ": " + h.keys));
+        .filter((h) => h.action === "preset" && h.preset === preset.id && h.keys).map((h) => profileName(p) + ": " + h.keys));
       const uses = users.length ? fill("presets.deleteAsk", { list: users.join(", ") }) : t("presets.deletePlain");
       // a preset never saved is referenced by nothing
       if (preset.id && !(await confirmAction(uses + " " + t("presets.deleteIntegrations"), t("profile.delete")))) return;
