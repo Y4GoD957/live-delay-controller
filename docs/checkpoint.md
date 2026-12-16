@@ -12,18 +12,34 @@ downloads and the graphical update from alpha.5 verified
 ([record](releases/v0.1.0-alpha.6-validation.md)). Alpha.5 and earlier are
 untouched. Issue #24 stays open.
 
-### Continue here
-No milestone is in progress. Open work needs hardware, third party software,
-accounts or the maintainer: [practical-testing.md](practical-testing.md). If a
-future release is prepared, write its notes **before** freezing the candidate, so
-that `release.yml` can run on the tagged commit.
+### Post-release consolidation (2026-12-16)
+- `release.yml` is started by hand, takes a frozen commit and the validated hash,
+  and drafts only when asked ([releasing.md](releasing.md)); a tag push builds
+  nothing. `verify-package.ps1` runs in CI, `verify-release.ps1` checks a
+  published release.
+- Rehearsed from `main` without creating anything (run 49840320842): alpha.6 rebuilt
+  with the published executable hash and passed every check; only the drafting step
+  was skipped, so it has not run yet.
+- On `develop`, not released: a refused shortcut or tray entry is explained in the
+  user's language; user guide updated.
+- [practical-testing.md](practical-testing.md) is ordered in stages;
+  [beta-criteria.md](beta-criteria.md) was approved on 2026-12-16.
 
-### Branches
-- `main` and `develop`: the published alpha.6 and its documents.
-- Validation and release workflows live only on their branches:
-  `validate/alpha.6` (candidate and soaks), `release/v0.1.0-alpha.6` (release
-  build), `validate/alpha.6-installer`, `validate/alpha.6-release` (update from
-  alpha.5).
+### Stage A (2026-12-16)
+The published alpha.6 is installed on the maintainer's computer; the automated
+part and a native window session of the six groups are done. Ten findings, to be
+fixed in one batch: A-1 high (removing the data on uninstall leaves integration
+credentials valid; needs a regression test that uninstalls, reinstalls and expects
+the old token refused), A-4 to A-7 medium, the rest low. See
+[stage-a-results.md](stage-a-results.md).
+
+Test state left on that computer: alpha.6 installed, destination "Teste local"
+with a fake key, renamed presets, a profile "Jogo" and a theme "Meu tema". The
+test signal and local destination are stopped.
+
+### Continue here
+The maintainer's physical checks (end of stage-a-results.md) and the report of the
+independent tester. Then the consolidated correction batch.
 
 ## Historical notes
 

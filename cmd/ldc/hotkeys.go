@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -24,6 +25,9 @@ type shortcuts struct {
 	// configPath lets the shortcuts that open the window start it
 	configPath      string
 	desktopCommands sync.Once
+	// refused tells the user that a shortcut was not run to keep protection;
+	// nil when there is no tray to say it
+	refused func()
 
 	cancel   context.CancelFunc
 	listener *hotkeys.Listener
@@ -115,6 +119,25 @@ func orToggle(mode string) string {
 	return mode
 }
 
+// run carries out a pressed shortcut and reports how it went.
+func (s *shortcuts) run(h config.Hotkey) {
+	err := s.controller.RunShortcut(h)
+	switch {
+	case errors.Is(err, control.ErrForbidden):
+		s.log.Info("hotkey refused to keep protection", "keys", h.Keys, "error", err)
+		if s.refused != nil {
+			s.refused()
+		}
+	case err != nil:
+		s.log.Warn("hotkey failed", "keys", h.Keys, "error", err)
+	default:
+		s.log.Info("hotkey", "keys", h.Keys, "action", h.Action)
+		if s.controller.Settings().Interface.HotkeySounds {
+			desktop.Beep()
+		}
+	}
+}
+
 func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, problems []error) {
 	c := s.controller
 	s.desktopCommands.Do(s.registerDesktopCommands)
@@ -141,6 +164,7 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 			// not on the listener thread: apply waits for it while holding the
 			// controller lock that the action needs
 			go func() {
+				c.RecordPress(h.Keys)
 				if c.CapturingHotkey(h.Action) {
 					return
 				}
@@ -151,14 +175,7 @@ func (s *shortcuts) bind(keys []config.Hotkey) (bindings []hotkeys.Binding, prob
 					desktop.Beep()
 					return
 				}
-				if err := c.RunShortcut(h); err != nil {
-					s.log.Warn("hotkey failed", "keys", h.Keys, "error", err)
-					return
-				}
-				s.log.Info("hotkey", "keys", h.Keys, "action", h.Action)
-				if c.Settings().Interface.HotkeySounds {
-					desktop.Beep()
-				}
+				s.run(h)
 			}()
 		}})
 	}

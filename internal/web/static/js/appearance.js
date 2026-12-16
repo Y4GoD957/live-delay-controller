@@ -23,11 +23,23 @@ function paint(colors) {
 
 const activeTheme = () => settings.themes.find((x) => x.id === settings.activeTheme);
 
-// applyColors shows the saved theme, or the one being edited.
+// applyColors shows the saved theme, or the one being edited. A saved theme that
+// would leave the application unreadable is not applied, so there is a way back.
 function applyColors() {
   const theme = draft || activeTheme();
   paint(theme && theme.colors);
+  if (theme && !previewing() && unreadable()) paint(null);
 }
+
+// previewing is true while there are changes not saved yet.
+function previewing() {
+  const saved = activeTheme();
+  return !!draft && !!saved && JSON.stringify(draft.colors) !== JSON.stringify(saved.colors);
+}
+
+// unreadable is stricter than the warnings: text that can hardly be seen at all.
+const ESSENTIAL = [["text", "bg"], ["text", "sidebar"], ["text", "surface"], ["text", "elevated"], ["on-accent", "accent"]];
+const unreadable = () => ESSENTIAL.some(([front, back]) => contrast(currentColor(front), currentColor(back)) < 2);
 
 // currentColor reads what the page shows for a token, as #rrggbb.
 function currentColor(token) {
@@ -148,6 +160,7 @@ $("theme-delete").onclick = async () => {
   await saveThemes(settings.themes.filter((x) => x.id !== draft.id), "");
 };
 $("theme-save").onclick = async () => {
+  if (unreadable()) return themeError(t("appearance.unreadable"));
   if (await saveThemes(settings.themes.map((x) => (x.id === draft.id ? draft : x)), draft.id)) toast(t("saved"));
 };
 $("theme-cancel").onclick = () => showAppearance();

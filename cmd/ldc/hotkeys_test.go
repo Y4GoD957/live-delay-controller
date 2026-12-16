@@ -1,7 +1,9 @@
 package main
 
 import (
+	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
@@ -85,5 +87,33 @@ func TestLegacyProtectionShortcutNeedsConfirmation(t *testing.T) {
 	bindings, problems := s.bind([]config.Hotkey{{Keys: "Ctrl+Alt+F8", Action: "protectOff"}})
 	if len(problems) != 0 || len(bindings) != 1 {
 		t.Fatalf("bindings %d, problems %v", len(bindings), problems)
+	}
+}
+
+// A combination that is already a shortcut must reach the field recording a new
+// one, and must not act while it does.
+func TestAPressWhileRecordingIsHandedToTheWindow(t *testing.T) {
+	var c control.Controller
+	s := &shortcuts{controller: &c, log: slog.New(slog.DiscardHandler)}
+	bindings, problems := s.bind([]config.Hotkey{{Keys: "Ctrl+Alt+F6", Action: "enable", Seconds: 30}})
+	if len(problems) > 0 || len(bindings) != 1 {
+		t.Fatal(problems, bindings)
+	}
+	c.SetHotkeyCapture(true)
+	bindings[0].Action()
+	got := ""
+	for deadline := time.Now().Add(5 * time.Second); got == "" && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		got = c.TakeRecordedPress()
+	}
+	if got != "Ctrl+Alt+F6" {
+		t.Fatalf("recorded %q", got)
+	}
+	if again := c.TakeRecordedPress(); again != "" {
+		t.Fatalf("given twice: %q", again)
+	}
+	c.RecordPress("Ctrl+Alt+F7")
+	c.SetHotkeyCapture(false)
+	if after := c.TakeRecordedPress(); after != "" {
+		t.Fatalf("kept after recording ended: %q", after)
 	}
 }

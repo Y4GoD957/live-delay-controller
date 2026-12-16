@@ -105,8 +105,9 @@ transmissão* no OBS já envia para os destinos ativados.
 
 ## 9. Ajustar os delays
 
-Em *Configurações* > *Transmissão*: delay padrão (30 s), delay da proteção
-(120 s) e os botões de delay. O **delay máximo** (300 s) fica em *Buffer*, limita
+Em *Configurações* > *Transmissão*: delay padrão (30 s) e delay da proteção
+(120 s). Os botões de delay são editados em *Controle de delay* > *Presets de
+delay*. O **delay máximo** (300 s) fica em *Buffer*, limita
 o delay comum e o da proteção e vale na próxima inicialização; aumente-o antes de
 criar delays maiores.
 
@@ -137,6 +138,11 @@ Use **Ativar delay**, os botões de segundos ou os atalhos:
 | `Ctrl+Alt+F10` | alternar |
 | `Ctrl+Alt+F11` | proteção |
 
+Com a proteção ligada, um atalho **não a desliga nem a reduz** sem você permitir:
+`Ctrl+Alt+F9` e `Ctrl+Alt+F11` respondem com o aviso *Proteção mantida*. Para
+permitir, marque **pode desativar a proteção** no atalho, em *Atalhos*. Pela
+janela e por *Voltar ao vivo* na bandeja você continua podendo voltar ao vivo.
+
 Teste os atalhos antes no jogo em *Atalhos* > *Iniciar teste*. Aumentar o delay
 repete o que o público já viu; sem proteção, enquanto acumula, ele ainda assiste
 sem o delay novo.
@@ -152,6 +158,36 @@ no topo.
 
 Clique em **Voltar ao vivo** (`Ctrl+Alt+F9`). O trecho guardado é pulado.
 *Desligar proteção* mantém o delay.
+
+## Presets, perfis de atalhos e aparência
+
+- Em *Controle de delay* > *Presets de delay* você cria, renomeia, duplica,
+  reordena e apaga delays com nome, escolhe o padrão e o passo de aumentar e
+  diminuir.
+- Em *Atalhos* cada **perfil** tem os seus atalhos, e só o selecionado vale. Um
+  atalho pode ser *Global* ou *No aplicativo* (só com a janela em foco). Ao
+  gravar uma combinação que outro atalho do perfil já usa, aparece um aviso e é
+  preciso mudar um deles para salvar.
+- Em *Aparência* escolha ou crie temas de cores, com prévia, e importe ou exporte.
+  Cores que deixariam o texto invisível não são salvas nem aplicadas; o editor
+  usa sempre as cores originais, para você conseguir desfazer.
+
+## Vídeo vertical
+
+Desligado por padrão. Em *Configurações* > *Vídeo vertical (segunda entrada)*,
+ligue, reabra o aplicativo e envie o vídeo vertical para o endereço mostrado.
+Depois marque *Vídeo vertical* nos destinos que o recebem. Delay e proteção
+valem para os dois vídeos. Detalhes em
+[vídeo vertical e multistream](https://github.com/Y4GoD957/live-delay-controller/blob/main/docs/multistream-plugins.md).
+
+## Stream Deck, Streamer.bot e chat
+
+Tudo opcional e ajustado em *Configurações* > *Integrações*; cada programa
+recebe só as permissões que você marcar. O plugin do Stream Deck vem com o
+aplicativo, e o chat unificado, somente leitura, mostra o que o Streamer.bot
+envia: o aplicativo não se conecta sozinho a nenhuma plataforma. Ainda **não
+foram testados** com o software Stream Deck nem com o Streamer.bot reais.
+Detalhes em [integrações](https://github.com/Y4GoD957/live-delay-controller/blob/main/docs/integrations.md).
 
 ## 13. Bandeja e encerramento
 
@@ -176,7 +212,13 @@ com o OBS enviando vídeo, transmissão no ar ou proteção ativa. Nada é insta
 sem você confirmar.
 
 Para desinstalar, use *Configurações do Windows* > *Aplicativos*. Ele pergunta se
-deve apagar também configurações e chaves.
+deve apagar também configurações, registros e chaves; nesse caso as autorizações
+de integrações também são apagadas. Se algo não puder ser apagado, um aviso diz
+onde está. Respondendo *não*, tudo é mantido para a próxima instalação.
+
+Quem apagou os dados com o **alpha.6 ou anterior** ficou com as autorizações de
+integrações no computador. Se instalou de novo antes desta versão, abra
+*Configurações* > *Integrações* e revogue as que não reconhecer.
 
 ### Backup das configurações
 

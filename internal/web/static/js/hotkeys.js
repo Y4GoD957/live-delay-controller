@@ -59,10 +59,20 @@ function hotkeyRow(hotkey) {
   describeKeys();
   // while this field records, the global shortcuts must not act
   let renew;
-  const capturing = (on) => act("PUT", "hotkeys/capture", { capturing: on });
+  const choose = (pressed) => {
+    combo = pressed;
+    keys.replaceChildren(...keycaps(combo));
+    describeKeys();
+    markConflicts();
+  };
+  // a shortcut already registered never reaches this field as a key press: the
+  // engine receives it and hands it back here
+  const capturing = (on) => request("PUT", "hotkeys/capture", { capturing: on })
+    .then((reply) => on && reply && reply.pressed && document.activeElement === keys && choose(reply.pressed))
+    .catch(() => {});
   keys.addEventListener("focus", () => {
     capturing(true);
-    renew = setInterval(() => (keys.isConnected ? capturing(true) : clearInterval(renew)), 1000);
+    renew = setInterval(() => (keys.isConnected ? capturing(true) : clearInterval(renew)), 300);
   });
   keys.addEventListener("blur", () => {
     clearInterval(renew);
@@ -73,11 +83,7 @@ function hotkeyRow(hotkey) {
     if (event.key === "Tab" || event.key === "Escape") return;
     event.preventDefault();
     const pressed = comboOf(event);
-    if (!pressed) return;
-    combo = pressed;
-    keys.replaceChildren(...keycaps(combo));
-    describeKeys();
-    markConflicts();
+    if (pressed) choose(pressed);
   });
   const names = hotkeyCatalog ? Object.keys(hotkeyCatalog) : [];
   const stored = hotkey.action || "toggle";
@@ -215,8 +221,12 @@ $("hotkey-form").addEventListener("submit", async (event) => {
 
 // ---- profiles ----
 
+// profileName is what a profile is called on screen. The built-in one follows
+// the interface's language; a name the user chose is shown as typed.
+const profileName = (p) => (p.id === "default" && p.name === "Default" && !p.named ? t("profile.default") : p.name);
+
 function showProfiles() {
-  $("profile-select").replaceChildren(...settings.hotkeyProfiles.map((p) => element("option", { value: p.id, textContent: p.name })));
+  $("profile-select").replaceChildren(...settings.hotkeyProfiles.map((p) => element("option", { value: p.id, textContent: profileName(p) })));
   $("profile-select").value = settings.activeHotkeyProfile;
   $("profile-delete").disabled = settings.hotkeyProfiles.length < 2;
 }
@@ -256,16 +266,17 @@ $("profile-new").onclick = async () => {
   if (name) await changeProfile({ action: "create", name });
 };
 $("profile-rename").onclick = async () => {
-  const name = await askName(t("profile.rename"), activeProfile().name);
-  if (name) await changeProfile({ action: "rename", id: activeProfile().id, name });
+  const shown = profileName(activeProfile());
+  const name = await askName(t("profile.rename"), shown);
+  if (name && name !== shown) await changeProfile({ action: "rename", id: activeProfile().id, name });
 };
 $("profile-duplicate").onclick = async () => {
-  const name = await askName(t("profile.duplicate"), activeProfile().name + " 2");
+  const name = await askName(t("profile.duplicate"), profileName(activeProfile()) + " 2");
   if (name) await changeProfile({ action: "duplicate", id: activeProfile().id, name });
 };
 $("profile-delete").onclick = async () => {
-  const { id, name } = activeProfile();
-  if (await confirmAction(fill("profile.deleteAsk", { name }), t("profile.delete"))) await changeProfile({ action: "delete", id });
+  const { id } = activeProfile();
+  if (await confirmAction(fill("profile.deleteAsk", { name: profileName(activeProfile()) }), t("profile.delete"))) await changeProfile({ action: "delete", id });
 };
 
 // ---- application-only shortcuts ----

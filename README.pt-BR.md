@@ -27,7 +27,7 @@
 > todas as correções do alpha.5. Do alpha.4 ou alpha.5, use *Sobre >
 > Atualizações* no canal experimental; senão, escolha *Sair* na bandeja e execute
 > o instalador novo. Configurações e chaves são mantidas. Atalhos que removem a
-> proteção agora exigem marcar *pode remover a proteção*.
+> proteção agora exigem marcar *pode desativar a proteção*.
 
 > [!WARNING]
 > **Versão experimental.** YouTube, Twitch, Kick e Facebook **não foram
@@ -129,7 +129,7 @@ Clique em **Ativar delay**, num dos botões de segundos, em **Proteger** ou em
 | Ctrl+Alt+F10 | alternar delay |
 | Ctrl+Alt+F11 | alternar proteção |
 
-Com a proteção rígida ligada, um atalho só a remove se você marcar *pode remover
+Com a proteção rígida ligada, um atalho só a remove se você marcar *pode desativar
 a proteção* nele.
 
 - Aumentar o delay **repete** o que o público já viu; reduzir **pula** o que

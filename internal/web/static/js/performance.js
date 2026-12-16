@@ -62,7 +62,7 @@ PAGES.performance = {
     text("p-in", bitrate(metrics.ingestBps));
     text("p-out", bitrate(metrics.outgoingBps));
     $("buffer-bar").style.width = Math.min(100, (buffer.seconds / delay.maxSeconds) * 100) + "%";
-    text("buffer-seconds", fill("count.of", { count: seconds(buffer.seconds), total: seconds(delay.maxSeconds) }));
+    text("buffer-seconds", fill("perf.ofMaximum", { count: seconds(buffer.seconds), total: seconds(delay.maxSeconds) }));
     Object.keys(SERIES).forEach(drawSpark);
 
     $("p-destinations").replaceChildren(...(platforms.length ? platforms.map((p) => element("tr", {},

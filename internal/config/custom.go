@@ -21,6 +21,9 @@ type HotkeyProfile struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
 	Hotkeys []Hotkey `json:"hotkeys"`
+	// Named says the user chose the name. Until then the built-in profile is
+	// shown in the interface's language.
+	Named bool `json:"named,omitempty"`
 }
 
 // Theme is a user's set of colors over one of the built-in appearances. Only
