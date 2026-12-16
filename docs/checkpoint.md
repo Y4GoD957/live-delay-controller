@@ -23,11 +23,17 @@ untouched. Issue #24 stays open.
 - On `develop`, not released: a refused shortcut or tray entry is explained in the
   user's language; user guide updated.
 - [practical-testing.md](practical-testing.md) is ordered in stages;
-  [beta-criteria.md](beta-criteria.md) is a proposal awaiting the maintainer.
+  [beta-criteria.md](beta-criteria.md) was approved on 2026-12-16.
+
+### Stage A (2026-12-16)
+The published alpha.6 is installed on the maintainer's computer; the automated
+part passed and found one high severity defect, A-1: removing the data on
+uninstall leaves integration credentials valid. Findings, to be fixed in one
+batch: [stage-a-results.md](stage-a-results.md).
 
 ### Continue here
-Nothing independent is in progress. Next steps need the maintainer: the practical
-tests, starting with stage A, and approval of the Beta criteria.
+The keyboard and game tests of stage A with the maintainer, and the report of the
+independent tester. Then the consolidated correction batch.
 
 ## Historical notes
 
