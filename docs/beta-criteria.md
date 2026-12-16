@@ -20,7 +20,7 @@ named in its notes, and what was not tried is named too.
 | 6 | Third party integrations | An integration is called supported only after its Stage B test with the real product; otherwise the interface and the notes call it experimental | none validated; all would be experimental |
 | 7 | Security | `govulncheck` of source and executable clean; no secret in logs, reports, packages, screenshots or release text; secrets only in the Windows Credential Manager; services on localhost only | met for alpha.6 |
 | 8 | Configuration migration | An update from every published release keeps settings and keys and leaves a backup | met for alpha.6 |
-| 9 | Installer and updater | Install, uninstall keeping and removing settings, graphical update from the previous public release; the stable channel is offered no pre-release; files verified by `verify-release.ps1` | met for alpha.6 |
+| 9 | Installer and updater | Install, uninstall keeping and removing settings, graphical update from the previous public release; the stable channel is offered no pre-release; files verified by `verify-release.ps1` | met for alpha.6, except the uninstall that removes settings, never tested |
 | 10 | Accessibility | Every control named and reachable by keyboard, legible contrast, nothing cut off from 100% to 200% scale, and a pass with Narrator | browser tests met; **scale and Narrator not tested** |
 | 11 | Resources | Measured beside the previous release on the same machine: no unexplained growth; optional features cost nothing measurable while off; [benchmarks.md](benchmarks.md) updated | met for alpha.6 |
 | 12 | Extended stability | One uninterrupted run of 6 hours under stability.md, on top of criterion 1 | **not met** |
