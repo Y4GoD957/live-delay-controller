@@ -1,0 +1,39 @@
+name: Release validation
+
+# Installs the drafted installer on a throwaway runner and compares what it
+# installs with the validated executable. A draft is visible only with write
+# access, hence the permission; nothing is changed or published.
+on:
+  push:
+    branches: ['validate/alpha.6-installer']
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install the drafted installer and compare
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXE_SHA256: 569a7508af244cabb6759c0111cb84f14f0ac4de15f10194348f7acd51143ad5
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dir = "$env:RUNNER_TEMP\draft"
+          gh release download v0.1.0-alpha.6 --dir $dir
+          foreach ($line in Get-Content "$dir\SHA256SUMS.txt") {
+            $hash, $name = $line -split '\s+', 2
+            if ((Get-FileHash "$dir\$name").Hash.ToLower() -ne $hash) { throw "checksum of $name" }
+            "OK $hash $name"
+          }
+          $target = "$env:RUNNER_TEMP\installed"
+          $setup = (Get-Item "$dir\*-setup.exe").FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target" -Wait
+          $got = (Get-FileHash "$target\LiveDelayController.exe").Hash.ToLower()
+          "installed executable $got"
+          if ($got -ne $env:EXE_SHA256) { throw "expected $env:EXE_SHA256" }
+          Get-ChildItem $target -Recurse -File | ForEach-Object { $_.FullName.Substring($target.Length + 1) }
