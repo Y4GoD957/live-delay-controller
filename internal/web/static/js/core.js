@@ -73,7 +73,8 @@ function duration(total) {
 }
 
 // fill replaces {name} in a translated message.
-const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+// a count of one takes the singular form of the text, where there is one
+const fill = (key, values) => t(Number(values.count) === 1 && MESSAGES[key + ".one"] ? key + ".one" : key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 
 function element(tag, properties = {}, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -254,7 +255,7 @@ async function loadPreferences() {
   applyTheme(settings.interface.theme);
   translate();
   if (typeof applyColors === "function") applyColors();
-  if (currentPage) $("page-title").textContent = t("nav." + currentPage);
   // names set from the visible text follow the language too
   if (typeof applySidebar === "function") applySidebar();
+  if (currentPage) $("page-title").textContent = t("nav." + currentPage);
 }
