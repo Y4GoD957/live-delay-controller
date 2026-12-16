@@ -155,7 +155,7 @@ function renderControls(host, current) {
     const value = nextPreset(direction);
     const control = role(host, name);
     control.disabled = value === null;
-    text(control.lastElementChild, value === null ? "–" : seconds(value));
+    text(control.lastElementChild, value === null ? "" : seconds(value));
     control.setAttribute("aria-label", t("action." + name) + (value === null ? "" : " " + seconds(value)));
     control.title = t("action." + name);
   }
