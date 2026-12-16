@@ -1,73 +1,29 @@
 # Work checkpoint
 
 Written so a later session can resume without rebuilding the history. Last update:
-2026-12-15.
+2026-12-16.
 
-## State on 2026-12-15
+## State on 2026-12-16
 
-**v0.1.0-alpha.5 is published** (pre-release, from `5ce850e`); it is the public
-release until the maintainer authorizes another. #48 closed; #24 open, not
-blocking.
-
-**Alpha.6 is in development.** Paused by the maintainer on 2026-12-15; nothing is
-published or tagged, and none of that is authorized.
-
-### Done
-- `main` merged into `develop` (release tests kept; `develop`'s command catalog
-  already refuses what the release's `keeping.go` did), PR #65, merge `729d531`,
-  CI passed on the pull request and on `develop`.
-- Audit fixes: queued media flushed lane by lane (`6748db9`), one stream cannot be
-  published twice (`50422de`), vertical video diagnostics (`73cfdf7`), Stream Deck
-  plugin version and more Streamer.bot state (`b3c9d9c`).
-- The intermittent `TestDelayChangesKeepOutputSessionsConnected` was reproduced
-  under load: the test publisher began half a second ahead of real time (FFmpeg's
-  `-re` burst) and the engine held that video. Fixed in the test (`786683b`);
-  9 runs under the same load passed.
-- Full `go test ./...` passed locally on the product code of this batch.
-
-### Branches
-- `develop` = `729d531`. `main` = the published alpha.5 and its documentation.
-- `validate/alpha.6` = `a8ffe6a` (pushed): validation workflow for the candidate
-  `729d531`, `git tag` step in the soak action, and `scripts/benchmark.ps1` with
-  `-Features` and cycle counts. The last two are not in `develop` yet.
-- `docs/alpha6-checkpoint` (local only, from `develop`): this text. Merge it with
-  the next change.
-
-### Candidate 7225e7473b71 (develop, merge of PR #66)
-Its product code is that of `729d531`: PR #66 only fixed tests, the benchmark
-script and the soak action. Real OBS on this computer (isolated copies, local
-destinations) passed on the branch: one canvas with x264 and AMD AMF (1080p60,
-delays 5/12/3/0 s measured within 40 ms, protection window, A/V offset 0, no
-engine repairs) and **landscape 1280x720 plus portrait 720x1280 together** (delay
-6 s and protection 30 s measured on both destinations, A/V offset 0, both
-recordings decode at their own size). `TestRealOBSHorizontalAndVertical` is in
-`tests/e2e`.
-
-Findings of validation run 49472286695 (candidate 729d531): only `TestTrayMenu`
-failed, in the removal of its temporary folder (WebView2 still held the cache),
-fixed by `scratchDir`; the benchmark table was empty because the script printed
-through `Format-List` (fixed with `-PassThru`). The rest passed: build,
-`govulncheck` of the executable, packaged broadcast, installer, uninstall and
-upgrades from alpha.1 to alpha.5.
-
-### Soak run 49589388270 on the candidate: all passed
-5, 15, 30 min, 1 h, 3 h and 5 h 30 min on hosted runners (the first dispatch, 49583596191,
-failed in 7 s: the download step needs the full commit hash, not the abbreviated one).
-0 DTS violations, 0 decoder errors, 0 repairs, 0 unexpected reconnections; largest
-pacing figure 1025 ms (limit 2000). Details: `docs/releases/v0.1.0-alpha.6-validation.md`.
-Validation run 49583686099 (window, tray, 100 exits, packaged broadcast, installer,
-upgrades, resource tables) passed; tables are in `docs/benchmarks.md`.
+### v0.1.0-alpha.6 published on 2026-12-16
+Pre-release from `7225e7473b71f2dd870c1f1c82c3acddcb16d733`, executable SHA-256
+`569a7508af244cabb6759c0111cb84f14f0ac4de15f10194348f7acd51143ad5`; public
+downloads and the graphical update from alpha.5 verified
+([record](releases/v0.1.0-alpha.6-validation.md)). Alpha.5 and earlier are
+untouched. Issue #24 stays open.
 
 ### Continue here
-1. Everything independent is done. Alpha.6 is **READY FOR AUTHORIZATION**: the
-   maintainer decides whether to publish. Tag `v0.1.0-alpha.6` must point at
-   `7225e7473b71f2dd870c1f1c82c3acddcb16d733` (the validated commit; any other commit
-   gives another executable hash). Notes are drafted in
-   `docs/releases/v0.1.0-alpha.6.md`; fill in installer, ZIP and plugin hashes from the
-   release build.
-2. Practical tests that need hardware, software or accounts:
-   [practical-testing.md](practical-testing.md).
-Do not publish, tag or start a multi-hour local soak without authorization.
+No milestone is in progress. Open work needs hardware, third party software,
+accounts or the maintainer: [practical-testing.md](practical-testing.md). If a
+future release is prepared, write its notes **before** freezing the candidate, so
+that `release.yml` can run on the tagged commit.
+
+### Branches
+- `main` and `develop`: the published alpha.6 and its documents.
+- Validation and release workflows live only on their branches:
+  `validate/alpha.6` (candidate and soaks), `release/v0.1.0-alpha.6` (release
+  build), `validate/alpha.6-installer`, `validate/alpha.6-release` (update from
+  alpha.5).
 
 ## Historical notes
 

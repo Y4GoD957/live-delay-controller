@@ -5,9 +5,13 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
-Planned as 0.1.0-alpha.6. The integrations have been tested with simulations
-only, not with the Stream Deck software, Streamer.bot, Aitum Multistream or a
-chat platform.
+## [0.1.0-alpha.6] - 2026-12-16
+
+Features of `develop` on top of every alpha.5 fix. Still experimental; no real
+platform has been verified, and the integrations have been tested with
+simulations only, not with the Stream Deck software, Streamer.bot, Aitum
+Multistream or a chat platform. See
+[release notes](docs/releases/v0.1.0-alpha.6.md).
 
 ### Changed
 

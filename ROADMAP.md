@@ -47,7 +47,7 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 
 ## Now: product maturity
 
-Reliability before new features. Status as of v0.1.0-alpha.5 (2026-12-15); an
+Reliability before new features. Status as of v0.1.0-alpha.6 (2026-12-16); an
 item is done only when the validation in the last column has actually happened.
 
 | # | Item | Done when |
@@ -56,13 +56,13 @@ item is done only when the validation in the last column has actually happened.
 | 2 | Exit reliability and shutdown diagnostics (#24) | **done for diagnostics and tests**; the problem itself is not reproduced and #24 stays open; native exit tests are occasionally flaky |
 | 3 | Resource baseline of engine and window | **measured** (docs/benchmarks.md); nothing optimized: no problem shown |
 | 4 | Clear handling of a missing WebView2 | **done**, simulated absence only; not a computer that really lacks it |
-| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; the update from alpha.4 to alpha.5 passed on a hosted runner |
+| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; the updates from alpha.4 to alpha.5 and from alpha.5 to alpha.6 passed on hosted runners |
 | 6 | Diagnostic center with a redacted report | **done** |
 | 7 | Settings backup, restore and recovery from a damaged file | **done** |
 | 8 | OBS setup checks (codecs, keyframe interval, stream delay) | **done**, tested with real OBS |
 | 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
 | 10 | Next experimental release | **v0.1.0-alpha.5 published** after its exact files were validated |
-| 11 | Alpha.6: features of `develop` | **candidate `7225e74` validated natively** (CI, window and tray, installer and upgrades, real OBS with a landscape and a portrait instance, soaks of 5 min to 5 h 30 min on hosted runners); **not published**, waiting for the maintainer ([record](docs/releases/v0.1.0-alpha.6-validation.md)) |
+| 11 | Alpha.6: features of `develop` | **v0.1.0-alpha.6 published** on 2026-12-16 from `7225e74` after its exact files were validated ([record](docs/releases/v0.1.0-alpha.6-validation.md)); integrations still to be tried with the real products |
 
 ## Waiting for something outside this project
 

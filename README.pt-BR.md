@@ -11,22 +11,23 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6/LiveDelayController-0.1.0-alpha.6-setup.exe">⬇&nbsp;&nbsp;Baixar para Windows (instalador)</a>
 </h3>
 
 <p align="center">
-  Versão <b>0.1.0-alpha.5</b> · 6 MB · grátis · não precisa de conta<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-portable.zip">Versão portátil (ZIP)</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/SHA256SUMS.txt">SHA-256</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.5">Notas da versão</a>
+  Versão <b>0.1.0-alpha.6</b> · 6 MB · grátis · não precisa de conta<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6/LiveDelayController-0.1.0-alpha.6-portable.zip">Versão portátil (ZIP)</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6/SHA256SUMS.txt">SHA-256</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.6">Notas da versão</a>
 </p>
 
 > [!IMPORTANT]
-> **Usa uma versão anterior? Atualize.** O 0.1.0-alpha.5 corrige o ritmo da
-> saída após reconexões e travadas do computador, e impede que a bandeja e os
-> atalhos reduzam a proteção por engano. Do alpha.4, use *Sobre > Atualizações*
-> no canal experimental; senão, escolha *Sair* na bandeja e execute o instalador
-> novo. Configurações e chaves são mantidas.
+> **Usa uma versão anterior? Atualize.** O 0.1.0-alpha.6 traz presets, perfis de
+> atalhos, temas, integrações com superfícies de controle e vídeo vertical, com
+> todas as correções do alpha.5. Do alpha.4 ou alpha.5, use *Sobre >
+> Atualizações* no canal experimental; senão, escolha *Sair* na bandeja e execute
+> o instalador novo. Configurações e chaves são mantidas. Atalhos que removem a
+> proteção agora exigem marcar *pode remover a proteção*.
 
 > [!WARNING]
 > **Versão experimental.** YouTube, Twitch, Kick e Facebook **não foram
@@ -53,8 +54,14 @@ recodificado.
 - Proteção contra stream sniping: nada mais novo que o delay é enviado, com uma
   tela de transição enquanto ele acumula
 - Vários destinos ao mesmo tempo (RTMP e RTMPS), cada um reconectando sozinho
-- Assistente inicial, modo compacto, temas claro e escuro, português e inglês,
-  ícone na bandeja e atalhos globais
+- Presets de delay com nome, perfis de atalhos, globais ou só da janela
+- Temas claro, escuro e personalizados; assistente inicial, modo compacto, sempre
+  no topo, português e inglês, ícone na bandeja
+- Segunda entrada de vídeo opcional para uma tela vertical, com o mesmo delay e
+  proteção
+- Plugin do Stream Deck, conexão com o Streamer.bot e chat unificado somente
+  leitura, todos opcionais ([como configurar](docs/integrations.md)); **ainda não
+  testados com esses produtos**
 - Chaves de transmissão guardadas no Gerenciador de Credenciais do Windows
 
 | Assistente | Plataformas | Modo compacto |
@@ -94,7 +101,7 @@ gratuito, devolve a janela do programa.
    guia completo com imagens também fica no menu Iniciar.
 
 Para conferir se o arquivo não foi alterado, compare o SHA-256 com o publicado
-nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.5).
+nas [notas da versão](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.6).
 O programa gratuito [7-Zip](https://www.7-zip.org/) mostra o código: botão direito
 no arquivo > *7-Zip* > *CRC SHA* > *SHA-256*.
 
@@ -121,6 +128,9 @@ Clique em **Ativar delay**, num dos botões de segundos, em **Proteger** ou em
 | Ctrl+Alt+F9 | voltar ao vivo |
 | Ctrl+Alt+F10 | alternar delay |
 | Ctrl+Alt+F11 | alternar proteção |
+
+Com a proteção rígida ligada, um atalho só a remove se você marcar *pode remover
+a proteção* nele.
 
 - Aumentar o delay **repete** o que o público já viu; reduzir **pula** o que
   estava guardado.
@@ -160,6 +170,9 @@ e Facebook, uma de cada vez.
 ## Limitações conhecidas
 
 - Nenhuma plataforma real foi testada.
+- O plugin do Stream Deck, a conexão com o Streamer.bot e o vídeo vertical não
+  foram testados com o software ou o aparelho Stream Deck, o Streamer.bot nem o
+  Aitum Multistream. O chat não se conecta a nenhuma plataforma sozinho.
 - Não testado: computador limpo, Windows 10, escala de tela acima de 100%, leitor
   de tela, atalhos dentro de jogos e execuções de 6 horas ou mais.
 - Somente H.264 e AAC. Sem aceleração ou desaceleração gradual.
