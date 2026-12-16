@@ -350,7 +350,8 @@ main > .alert { max-width: 1120px; margin: 0 auto var(--space-3); }
 
 .hotkey { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 128px auto var(--control); gap: var(--space-2); align-items: center; padding: var(--space-2) 0; border-top: 1px solid var(--border); }
 .hotkey:first-child { border-top: 0; }
-.hotkey .confirm { grid-column: 1 / -1; white-space: normal; }
+/* shown under the row it belongs to, after the delete button */
+.hotkey .confirm { grid-column: 1 / -1; order: 1; white-space: normal; }
 .hotkey input[type="number"] { width: 100%; }
 .hotkey .param { min-width: 0; }
 .keys { justify-content: flex-start; flex-wrap: wrap; min-height: 40px; padding: var(--space-1) var(--space-2); }
