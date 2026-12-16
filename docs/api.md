@@ -59,6 +59,19 @@ localhost are refused.
 | GET    | `/api/backup`           | settings file without secrets          |
 | GET    | `/api/diagnostics`      | checks and a redacted text report      |
 | POST   | `/api/backup`           | imports it; `409 busy` while on air    |
+| GET    | `/api/presets`          | named delay presets                    |
+| POST   | `/api/hotkeys/profiles` | `{"action": "create\|rename\|duplicate\|delete\|activate", "id", "name"}` |
+| POST   | `/api/hotkeys/run`      | `{"keys"}`: an application-only shortcut |
+| GET    | `/api/integration/state?since=` | state and revision; waits up to 10 s for a change |
+| GET    | `/api/chat?after=`      | unified chat messages                  |
+| POST   | `/api/chat/messages`    | `{"platform", "author", "text"}`       |
+| POST   | `/api/chat/simulate`    | adds messages marked as simulated      |
+| DELETE | `/api/chat`             | clears the feed                        |
+| POST   | `/api/pair`             | asks to pair, see below                |
+| GET    | `/api/pair/{id}`        | collects the answer                    |
+| GET    | `/api/pairing`          | pending requests (window only)         |
+| POST   | `/api/pairing/{id}/approve` | `{"scopes", "confirmSensitive"}` (window only) |
+| DELETE | `/api/pairing/{id}`     | refuses it (window only)               |
 
 Holding keeps the platforms from receiving anything while the OBS connection is
 tried, and `status.outputsHeld` reports it. It is refused while a broadcast runs.
@@ -77,6 +90,67 @@ Stream keys and the OBS WebSocket password are write-only: no response ever
 contains one.
 
 Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
+
+## Command catalog
+
+`GET /api/commands` returns `{version, commands}`; each command has a stable `id`, a
+`risk` (`none`, `delay` or `protection`) and its parameters. `POST /api/commands/{id}`
+runs one with a JSON object of parameters; unknown commands or parameters are 400.
+They run the same handlers as the interface and shortcuts, so protection rules
+apply. Anything that fires commands unattended (shortcuts, control surfaces) should
+not bind a `protection` command unless the user chose it.
+
+`POST /api/window/command` and `/api/window/ack` move the open window (see the
+checkpoint); they answer 409 when no window carried the command out.
+
+## Integration credentials and scopes
+
+The token in `config` belongs to the application window: it can do everything the
+window can, including remove protection. Anything that runs as the same Windows user
+can read it, so it is **not** proof that the user agreed to anything, and localhost
+binding does not change that. Plugins, scripts and control surfaces should use their
+own credential instead (`api.Grants`): revocable, shown once, stored only as a hash,
+limited to scopes `read`, `delay`, `protect`, `window`, `chat`, `sensitive`.
+`chat` only adds messages (`POST /api/chat/messages`); it cannot read them.
+
+A credential reaches only what its scopes name; every other route answers 403. The
+older routes (`/api/delay/*`, `/api/protection/*`) are answered through the command
+catalog for it, so a credential without `sensitive` cannot go live, drop protection
+or lower the delay protection holds, whatever the request body says. **Storage:** credentials are kept (as hashes, with name, type, scopes, creation and last use) in `integrations.json` beside the settings, written atomically; they are not part of the settings, backups, exports or diagnostics. A damaged file is moved aside as `.damaged` and every credential is refused until new ones are issued. Manage them in Settings > Integrations (or `GET/POST /api/integrations`, `POST /api/integrations/{id}/rotate`, `DELETE /api/integrations/{id}`), which only the window's own token can reach; the `sensitive` scope needs `confirmSensitive` in the request. That file and the window token are given an access list with only the current user and the system. A malicious process of the same user that can read
+the window's token is not stopped by this.
+
+## Streamer.bot connection
+
+`GET/PUT /api/streamerbot` (window token only) holds `enabled`, `address`
+(loopback), `scopes` and, on GET, `hasPassword` and `status`. On PUT,
+`password` replaces the stored one (`forgetPassword` removes it) and granting
+`sensitive` needs `confirmSensitive`. The application is the client; see
+[integrations](integrations.md).
+
+## Pairing
+
+A plugin asks for its own credential instead of having one pasted into it:
+
+1. `POST /api/pair` with header `X-LDC-Pairing: 1` and
+   `{"name", "type", "scopes"}`. No token is needed; a request with a foreign
+   `Origin` is refused. The answer has `id`, a `secret`, a 6 digit `code` and
+   `expires`.
+2. The plugin shows the code. The window lists the request with the same code;
+   the user approves some or all of the scopes, or refuses.
+3. `GET /api/pair/{id}` with header `X-LDC-Pairing-Secret` answers `202` while
+   pending and, once, `200` with the token.
+
+A request lives 2 minutes, at most 3 are open and at most 10 start per minute.
+
+## Integration state
+
+`GET /api/integration/state` returns `{revision, appVersion, state}`. `state`
+has `version` (1), `mode` (`offline`, `live`, `delayed`, `arming`, `protected`,
+`degraded`, `error`), `requestedSeconds`, `protection`, `covering`, `obsVideo`,
+`obsConnected`, `broadcasting`, `bypassOutputs`, `destinations` and `presets`.
+`protected` is reported only while the engine enforces the protected age and no
+OBS output goes around it. Pass the last `revision` as `since` to wait for a
+change.
 
 ## Metrics and profiling
 
@@ -149,7 +223,8 @@ delay; use `/api/delay/disable` to return to live.
 
 ## Integrations
 
-See [integrations](integrations.md) for Stream Deck and Streamer.bot.
+See [integrations](integrations.md) for the Stream Deck plugin, Streamer.bot and
+the control script.
 
 **curl**:
 

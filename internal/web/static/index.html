@@ -23,8 +23,14 @@
   <script src="js/transition.js" defer></script>
   <script src="js/hotkeys.js" defer></script>
   <script src="js/settings.js" defer></script>
+  <script src="js/integrations.js" defer></script>
   <script src="js/update.js" defer></script>
   <script src="js/diagnostics.js" defer></script>
+  <script src="js/presets.js" defer></script>
+  <script src="js/appearance.js" defer></script>
+  <script src="js/chat.js" defer></script>
+  <script src="js/pairing.js" defer></script>
+  <script src="js/streamerbot.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -36,6 +42,7 @@
         <button type="button" data-page="overview"><span class="icon-host" data-icon="layout-dashboard"></span><span data-i18n="nav.overview"></span></button>
         <button type="button" data-page="delay"><span class="icon-host" data-icon="timer"></span><span data-i18n="nav.delay"></span></button>
         <button type="button" data-page="protection"><span class="icon-host" data-icon="shield-check"></span><span data-i18n="nav.protection"></span></button>
+        <button type="button" data-page="chat"><span class="icon-host" data-icon="message-square"></span><span data-i18n="nav.chat"></span></button>
       </div>
       <div class="nav-group" role="group">
         <p class="nav-title" data-i18n="group.setup"></p>
@@ -43,6 +50,7 @@
         <button type="button" data-page="obs"><span class="icon-host" data-icon="video"></span><span data-i18n="nav.obs"></span></button>
         <button type="button" data-page="transition"><span class="icon-host" data-icon="image"></span><span data-i18n="nav.transition"></span></button>
         <button type="button" data-page="hotkeys"><span class="icon-host" data-icon="keyboard"></span><span data-i18n="nav.hotkeys"></span></button>
+        <button type="button" data-page="appearance"><span class="icon-host" data-icon="palette"></span><span data-i18n="nav.appearance"></span></button>
       </div>
       <div class="nav-group" role="group">
         <p class="nav-title" data-i18n="group.system"></p>
@@ -62,6 +70,7 @@
       <span class="badge" id="top-broadcast"></span>
       <span class="badge optional" id="top-obs" hidden></span>
       <button type="button" class="icon-only" id="alerts" popovertarget="alerts-panel" hidden><span class="icon-host" data-icon="bell"></span><span id="alerts-count" aria-hidden="true"></span></button>
+      <button type="button" class="icon-only" id="pin" aria-pressed="false" hidden data-i18n-aria="compact.pin" data-i18n-title="compact.pin"><span class="icon-host" data-icon="pin"></span></button>
       <button type="button" class="icon-only" id="compact" data-i18n-aria="nav.compact" data-i18n-title="nav.compact"><span class="icon-host" data-icon="picture-in-picture-2"></span></button>
       <span class="muted small optional" id="top-version"></span>
     </header>
@@ -130,6 +139,24 @@
         </dl>
         <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" id="d-meter" data-i18n-aria="delay.memoryUsed"><div></div></div>
         <p class="alert small" data-tone="warn" id="d-short" hidden><span class="icon-host" data-icon="triangle-alert"></span><span></span></p>
+      </article>
+      <article class="card" id="presets-card">
+        <h2 data-i18n="presets.title"></h2>
+        <p class="muted small" data-i18n="presets.text"></p>
+        <form class="stack" id="presets-form">
+          <div class="stack tight" id="preset-rows"></div>
+          <label class="field"><span class="label" data-i18n="presets.step"></span>
+            <input id="preset-step" type="number" min="0" max="3600" step="1"><span class="help" data-i18n="presets.stepHelp"></span></label>
+          <p class="alert" data-tone="bad" id="preset-error" role="alert" hidden></p>
+          <div class="row">
+            <button type="button" id="preset-add"><span class="icon-host" data-icon="plus"></span><span data-i18n="presets.add"></span></button>
+            <button type="button" id="preset-defaults"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+            <span class="spacer"></span>
+            <span class="tone-warn" id="preset-dirty" data-i18n="settings.unsaved" role="status" hidden></span>
+            <button type="button" id="preset-discard" data-i18n="settings.discard"></button>
+            <button type="submit" class="primary" data-i18n="action.save"></button>
+          </div>
+        </form>
       </article>
       <article class="card">
         <h2 data-i18n="delay.consequences"></h2>
@@ -305,8 +332,20 @@
     <!-- Hotkeys -->
     <section class="page" data-name="hotkeys">
       <article class="card">
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="profile.active"></span><select id="profile-select"></select></label>
+          <span class="spacer"></span>
+          <button type="button" id="profile-new"><span class="icon-host" data-icon="plus"></span><span data-i18n="profile.new"></span></button>
+          <button type="button" id="profile-rename"><span class="icon-host" data-icon="pencil"></span><span data-i18n="profile.rename"></span></button>
+          <button type="button" id="profile-duplicate"><span class="icon-host" data-icon="copy"></span><span data-i18n="profile.duplicate"></span></button>
+          <button type="button" class="danger" id="profile-delete"><span class="icon-host" data-icon="trash-2"></span><span data-i18n="profile.delete"></span></button>
+        </div>
+        <p class="muted small" data-i18n="profile.help"></p>
+      </article>
+      <article class="card">
         <form class="stack" id="hotkey-form">
           <p class="muted" id="hotkey-empty" data-i18n="hotkey.none" hidden></p>
+          <p class="alert" data-tone="bad" id="hotkey-catalog-error" role="alert" data-i18n="hotkey.catalogError" hidden></p>
           <div id="hotkey-rows"></div>
           <p class="alert" data-tone="bad" id="hotkey-conflict" role="alert" data-i18n="hotkey.conflict" hidden></p>
           <div class="alert" data-tone="warn" id="hotkey-problems" hidden>
@@ -472,6 +511,22 @@
           <label class="field"><span class="label"><span data-i18n="settings.maxDelay"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxdelay" type="number" min="1" max="3600" required></label>
           <label class="field"><span class="label"><span data-i18n="settings.maxMemory"></span> <span class="badge" data-i18n="settings.nextStart"></span></span><input id="s-maxmemory" type="number" min="32" max="8192" required><span class="help" data-i18n="settings.maxMemoryHelp"></span></label>
         </fieldset>
+        <fieldset class="card half" id="vertical-card">
+          <legend class="sr-only" data-i18n="vertical.title"></legend>
+          <h2 aria-hidden="true" data-i18n="vertical.title"></h2>
+          <p class="muted small" data-i18n="vertical.text"></p>
+          <label class="check"><input id="s-vertical" type="checkbox"> <span><span data-i18n="vertical.enable"></span> <span class="badge" data-i18n="settings.nextStart"></span></span></label>
+          <label class="field"><span class="label" data-i18n="vertical.address"></span><input id="s-vertical-address" maxlength="100" spellcheck="false" required></label>
+          <p class="alert small" data-tone="info" id="vertical-state" role="status" hidden></p>
+          <details><summary data-i18n="vertical.how"></summary>
+            <ol>
+              <li data-i18n="vertical.step1"></li>
+              <li data-i18n="vertical.step2"></li>
+              <li data-i18n="vertical.step3"></li>
+              <li data-i18n="vertical.step4"></li>
+            </ol>
+          </details>
+        </fieldset>
         <fieldset class="card half">
           <legend class="sr-only" data-i18n="settings.security"></legend>
           <h2 aria-hidden="true" data-i18n="settings.security"></h2>
@@ -507,6 +562,113 @@
           <input type="file" id="backup-file" accept="application/json,.json" hidden>
         </p>
         <p class="alert" data-tone="info" id="backup-result" role="status" hidden></p>
+      </article>
+
+      <article class="card" id="integrations-card">
+        <h2 data-i18n="integrations.title"></h2>
+        <p class="muted" data-i18n="integrations.text"></p>
+        <p class="alert" data-tone="bad" id="integrations-problem" role="alert" hidden></p>
+        <p class="muted" id="integrations-empty" data-i18n="integrations.none" hidden></p>
+        <ul class="rows" id="integrations-list"></ul>
+        <div id="pairing-requests" class="stack" aria-live="polite"></div>
+        <p class="muted small" data-i18n="pairing.help"></p>
+        <p class="row"><button type="button" id="integration-add"><span class="icon-host" data-icon="plus"></span><span data-i18n="integrations.add"></span></button></p>
+      </article>
+
+      <article class="card" id="deck-card">
+        <h2>Stream Deck</h2>
+        <p class="muted" data-i18n="deck.text"></p>
+        <ol>
+          <li data-i18n="deck.step1"></li>
+          <li data-i18n="deck.step2"></li>
+          <li data-i18n="deck.step3"></li>
+        </ol>
+        <p class="alert small" data-tone="info" id="deck-status" role="status" hidden></p>
+        <p class="row"><button type="button" id="deck-install"><span class="icon-host" data-icon="plus"></span><span data-i18n="deck.install"></span></button></p>
+      </article>
+
+      <article class="card" id="bot-card">
+        <h2>Streamer.bot</h2>
+        <p class="muted" data-i18n="bot.text"></p>
+        <form id="bot-form" class="stack" autocomplete="off">
+          <p class="alert small" data-tone="info" id="bot-status" role="status"></p>
+          <label class="check"><input id="bot-enabled" type="checkbox"> <span data-i18n="bot.enable"></span></label>
+          <label class="field"><span class="label" data-i18n="bot.address"></span><input id="bot-address" maxlength="100" spellcheck="false"></label>
+          <label class="field"><span class="label" data-i18n="bot.password"></span><input id="bot-password" type="password" maxlength="200" autocomplete="new-password"></label>
+          <fieldset class="stack tight"><legend data-i18n="bot.permissions"></legend><div id="bot-scopes" class="stack tight"></div></fieldset>
+          <details><summary data-i18n="bot.how"></summary>
+            <ol>
+              <li data-i18n="bot.step1"></li>
+              <li data-i18n="bot.step2"></li>
+              <li data-i18n="bot.step3"></li>
+              <li data-i18n="bot.step4"></li>
+            </ol>
+          </details>
+          <p class="row"><button type="submit" class="primary"><span class="icon-host" data-icon="check"></span><span data-i18n="bot.save"></span></button></p>
+        </form>
+      </article>
+    </section>
+
+    <!-- Appearance -->
+    <section class="page" data-name="appearance">
+      <article class="card">
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="appearance.theme"></span><select id="theme-select"></select></label>
+          <span class="spacer"></span>
+          <button type="button" id="theme-new"><span class="icon-host" data-icon="plus"></span><span data-i18n="appearance.new"></span></button>
+          <button type="button" id="theme-duplicate"><span class="icon-host" data-icon="copy"></span><span data-i18n="profile.duplicate"></span></button>
+          <button type="button" id="theme-rename"><span class="icon-host" data-icon="pencil"></span><span data-i18n="profile.rename"></span></button>
+          <button type="button" class="danger" id="theme-delete"><span class="icon-host" data-icon="trash-2"></span><span data-i18n="profile.delete"></span></button>
+        </div>
+        <div class="row">
+          <button type="button" id="theme-import"><span data-i18n="appearance.import"></span></button>
+          <button type="button" id="theme-export"><span class="icon-host" data-icon="download"></span><span data-i18n="appearance.export"></span></button>
+          <input type="file" id="theme-file" accept="application/json,.json" hidden>
+        </div>
+      </article>
+      <article class="card">
+        <h2 data-i18n="appearance.colors"></h2>
+        <p class="muted" id="theme-builtin" data-i18n="appearance.builtin"></p>
+        <div class="colors" id="theme-colors"></div>
+        <ul class="stack tight" id="theme-contrast" aria-live="polite"></ul>
+        <p class="alert" data-tone="bad" id="theme-error" role="alert" hidden></p>
+        <div class="row" id="theme-actions">
+          <button type="button" id="theme-reset"><span class="icon-host" data-icon="rotate-ccw"></span><span data-i18n="action.reset"></span></button>
+          <span class="spacer"></span>
+          <button type="button" id="theme-cancel" data-i18n="action.cancel"></button>
+          <button type="button" class="primary" id="theme-save" data-i18n="action.save"></button>
+        </div>
+        <p class="muted small" data-i18n="appearance.note"></p>
+      </article>
+    </section>
+
+    <!-- Chat -->
+    <section class="page" data-name="chat">
+      <article class="card">
+        <label class="check"><input id="chat-enabled" type="checkbox"> <span data-i18n="chat.enable"></span></label>
+        <div class="row" role="group" data-i18n-aria="chat.filters" id="chat-filters"></div>
+        <div class="row">
+          <button type="button" id="chat-pause" aria-pressed="false"><span class="icon-host" data-icon="square"></span><span data-i18n="chat.pause"></span></button>
+          <button type="button" id="chat-clear"><span class="icon-host" data-icon="trash-2"></span><span data-i18n="chat.clear"></span></button>
+          <button type="button" id="chat-popout"><span class="icon-host" data-icon="maximize-2"></span><span data-i18n="chat.popout"></span></button>
+          <button type="button" id="chat-simulate"><span class="icon-host" data-icon="play"></span><span data-i18n="chat.simulate"></span></button>
+        </div>
+        <p class="alert small" data-tone="info"><span class="icon-host" data-icon="clock"></span><span data-i18n="chat.live"></span></p>
+        <p class="alert small" data-tone="info" id="chat-source" role="status"></p>
+        <p class="muted" id="chat-empty" data-i18n="chat.empty"></p>
+        <ul class="chat" id="chat-feed" role="log" tabindex="0" data-i18n-aria="nav.chat"></ul>
+      </article>
+      <article class="card">
+        <h2 data-i18n="chat.appearance"></h2>
+        <div class="row">
+          <label class="field"><span class="label" data-i18n="chat.fontSize"></span><input id="chat-font" type="number" min="10" max="32"></label>
+          <label class="field"><span class="label" data-i18n="chat.history"></span><input id="chat-history" type="number" min="20" max="2000"></label>
+          <label class="check"><input id="chat-compact" type="checkbox"> <span data-i18n="chat.compact"></span></label>
+        </div>
+        <div class="row" id="chat-colors"></div>
+        <h3 data-i18n="chat.sources"></h3>
+        <p class="muted small" data-i18n="chat.sourcesHelp"></p>
+        <ul class="rows small" id="chat-sources"></ul>
       </article>
     </section>
 
@@ -725,6 +887,7 @@
         <span class="help" data-i18n="platform.hint"></span>
       </div>
       <label class="check"><input id="p-enabled" type="checkbox" checked> <span data-i18n="platform.enabled"></span></label>
+      <label class="check" id="p-vertical-row" hidden><input id="p-vertical" type="checkbox"> <span data-i18n="vertical.destination"></span></label>
       <p class="alert" data-tone="bad" id="p-error" role="alert" hidden></p>
       <div class="row">
         <span class="spacer"></span>
@@ -734,6 +897,47 @@
     </form>
   </dialog>
 
+  <dialog id="integration-dialog" aria-labelledby="integration-title">
+    <form class="stack" id="integration-form" method="dialog">
+      <h2 id="integration-title" data-i18n="integrations.addTitle"></h2>
+      <label class="field"><span class="label" data-i18n="integrations.name"></span>
+        <input id="integration-name" maxlength="64" required autocomplete="off"></label>
+      <label class="field"><span class="label" data-i18n="integrations.type"></span>
+        <select id="integration-type"></select></label>
+      <fieldset class="stack"><legend data-i18n="integrations.permissions"></legend>
+        <div id="integration-scopes" class="stack"></div></fieldset>
+      <p class="alert" data-tone="warn" id="integration-warn" hidden data-i18n="integrations.sensitiveWarn"></p>
+      <p class="alert" data-tone="bad" id="integration-error" role="alert" hidden></p>
+      <div class="row">
+        <span class="spacer"></span>
+        <button type="button" id="integration-cancel" data-i18n="action.cancel"></button>
+        <button type="submit" class="primary" data-i18n="integrations.authorize"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="credential-dialog" aria-labelledby="credential-title">
+    <div class="stack">
+      <h2 id="credential-title" data-i18n="integrations.credentialTitle"></h2>
+      <p data-i18n="integrations.credentialText"></p>
+      <input id="credential-value" readonly aria-labelledby="credential-title">
+      <div class="row">
+        <button type="button" id="credential-copy"><span data-i18n="action.copy"></span></button>
+        <span class="spacer"></span>
+        <button type="button" class="primary" id="credential-close" data-i18n="action.done"></button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="name-dialog" aria-labelledby="name-title">
+    <form class="stack" id="name-form" method="dialog">
+      <h2 id="name-title"></h2>
+      <label class="field"><span class="label" data-i18n="integrations.name"></span><input id="name-value" required maxlength="40" autocomplete="off"></label>
+      <div class="row">
+        <span class="spacer"></span>
+        <button type="button" id="name-cancel" data-i18n="action.cancel"></button>
+        <button type="submit" class="primary" data-i18n="action.save"></button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-text">
     <p id="confirm-text"></p>
     <form method="dialog" class="row">

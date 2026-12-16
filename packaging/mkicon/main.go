@@ -12,6 +12,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/desktop"
 )
@@ -21,7 +23,18 @@ var sizes = []int{16, 20, 24, 32, 40, 48, 64, 256}
 
 func main() {
 	dir := flag.String("dir", ".", "output directory")
+	only := flag.String("sizes", "", "comma separated sizes, to write only those PNG files")
 	flag.Parse()
+	if *only != "" {
+		sizes = nil
+		for _, v := range strings.Split(*only, ",") {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				log.Fatal(err)
+			}
+			sizes = append(sizes, n)
+		}
+	}
 
 	accent := color.RGBA{R: 84, G: 87, B: 230, A: 255}
 	var images [][]byte
@@ -34,6 +47,9 @@ func main() {
 			log.Fatal(err)
 		}
 		images = append(images, data)
+	}
+	if *only != "" {
+		return // larger sizes do not fit the icon format
 	}
 	if err := os.WriteFile(filepath.Join(*dir, "icon.ico"), ico(images), 0o644); err != nil {
 		log.Fatal(err)

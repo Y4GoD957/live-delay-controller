@@ -192,8 +192,13 @@ function renderShell() {
 
   const warning = delay.warning ? t(delay.warning) : "";
   const held = status.outputsHeld && !outputsRunning && ingest.publishing ? t("banner.held") : "";
-  const message = actionError ? t("error.command") + " " + actionError : warning || ingest.lastError || held;
-  $("banner").dataset.tone = actionError || warning || ingest.lastError ? "bad" : "warn";
+  // video leaving OBS around this application is not delayed or protected
+  const others = status.obs.otherOutputs || [];
+  // with a vertical input, an output may well be feeding it: say what is unknown
+  const bypass = others.length ? fill(status.vertical ? "banner.bypassVertical" : "banner.bypass",
+    { names: others.join(", "), server: status.vertical && status.vertical.server }) : "";
+  const message = actionError ? t("error.command") + " " + actionError : bypass || warning || ingest.lastError || held;
+  $("banner").dataset.tone = actionError || bypass || warning || ingest.lastError ? "bad" : "warn";
   text("banner", message);
   $("banner").hidden = !message;
 }
@@ -213,8 +218,9 @@ let polling = false;
 async function refresh() {
   try {
     if (!settings) await loadPreferences();
-    status = await request("GET", "status");
+    status = await request("GET", "window/status");
     sample(status);
+    followWindowCommand(status).catch(() => {});
     renderShell();
     renderShared(status);
     const page = PAGES[currentPage];
@@ -247,5 +253,6 @@ async function loadPreferences() {
   language = settings.interface.language;
   applyTheme(settings.interface.theme);
   translate();
+  if (typeof applyColors === "function") applyColors();
   if (currentPage) $("page-title").textContent = t("nav." + currentPage);
 }

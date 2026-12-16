@@ -26,6 +26,8 @@ type server struct {
 	control *control.Controller
 	token   string
 	extras  Extras
+	grants  *Grants
+	pairs   pairings
 }
 
 // Autostart turns starting with the operating system on and off.
@@ -45,11 +47,22 @@ type Extras struct {
 	// FindOBS returns where OBS Studio is installed, or "".
 	FindOBS   func() string
 	Autostart Autostart
-	Updates   *update.Updater
-	Diagnose  func() Diagnosis
+	// StreamDeck installs the bundled plugin; nil where there is none.
+	StreamDeck StreamDeck
+	Updates    *update.Updater
+	Diagnose   func() Diagnosis
+	// Grants holds the credentials of integrations. Left empty, there are none.
+	Grants *Grants
 	// Profiling serves Go profiles under /debug/pprof, behind the token. For
 	// development; off unless asked for.
 	Profiling bool
+}
+
+// StreamDeck is the plugin that ships with the application.
+type StreamDeck interface {
+	Bundled() bool
+	SoftwareInstalled() bool
+	Install() error
 }
 
 // Diagnosis is the result of the checks and a report safe to share.
@@ -61,10 +74,19 @@ type Diagnosis struct {
 // Handler serves the API and, if ui is not nil, the static interface.
 // Every /api route except health requires the bearer token.
 func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.Handler {
-	s := &server{control: c, token: token, extras: extras}
+	if extras.Grants == nil {
+		extras.Grants = &Grants{}
+	}
+	s := &server{control: c, token: token, extras: extras, grants: extras.Grants}
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/status", s.get(func() any { return c.Status() }))
+	api.HandleFunc("GET /api/window/status", s.get(func() any {
+		// the window's own poll: the only reader that is handed a command
+		st := c.Status()
+		st.Window = c.TakeWindowCommand()
+		return st
+	}))
 	api.HandleFunc("GET /api/delay", s.get(func() any { return c.Delay() }))
 	api.HandleFunc("GET /api/buffer/status", s.get(func() any { return c.Buffer() }))
 	api.HandleFunc("GET /api/platforms", s.get(func() any { return c.PlatformStatuses() }))
@@ -76,6 +98,20 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/protection/enable", s.protect)
 	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
 	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
+	api.HandleFunc("GET /api/commands", s.get(func() any {
+		return map[string]any{"version": control.CommandsVersion, "commands": c.Commands()}
+	}))
+	api.HandleFunc("POST /api/commands/{id}", s.runCommand)
+	api.HandleFunc("GET /api/integrations", s.listIntegrations)
+	api.HandleFunc("POST /api/integrations", s.createIntegration)
+	api.HandleFunc("POST /api/integrations/{id}/rotate", s.rotateIntegration)
+	api.HandleFunc("DELETE /api/integrations/{id}", s.revokeIntegration)
+	s.customRoutes(api)
+	api.HandleFunc("GET /api/pairing", s.listPairings)
+	api.HandleFunc("POST /api/pairing/{id}/approve", s.approvePairing)
+	api.HandleFunc("DELETE /api/pairing/{id}", s.refusePairing)
+	api.HandleFunc("POST /api/window/command", s.windowCommand)
+	api.HandleFunc("POST /api/window/ack", s.windowAck)
 	api.HandleFunc("POST /api/app/quit", func(w http.ResponseWriter, _ *http.Request) {
 		if extras.Quit == nil {
 			writeError(w, http.StatusBadRequest, "quitting is not supported here")
@@ -96,6 +132,7 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
 	api.HandleFunc("GET /api/hotkeys/test", s.get(func() any { return c.HotkeyTest() }))
 	api.HandleFunc("PUT /api/hotkeys/test", s.setHotkeyTest)
+	api.HandleFunc("PUT /api/hotkeys/capture", s.setHotkeyCapture)
 	api.HandleFunc("GET /api/about", s.get(func() any { return map[string]string{"version": extras.Version} }))
 	s.updateRoutes(api)
 	if extras.Diagnose != nil {
@@ -112,6 +149,10 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/autostart", s.autostart)
 	api.HandleFunc("PUT /api/autostart", s.setAutostart)
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
+	api.HandleFunc("GET /api/streamdeck", s.streamDeck)
+	api.HandleFunc("POST /api/streamdeck/install", s.installStreamDeck)
+	api.HandleFunc("GET /api/streamerbot", s.get(func() any { return c.Streamerbot() }))
+	api.HandleFunc("PUT /api/streamerbot", s.setStreamerbot)
 	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
 	api.HandleFunc("PUT /api/obs", s.setOBS)
 	api.HandleFunc("GET /api/obs/install", s.get(func() any {
@@ -130,6 +171,10 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.get(func() any { return map[string]string{"status": "ok"} }))
+	// asking to pair needs no credential: it grants nothing until the user
+	// approves it in the window
+	mux.HandleFunc("POST /api/pair", s.requestPairing)
+	mux.HandleFunc("GET /api/pair/{id}", s.collectPairing)
 	mux.Handle("/api/", s.authenticated(api))
 	if extras.Profiling {
 		mux.Handle("/debug/pprof/", s.authenticated(profiles()))
@@ -168,11 +213,17 @@ func secured(next http.Handler) http.Handler {
 func (s *server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 {
-			writeError(w, http.StatusUnauthorized, "missing or invalid token")
+		if ok && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 {
+			next.ServeHTTP(w, r) // the interface's own credential
 			return
 		}
-		next.ServeHTTP(w, r)
+		if ok {
+			if g := s.grants.find(token); g != nil {
+				s.scoped(w, r, g, next)
+				return
+			}
+		}
+		writeError(w, http.StatusUnauthorized, "missing or invalid token")
 	})
 }
 
@@ -189,6 +240,14 @@ func writeError(w http.ResponseWriter, status int, message string) {
 
 func fail(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, control.ErrForbidden):
+		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, control.ErrNoWindow):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, control.ErrWindowUnconfirmed):
+		writeError(w, http.StatusGatewayTimeout, err.Error())
+	case errors.Is(err, control.ErrShuttingDown):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, control.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, output.ErrNotFound):
@@ -307,14 +366,69 @@ func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
 	settings := s.control.Settings() // omitted fields keep their value
+	// decoding into the current lists would leave fields of their elements, such
+	// as a confirmation, behind in the new ones
+	current := settings
+	settings.Hotkeys, settings.PresetList, settings.Presets, settings.Themes, settings.Chat.Colors = nil, nil, nil, nil, nil
 	if !decode(w, r, &settings) {
 		return
+	}
+	if settings.Hotkeys == nil {
+		settings.Hotkeys = current.Hotkeys
+	}
+	if settings.PresetList == nil && settings.Presets == nil {
+		settings.PresetList = current.PresetList
+	}
+	if settings.Presets == nil {
+		settings.Presets = current.Presets
+	}
+	if settings.Themes == nil {
+		settings.Themes = current.Themes
+	}
+	if settings.Chat.Colors == nil {
+		settings.Chat.Colors = current.Chat.Colors
 	}
 	if err := s.control.SetSettings(settings); err != nil {
 		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.control.Settings())
+}
+
+func (s *server) streamDeck(w http.ResponseWriter, _ *http.Request) {
+	d := s.extras.StreamDeck
+	writeJSON(w, http.StatusOK, map[string]bool{
+		"bundled": d != nil && d.Bundled(), "softwareInstalled": d != nil && d.SoftwareInstalled(),
+	})
+}
+
+func (s *server) installStreamDeck(w http.ResponseWriter, _ *http.Request) {
+	if s.extras.StreamDeck == nil {
+		writeError(w, http.StatusNotFound, "the plugin is not available here")
+		return
+	}
+	if err := s.extras.StreamDeck.Install(); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) setStreamerbot(w http.ResponseWriter, r *http.Request) {
+	settings := s.control.Streamerbot() // omitted fields keep their value
+	scopes := settings.Scopes
+	settings.Scopes = nil // decoding must not write into the stored slice
+	if !decode(w, r, &settings) {
+		return
+	}
+	if settings.Scopes == nil {
+		settings.Scopes = scopes
+	}
+	if err := s.control.SetStreamerbot(settings); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.control.Streamerbot())
 }
 
 func (s *server) setOBS(w http.ResponseWriter, r *http.Request) {
@@ -345,6 +459,17 @@ func (s *server) autostart(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, autostartBody{Supported: true, Enabled: enabled})
+}
+
+func (s *server) setHotkeyCapture(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Capturing bool `json:"capturing"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	s.control.SetHotkeyCapture(body.Capturing)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) setHotkeyTest(w http.ResponseWriter, r *http.Request) {

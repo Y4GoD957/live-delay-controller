@@ -29,6 +29,8 @@ type fixture struct {
 	handler http.Handler
 	path    string
 	store   *secrets.Memory
+	control *control.Controller
+	grants  *Grants
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -46,7 +48,8 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, handler: Handler(c, token, nil, Extras{}), path: path, store: store}
+	grants := &Grants{}
+	return &fixture{t: t, handler: Handler(c, token, nil, Extras{Grants: grants}), path: path, store: store, control: c, grants: grants}
 }
 
 func (f *fixture) do(method, path, body, auth string) (int, string) {
@@ -252,4 +255,38 @@ func TestDefaultPreferencesCanBeSavedAgain(t *testing.T) {
 	}
 	f.expect(200, "PUT", "/api/settings", string(body.Settings))
 	f.expect(200, "PUT", "/api/transition", string(body.Transition))
+}
+
+func TestWindowCommandWithoutAWindow(t *testing.T) {
+	f := newFixture(t)
+	f.expect(http.StatusConflict, "POST", "/api/window/command", `{"action":"navigate","page":"settings"}`)
+	f.expect(http.StatusBadRequest, "POST", "/api/window/command", `{"action":"navigate","page":"../x"}`)
+	f.expect(http.StatusOK, "POST", "/api/window/ack", `{"id":99}`) // late: harmless
+	if code, _ := f.do("POST", "/api/window/command", `{"action":"compact","mode":"on"}`, ""); code != http.StatusUnauthorized {
+		t.Errorf("without a token: got %d, want 401", code)
+	}
+}
+
+func TestCommandCatalogOverTheAPI(t *testing.T) {
+	f := newFixture(t)
+	body := f.expect(http.StatusOK, "GET", "/api/commands", "")
+	for _, id := range []string{"delay.set", "protection.enable", "window.navigate"} {
+		if !strings.Contains(body, `"`+id+`"`) {
+			t.Errorf("catalog lacks %s: %s", id, body)
+		}
+	}
+	f.expect(http.StatusBadRequest, "POST", "/api/commands/nothing", "")
+	f.expect(http.StatusBadRequest, "POST", "/api/commands/delay.set", `{"seconds":-5}`)
+	f.expect(http.StatusBadRequest, "POST", "/api/commands/delay.toggle", `{"extra":1}`)
+	if code, _ := f.do("POST", "/api/commands/delay.toggle", "", ""); code != http.StatusUnauthorized {
+		t.Errorf("without a token: got %d, want 401", code)
+	}
+}
+
+func TestTokenDoesNotGrantProtectionRemoval(t *testing.T) {
+	f := newFixture(t)
+	for _, id := range []string{"protection.disable", "protection.toggle", "delay.live"} {
+		f.expect(http.StatusForbidden, "POST", "/api/commands/"+id, "")
+	}
+	f.expect(http.StatusOK, "POST", "/api/commands/delay.toggle", "") // ordinary commands still work
 }

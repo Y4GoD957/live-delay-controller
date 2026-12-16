@@ -105,6 +105,25 @@ func (c *Controller) Import(b Backup) (Imported, error) {
 	next.Transition.LogoPath, next.Transition.ImagePath, next.Transition.AudioPath =
 		c.cfg.Transition.LogoPath, c.cfg.Transition.ImagePath, c.cfg.Transition.AudioPath
 	next.OBS = b.OBS
+	// a file must not grant what only the user may: shortcuts that remove
+	// protection have to be confirmed again on this computer
+	if len(b.Settings.HotkeyProfiles) > 0 {
+		next.HotkeyProfiles = slices.Clone(b.Settings.HotkeyProfiles)
+		next.ActiveHotkeyProfile = b.Settings.ActiveHotkeyProfile
+	}
+	next.Hotkeys = slices.Clone(next.Hotkeys)
+	for i := range next.Hotkeys {
+		next.Hotkeys[i].Confirmed = false
+	}
+	next.HotkeyProfiles = slices.Clone(next.HotkeyProfiles)
+	for p := range next.HotkeyProfiles {
+		keys := slices.Clone(next.HotkeyProfiles[p].Hotkeys)
+		for i := range keys {
+			keys[i].Confirmed = false
+		}
+		next.HotkeyProfiles[p].Hotkeys = keys
+	}
+	next.Normalize()
 
 	next.Platforms = slices.Clone(c.cfg.Platforms)
 	var changed []config.Platform
@@ -162,6 +181,7 @@ func (c *Controller) Import(b Backup) (Imported, error) {
 	}
 	previous := c.cfg
 	c.cfg = next
+	c.chat.Configure(next.Chat.Enabled, next.Chat.History)
 
 	c.pipeline.Engine.SetCover(app.SlateCover(style, c.pipeline.Logger), next.Transition.Startup)
 	if !slices.Equal(previous.Hotkeys, next.Hotkeys) && c.applyHotkeys != nil {

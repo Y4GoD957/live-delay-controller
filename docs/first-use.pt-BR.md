@@ -106,8 +106,9 @@ transmissão* no OBS já envia para os destinos ativados.
 ## 9. Ajustar os delays
 
 Em *Configurações* > *Transmissão*: delay padrão (30 s), delay da proteção
-(120 s) e os botões de delay. O **delay máximo** (300 s) fica em *Buffer* e vale
-na próxima inicialização; aumente-o para usar o botão de 600 s.
+(120 s) e os botões de delay. O **delay máximo** (300 s) fica em *Buffer*, limita
+o delay comum e o da proteção e vale na próxima inicialização; aumente-o antes de
+criar delays maiores.
 
 ![Configurações](images/after/settings.png)
 

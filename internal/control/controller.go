@@ -10,18 +10,22 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"net"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/app"
+	"github.com/Y4GoD957/live-delay-controller/internal/chat"
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
 	"github.com/Y4GoD957/live-delay-controller/internal/obs"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
+	"github.com/Y4GoD957/live-delay-controller/internal/streamerbot"
 	"github.com/Y4GoD957/live-delay-controller/internal/sysstats"
 )
 
@@ -35,6 +39,7 @@ type PlatformInput struct {
 	URL       string `json:"url"`
 	StreamKey string `json:"streamKey"`
 	Enabled   bool   `json:"enabled"`
+	Vertical  *bool  `json:"vertical,omitempty"` // omitted keeps what it was
 }
 
 // Controller owns the settings and drives the pipeline.
@@ -43,6 +48,13 @@ type Controller struct {
 	secrets  secrets.Store
 	path     string
 	started  time.Time
+	window   windowChannel
+	commands commandSet
+	chat     *chat.Hub
+
+	bot         *streamerbot.Client
+	botRevision string
+	botRecent   []time.Time
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
 	applyHotkeys   func([]config.Hotkey) []string
@@ -61,6 +73,8 @@ type Controller struct {
 
 	testMu sync.Mutex
 	test   hotkeyTest
+	// capture is until when the user is recording a shortcut
+	capture time.Time
 }
 
 type rates struct {
@@ -78,6 +92,10 @@ type rates struct {
 // New loads the stored destinations into the pipeline. A platform whose stream
 // key is missing is loaded with an empty key.
 func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (*Controller, error) {
+	cfg.Normalize()
+	if cfg.Chat.History == 0 {
+		cfg.Chat = config.DefaultChat()
+	}
 	c := &Controller{
 		pipeline: p,
 		secrets:  store,
@@ -87,6 +105,12 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 		last:     time.Duration(cfg.DefaultDelaySeconds) * time.Second,
 	}
 	c.obs = obs.New(c.sceneChanged, p.Logger)
+	c.chat = chat.New(config.ChatPlatforms)
+	c.chat.Configure(cfg.Chat.Enabled, cfg.Chat.History)
+	c.bot = c.newStreamerbot()
+	if err := c.connectStreamerbot(); err != nil {
+		return nil, err
+	}
 	if err := c.connectOBS(); err != nil {
 		return nil, err
 	}
@@ -103,7 +127,7 @@ func New(p *app.Pipeline, cfg config.Config, path string, store secrets.Store) (
 }
 
 func destination(p config.Platform, key string) output.Destination {
-	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled}
+	return output.Destination{ID: p.ID, Name: p.Name, URL: p.URL, StreamKey: key, Enabled: p.Enabled, Vertical: p.Vertical}
 }
 
 // SetDelay requests a delay; zero returns to live.
@@ -147,7 +171,23 @@ func (c *Controller) Protect(d time.Duration) error {
 	return c.protect(d)
 }
 
+// protectKeeping is Protect for an unattended caller without the permission to
+// weaken protection: it arms or raises it, never lowers it.
+func (c *Controller) protectKeeping(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.protectWith(d, c.pipeline.Engine.ProtectKeeping); err != nil {
+		return err
+	}
+	c.armedByScene = false
+	return nil
+}
+
 func (c *Controller) protect(d time.Duration) error {
+	return c.protectWith(d, c.pipeline.Engine.Protect)
+}
+
+func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.Time) error) error {
 	status := c.pipeline.Engine.Status(time.Now())
 	if d == 0 {
 		d = status.Requested
@@ -159,10 +199,11 @@ func (c *Controller) protect(d time.Duration) error {
 		return fmt.Errorf("%w: delay out of range (maximum %v)", ErrInvalid, c.pipeline.Engine.MaxDelay())
 	}
 	// anything queued but unsent may be younger than the new delay
-	if status.Applied < d && !status.Covering {
-		c.pipeline.Outputs.Flush()
-	}
-	if err := c.pipeline.Engine.Protect(d, time.Now()); err != nil {
+	c.pipeline.FlushUnsentYounger(d, time.Now())
+	if err := arm(d, time.Now()); err != nil {
+		if errors.Is(err, delay.ErrWouldWeaken) {
+			return fmt.Errorf("%w: %v", ErrForbidden, err)
+		}
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	c.last = d
@@ -238,11 +279,6 @@ func (c *Controller) TransitionPreview(t config.Transition) ([]byte, error) {
 func (c *Controller) Step(direction int) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.step(direction, c.setDelay)
-}
-
-// step is Step with the lock held, applying the choice with set.
-func (c *Controller) step(direction int, set func(time.Duration) error) error {
 
 	status := c.pipeline.Engine.Status(time.Now())
 	next := time.Duration(-1)
@@ -258,9 +294,9 @@ func (c *Controller) step(direction int, set func(time.Duration) error) error {
 	}
 	switch {
 	case next >= 0:
-		return set(next)
+		return c.setDelay(next)
 	case direction < 0 && status.Protection == delay.ProtectionDisabled:
-		return set(0)
+		return c.setDelay(0)
 	}
 	return nil
 }
@@ -356,6 +392,11 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	}
 
 	p := config.Platform{ID: id, Name: strings.TrimSpace(in.Name), URL: strings.TrimSpace(in.URL), Enabled: in.Enabled}
+	if in.Vertical != nil {
+		p.Vertical = *in.Vertical
+	} else if !create {
+		p.Vertical = c.cfg.Platforms[i].Vertical
+	}
 	key := strings.TrimSpace(in.StreamKey)
 	if key == "" && !create {
 		stored, err := c.secrets.Get(id)
@@ -368,6 +409,14 @@ func (c *Controller) save(id string, in PlatformInput, create bool) (config.Plat
 	dest := destination(p, key)
 	if err := dest.Validate(); err != nil {
 		return config.Platform{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+
+	if pointsAt(p.URL, c.cfg.IngestAddress) || c.cfg.Vertical.Enabled && pointsAt(p.URL, c.cfg.Vertical.Address) {
+		return config.Platform{}, fmt.Errorf("%w: this destination is the application's own ingest, which would loop the stream", ErrInvalid)
+	}
+	if other := c.publishingTo(p, key); other != "" {
+		return config.Platform{}, fmt.Errorf("%w: %q already sends to this server with this stream key; a platform takes one video at a time",
+			ErrInvalid, other)
 	}
 
 	next := c.cfg
@@ -456,4 +505,55 @@ func (c *Controller) sample(now time.Time) {
 	}
 	c.stats.at, c.stats.cpu, c.stats.ingestIn, c.stats.memory = now, cpu, in, memory
 	c.stats.runtime = rt
+}
+
+// publishingTo names another enabled destination that would publish the same
+// stream as p, or "". Two publishers of one stream make the platform drop one of
+// them again and again, whichever video each sends.
+func (c *Controller) publishingTo(p config.Platform, key string) string {
+	if !p.Enabled || key == "" {
+		return ""
+	}
+	at := streamAddress(p.URL)
+	for _, o := range c.cfg.Platforms {
+		if o.ID == p.ID || !o.Enabled || streamAddress(o.URL) != at {
+			continue
+		}
+		if stored, err := c.secrets.Get(o.ID); err == nil && stored == key {
+			return o.Name
+		}
+	}
+	return ""
+}
+
+// streamAddress writes the ways of spelling one server alike.
+func streamAddress(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return address
+	}
+	port := u.Port()
+	if port == "" {
+		port = "1935"
+		if u.Scheme == "rtmps" {
+			port = "443"
+		}
+	}
+	return strings.ToLower(u.Scheme+"://"+net.JoinHostPort(u.Hostname(), port)) + strings.TrimRight(u.Path, "/")
+}
+
+// pointsAt reports whether a destination URL is the local address given.
+func pointsAt(destination, address string) bool {
+	u, err := url.Parse(destination)
+	_, port, errAddress := net.SplitHostPort(address)
+	if err != nil || errAddress != nil {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	local := strings.EqualFold(u.Hostname(), "localhost") || ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
+	at := u.Port()
+	if at == "" && u.Scheme == "rtmp" {
+		at = "1935"
+	}
+	return local && at == port
 }

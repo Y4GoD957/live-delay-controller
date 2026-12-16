@@ -21,6 +21,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - name: Check formatting
         shell: bash
         run: test -z "$(gofmt -l .)"
@@ -33,6 +36,12 @@ jobs:
         run: choco install ffmpeg --no-progress -y
       - name: End-to-end streaming tests
         run: go test -v -count=1 -timeout 10m ./tests/e2e
+      - name: Stream Deck plugin against the application (simulated events)
+        shell: bash
+        working-directory: plugins/streamdeck
+        run: npm ci --no-fund && npm test && npm audit --omit=dev
+      - name: Streamer.bot snippets against the application
+        run: go test -count=1 -run Streamerbot ./tests/ui
       - name: Soak tool smoke run and safe cancellation
         shell: pwsh
         run: |

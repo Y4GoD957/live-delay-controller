@@ -5,6 +5,49 @@ All notable changes are recorded here, following
 
 ## [Unreleased]
 
+Planned as 0.1.0-alpha.6. The integrations have been tested with simulations
+only, not with the Stream Deck software, Streamer.bot, Aitum Multistream or a
+chat platform.
+
+### Changed
+
+- Shortcuts that remove protection, including *return to live* while protection
+  holds and *toggle protection* (Ctrl+Alt+F11 by default), now need *may remove
+  protection* ticked in the shortcut settings. Without it, *toggle protection*
+  only arms. A settings file you import never carries the tick, and the command
+  API refuses commands that can remove protection (403).
+
+### Added
+
+- Named delay presets: create, rename, reorder, duplicate, choose a default and
+  an increase/decrease step.
+- Shortcut profiles, application-only shortcuts, preset shortcuts and more
+  actions, including only arming or only leaving protection, and opening pages,
+  compact mode, always on top, and showing or hiding the window.
+- *Appearance*: color themes with preview, contrast warnings, import and export.
+- Always on top in any window mode, remembered.
+- *Settings > Integrations*: authorize, replace and revoke the credentials of
+  control surfaces and tools, each with chosen permissions; pairing approved in
+  the window; a command catalog and a state endpoint.
+- Stream Deck plugin, installed from Settings: keys with icons, editable text and
+  the real state, a preset dial, and a notice on a key whose preset was deleted.
+- Streamer.bot connection over its WebSocket server: chat, commands from action
+  names within chosen permissions, and state changes, plus C# snippets.
+- A read-only unified chat fed by those tools, with filters, colors and a
+  separate window. It does not connect to any platform by itself.
+- Optional second video input for a vertical canvas (off by default). Delay and
+  protection apply to both videos; each destination chooses which it takes, and
+  *Diagnostics* checks the input.
+- A warning when OBS streams through another output or to another place, which
+  the delay and protection do not cover.
+
+### Fixed
+
+- A destination that is the application's own ingest is refused.
+- Two enabled destinations with the same server and stream key are refused: the
+  platform would drop one of them over and over.
+- The default 600 s preset exceeded the default 300 s maximum.
+
 ## [0.1.0-alpha.5] - 2026-12-15
 
 Reliability release: fixes only. Still experimental; no real platform has been

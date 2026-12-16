@@ -3,6 +3,7 @@ package control
 import (
 	"encoding/json"
 	"errors"
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"os"
 	"strings"
 	"testing"
@@ -99,5 +100,30 @@ func TestImportRefusesWhatItCannotUse(t *testing.T) {
 	}
 	if _, err := c.Import(good); !errors.Is(err, ErrBusy) {
 		t.Errorf("while protected: %v", err)
+	}
+}
+
+// A file cannot confirm a shortcut that removes protection: only the user can,
+// on this computer.
+func TestImportDoesNotConfirmShortcuts(t *testing.T) {
+	c, _, _ := newController(t)
+	if _, err := c.AddPlatform(PlatformInput{Name: "x", URL: "rtmp://x.invalid/app", StreamKey: "k", Enabled: true}); err != nil { // writes the settings file
+		t.Fatal(err)
+	}
+	b, err := c.Export()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Settings.Hotkeys = []config.Hotkey{{Keys: "Ctrl+Alt+F8", Action: "protectOff", Confirmed: true}}
+	if _, err := c.Import(b); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range c.Settings().Hotkeys {
+		if h.Confirmed {
+			t.Errorf("%s was confirmed by an import", h.Keys)
+		}
+	}
+	if len(c.Settings().Hotkeys) != 1 {
+		t.Errorf("the shortcut was dropped: %+v", c.Settings().Hotkeys)
 	}
 }

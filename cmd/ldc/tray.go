@@ -128,6 +128,13 @@ func (t *tray) do(name string, action func() error) func() {
 	}
 }
 
+// keeping runs a delay command that must not weaken protection: the menu asks
+// for no confirmation. "Return to live" and unticking protection say what they
+// do and stay direct.
+func (t *tray) keeping(id string, args control.Args) func() error {
+	return func() error { return t.controller.ExecuteAllowing(id, args, false) }
+}
+
 // open shows the window. page applies only when the window is not open yet.
 func (t *tray) open(page string) func() {
 	return t.do("open", func() error { return openWindow(t.configPath, page) })
@@ -157,7 +164,7 @@ func (t *tray) menu() []desktop.MenuItem {
 			Checked: d.RequestedSeconds == float64(seconds),
 			// below what protection holds would need a confirmation
 			Disabled: float64(seconds) > d.MaxSeconds || c.Protected() && float64(seconds) < d.RequestedSeconds,
-			Action:   t.do("preset", func() error { return c.SetDelayKeeping(time.Duration(seconds) * time.Second) }),
+			Action:   t.do("preset", t.keeping("delay.set", control.Args{"seconds": float64(seconds)})),
 		})
 	}
 
@@ -165,9 +172,9 @@ func (t *tray) menu() []desktop.MenuItem {
 		{Label: t.text("open"), Default: true, Action: t.open("")},
 		{Label: status[len(appName)+1:], Disabled: true},
 		{},
-		{Label: t.text("enable"), Action: t.do("enable", func() error { return c.EnableKeeping(0) })},
+		{Label: t.text("enable"), Action: t.do("enable", t.keeping("delay.enable", nil))},
 		{Label: t.text("disable"), Action: t.do("disable", c.Disable)},
-		{Label: t.text("toggle"), Action: t.do("toggle", c.ToggleKeeping)},
+		{Label: t.text("toggle"), Action: t.do("toggle", t.keeping("delay.toggle", nil))},
 		{Label: t.text("presets"), Submenu: presets},
 		{Label: t.text("protect"), Checked: c.Protected(), Action: t.do("protect", c.ToggleProtection)},
 		{},

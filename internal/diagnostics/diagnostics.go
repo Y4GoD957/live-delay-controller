@@ -34,6 +34,7 @@ type Destination struct {
 	HasKey    bool
 	State     string
 	LastError string
+	Vertical  bool // takes the second video
 }
 
 // Facts is everything the checks are made from.
@@ -43,11 +44,20 @@ type Facts struct {
 	OBSFound, OBSWebSocketEnabled, OBSConnected bool
 	OBSVersion, OBSError                        string
 	OBSStreamDelay                              bool
+	// OBSStreaming is OBS's own streaming; OBSOtherOutputs are the further
+	// outputs that send around this application.
+	OBSStreaming    bool
+	OBSOtherOutputs []string
 
 	Publishing      bool
 	IngestAddress   string
 	IngestError     string
 	KeyframeSeconds float64
+
+	// VerticalServer is where the second video is sent, "" when that input is off.
+	VerticalServer     string
+	VerticalPublishing bool
+	VerticalError      string
 
 	BufferByteLimited bool
 	BufferMaxBytes    uint64
@@ -99,6 +109,13 @@ func Run(f Facts) []Check {
 	if f.OBSConnected && f.OBSStreamDelay {
 		add("obsDelay", Warning, "on")
 	}
+	switch {
+	case !f.OBSConnected:
+	case len(f.OBSOtherOutputs) > 0:
+		add("obsOutputs", Problem, "bypass", "names", strings.Join(f.OBSOtherOutputs, ", "))
+	case f.OBSStreaming && !f.Publishing:
+		add("obsOutputs", Problem, "elsewhere")
+	}
 
 	add("port", OK, "listening", "address", f.IngestAddress)
 	switch {
@@ -116,6 +133,27 @@ func Run(f Facts) []Check {
 		} else {
 			add("keyframes", OK, "good", "seconds", seconds)
 		}
+	}
+
+	vertical := 0
+	for _, d := range f.Destinations {
+		if d.Enabled && d.Vertical {
+			vertical++
+		}
+	}
+	switch {
+	case f.VerticalServer == "":
+		if vertical > 0 {
+			add("vertical", Warning, "off", "count", fmt.Sprint(vertical))
+		}
+	case f.VerticalError != "" && !f.VerticalPublishing:
+		add("vertical", Problem, "rejected", "error", f.VerticalError)
+	case vertical == 0:
+		add("vertical", Warning, "unused")
+	case f.VerticalPublishing:
+		add("vertical", OK, "receiving")
+	default:
+		add("vertical", Info, "waiting", "address", f.VerticalServer)
 	}
 
 	if f.BufferByteLimited {

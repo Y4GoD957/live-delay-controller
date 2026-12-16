@@ -83,6 +83,8 @@ type harness struct {
 	pipeline *app.Pipeline
 	source   *source
 	rtmpURL  string
+	// verticalURL is where the second video is published, with two lanes
+	verticalURL string
 }
 
 func newHarness(t *testing.T, options ...func(*app.Options)) *harness {
@@ -110,9 +112,17 @@ func newHarness(t *testing.T, options ...func(*app.Options)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var second net.Listener
+	verticalURL := ""
+	if opts.Second {
+		if second, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+			t.Fatal(err)
+		}
+		verticalURL = "rtmp://" + second.Addr().String() + "/live/vertical"
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- pipeline.Run(ctx, ln) }()
+	go func() { done <- pipeline.RunLanes(ctx, ln, second) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -120,20 +130,30 @@ func newHarness(t *testing.T, options ...func(*app.Options)) *harness {
 		}
 	})
 
-	return &harness{t: t, pipeline: pipeline, source: src, rtmpURL: "rtmp://" + ln.Addr().String() + "/live/obs"}
+	return &harness{t: t, pipeline: pipeline, source: src, rtmpURL: "rtmp://" + ln.Addr().String() + "/live/obs",
+		verticalURL: verticalURL}
 }
 
 // publish starts FFmpeg sending a test pattern with a running timer and noise
 // audio (unique frames, so content can be traced), encoded like OBS would.
 func (h *harness) publish() {
 	h.t.Helper()
-	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-re",
-		"-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30",
+	h.publishTo(h.rtmpURL, "1280x720")
+}
+
+func (h *harness) publishTo(url, size string) {
+	h.t.Helper()
+	// Paced like -re but without its initial burst of half a second: media made
+	// faster than real time is held by the engine until the clock reaches it,
+	// which showed as extra delay whenever a loaded computer put off the jump
+	// that removes it.
+	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-readrate", "1", "-readrate_initial_burst", "0.001",
+		"-f", "lavfi", "-i", "testsrc2=size="+size+":rate=30",
 		"-f", "lavfi", "-i", "anoisesrc=sample_rate=48000:amplitude=0.2",
 		"-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", "3M",
 		"-g", "60", "-keyint_min", "60", "-sc_threshold", "0", "-bf", "2",
 		"-c:a", "aac", "-b:a", "160k", "-ac", "2",
-		"-f", "flv", h.rtmpURL)
+		"-f", "flv", url)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = pipeTimeout

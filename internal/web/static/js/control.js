@@ -161,11 +161,12 @@ function renderControls(host, current) {
   }
 
   const box = role(host, "presets");
-  const shown = settings.presets.join() + language;
+  const list = settings.presetList;
+  const shown = JSON.stringify(list) + language;
   if (box.dataset.values !== shown) {
     box.dataset.values = shown;
-    box.replaceChildren(...settings.presets.map((value) => {
-      const preset = element("button", { type: "button", textContent: value + " s", onclick: () => requestDelay(value) });
+    box.replaceChildren(...list.map(({ name, seconds: value }) => {
+      const preset = element("button", { type: "button", textContent: name ? name + " · " + value + " s" : value + " s", onclick: () => requestDelay(value) });
       preset.dataset.seconds = value;
       return preset;
     }));

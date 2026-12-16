@@ -40,7 +40,7 @@ func (r Rect) fit(area Rect) Rect {
 // WindowState is what is remembered about the window.
 type WindowState struct {
 	Compact bool `json:"compact"`
-	OnTop   bool `json:"onTop"` // applies to compact mode
+	OnTop   bool `json:"onTop"` // in any mode, remembered with the window
 	Normal  Rect `json:"normal"`
 	Small   Rect `json:"small"`
 }

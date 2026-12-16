@@ -15,6 +15,7 @@ type Destination struct {
 	URL       string // rtmp(s)://host[:port]/app, without the stream key
 	StreamKey string // secret: never log or serialize
 	Enabled   bool
+	Vertical  bool // takes the second video instead of the main one
 }
 
 // Validate checks the destination without revealing the stream key.

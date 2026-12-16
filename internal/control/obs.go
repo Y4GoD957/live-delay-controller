@@ -139,7 +139,7 @@ func (c *Controller) sceneChanged(scene string) {
 
 // SecretIDs lists the credential store entries that belong to these settings.
 func SecretIDs(cfg config.Config) []string {
-	ids := []string{obsSecret}
+	ids := []string{obsSecret, streamerbotSecret}
 	for _, p := range cfg.Platforms {
 		ids = append(ids, p.ID)
 	}

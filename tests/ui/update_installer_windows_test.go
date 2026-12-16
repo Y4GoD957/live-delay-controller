@@ -17,7 +17,7 @@ func TestInstallerWaitsForTheApplicationToClose(t *testing.T) {
 		t.Skip("LDC_SETUP is not set")
 	}
 	bin := nativeBinary(t)
-	app := startWithTray(t, bin, t.TempDir(), nil, "-no-hotkeys")
+	app := startWithTray(t, bin, scratchDir(t), nil, "-no-hotkeys")
 	dir := filepath.Join(t.TempDir(), "installed")
 	silent := []string{"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS", "/DIR=" + dir}
 	installed := filepath.Join(dir, "LiveDelayController.exe")

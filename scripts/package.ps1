@@ -48,6 +48,8 @@ try {
     Copy-Item CHANGELOG.md $app
     # optional, for Stream Deck and Streamer.bot
     Copy-Item scripts\ldc-control.ps1, docs\integrations.md $app
+    New-Item -ItemType Directory -Force "$app\streamerbot" | Out-Null
+    Copy-Item plugins\streamerbot\*.cs "$app\streamerbot"
 
     # the user guide as one page that opens with a double click, pictures inside
     $guide = (ConvertFrom-Markdown -Path docs\first-use.pt-BR.md).Html
@@ -80,6 +82,26 @@ try {
     $notices.Add("`n==== Lucide icons ====`n")
     $notices.Add((Get-Content internal\web\static\lucide.LICENSE.txt -Raw))
     Set-Content "$app\THIRD_PARTY_NOTICES.txt" $notices
+
+    # the optional Stream Deck plugin: inside the application, and a download of its own
+    if (Get-Command npm -ErrorAction SilentlyContinue) {
+        Push-Location plugins\streamdeck
+        $env:LDC_VERSION = $Version
+        try {
+            npm ci --no-fund --no-audit
+            npm run pack
+        } finally {
+            Remove-Item Env:LDC_VERSION
+            Pop-Location
+        }
+        New-Item -ItemType Directory -Force "$app\streamdeck" | Out-Null
+        Copy-Item plugins\streamdeck\dist\*.streamDeckPlugin "$app\streamdeck\LiveDelayController.streamDeckPlugin"
+        Copy-Item plugins\streamdeck\dist\*.streamDeckPlugin "$dist\LiveDelayController-$Version.streamDeckPlugin"
+    } elseif ($RequireInstaller) {
+        throw 'npm was not found: the Stream Deck plugin cannot be built'
+    } else {
+        Write-Warning 'npm was not found: no Stream Deck plugin built'
+    }
 
     Compress-Archive "$app\*" "$dist\LiveDelayController-$Version-portable.zip"
 

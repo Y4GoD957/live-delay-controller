@@ -132,6 +132,7 @@ type summary struct {
 	Resyncs     uint64               `json:"bufferResyncs"`
 	Recoveries  uint64               `json:"delayRecoveries"`
 	Violations  []string             `json:"violations"`
+	Trace       *traceSummary        `json:"trace,omitempty"`
 
 	// Commit is the source revision recorded in the tested executable.
 	Commit       string   `json:"testedCommit"`

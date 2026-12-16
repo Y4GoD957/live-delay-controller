@@ -57,6 +57,7 @@ type PlatformStatus struct {
 	Name          string  `json:"name"`
 	URL           string  `json:"url"`
 	Enabled       bool    `json:"enabled"`
+	Vertical      bool    `json:"vertical,omitempty"`
 	HasStreamKey  bool    `json:"hasStreamKey"`
 	State         string  `json:"state"`
 	UptimeSeconds float64 `json:"uptimeSeconds"`
@@ -89,6 +90,25 @@ type Metrics struct {
 	Runtime             sysstats.Runtime `json:"runtime"`
 }
 
+// VerticalStatus is the second video input.
+type VerticalStatus struct {
+	Publishing bool   `json:"publishing"`
+	Server     string `json:"server"` // where the other canvas is sent
+	LastError  string `json:"lastError,omitempty"`
+}
+
+func (c *Controller) vertical() *VerticalStatus {
+	lane := c.pipeline.Second
+	if lane == nil {
+		return nil
+	}
+	c.mu.Lock()
+	server := "rtmp://" + c.cfg.Vertical.Address + "/" + c.cfg.IngestApp
+	c.mu.Unlock()
+	s := lane.Ingest.Status()
+	return &VerticalStatus{Publishing: s.Publishing, Server: server, LastError: s.LastError}
+}
+
 // Status is the complete dashboard snapshot.
 type Status struct {
 	Delay          DelayStatus      `json:"delay"`
@@ -97,8 +117,12 @@ type Status struct {
 	OutputsRunning bool             `json:"outputsRunning"`
 	OutputsHeld    bool             `json:"outputsHeld"` // stopped on purpose
 	Platforms      []PlatformStatus `json:"platforms"`
-	Metrics        Metrics          `json:"metrics"`
-	OBS            obs.Status       `json:"obs"`
+	// Vertical is the second video input, absent while it is off.
+	Vertical *VerticalStatus `json:"vertical,omitempty"`
+	Metrics  Metrics         `json:"metrics"`
+	OBS      obs.Status      `json:"obs"`
+	// Window is a command waiting for the open window (see WindowCommand).
+	Window *WindowCommand `json:"windowCommand,omitempty"`
 }
 
 // Delay returns the delay engine state.
@@ -171,6 +195,7 @@ func (c *Controller) PlatformStatuses() []PlatformStatus {
 		ps := PlatformStatus{
 			ID: p.ID, Name: p.Name, URL: p.URL, Enabled: p.Enabled,
 			HasStreamKey: c.HasStreamKey(p.ID),
+			Vertical:     p.Vertical,
 			State:        "stopped",
 		}
 		if i, ok := outputs[p.ID]; ok {
@@ -242,6 +267,7 @@ func (c *Controller) Status() Status {
 	}
 
 	return Status{
+		Vertical:       c.vertical(),
 		Delay:          c.Delay(),
 		Buffer:         c.Buffer(),
 		Ingest:         is,

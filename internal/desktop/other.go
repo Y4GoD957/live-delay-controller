@@ -68,6 +68,9 @@ func (Window) Run() error { return errUnsupported }
 // FocusWindow reports false.
 func FocusWindow(string) bool { return false }
 
+// WindowOpen reports whether the application window exists.
+func WindowOpen(string) bool { return false }
+
 // CloseWindow does nothing here.
 func CloseWindow(string) {}
 

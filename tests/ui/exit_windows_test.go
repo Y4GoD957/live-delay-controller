@@ -17,7 +17,7 @@ func TestExitClosesAWindowThatIsStillOpening(t *testing.T) {
 	bin := nativeBinary(t)
 	for _, after := range []time.Duration{0, 150 * time.Millisecond, 300 * time.Millisecond, 600 * time.Millisecond, time.Second, 2 * time.Second} {
 		t.Run(fmt.Sprint(after), func(t *testing.T) {
-			dir := t.TempDir()
+			dir := scratchDir(t)
 			a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 			writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 				"interface": map[string]any{"setupDone": true, "notifications": false}})
@@ -69,7 +69,7 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 	var dismissed, stuck int
 	for i := range attempts {
 		after := time.Duration(i%10) * 150 * time.Millisecond
-		dir := t.TempDir()
+		dir := scratchDir(t)
 		a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 		writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 			"interface": map[string]any{"setupDone": true, "notifications": false}})
@@ -96,6 +96,7 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 		postMessageW.Call(uintptr(tray), wmKeyDown, vkUp, 0)
 		time.Sleep(100 * time.Millisecond)
 		postMessageW.Call(uintptr(tray), wmKeyDown, vkReturn, 0)
+		chosen := time.Now()
 
 		exited := func(limit time.Duration) bool {
 			deadline := time.Now().Add(limit)
@@ -115,6 +116,7 @@ func TestExitJustAfterTheWindowAppears(t *testing.T) {
 		data, _ := os.ReadFile(filepath.Join(dir, "logs", "ldc.log"))
 		t.Logf("attempt %d (%v after the window): menu open at the choice=%v, exit reached the application=%v, engine running=%v, window processes=%d",
 			i, after, open, strings.Contains(string(data), "exit requested"), engine.running(), len(children(pid)))
+		t.Logf("attempt %d left after %v: %s", i, time.Since(chosen).Round(time.Second), describeChildren(pid))
 		if !engine.running() {
 			stuck++
 			for _, child := range children(pid) {

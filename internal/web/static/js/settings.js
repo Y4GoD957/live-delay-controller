@@ -5,6 +5,9 @@
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 function applyTheme(theme) {
+  // a user theme decides between dark and light by its base
+  const custom = settings && settings.themes && settings.themes.find((x) => x.id === settings.activeTheme);
+  if (custom) theme = custom.base;
   const resolved = theme === "system" ? (systemDark.matches ? "dark" : "light") : theme || "dark";
   if (document.documentElement.dataset.theme === resolved) return;
   document.documentElement.dataset.theme = resolved;
@@ -34,6 +37,8 @@ function showSettings(values) {
   for (const [id, name] of Object.entries(NUMBERS)) $(id).value = values[name];
   $("s-presets").value = values.presets.join(", ");
   $("s-autooutputs").checked = values.autoStartOutputs;
+  $("s-vertical").checked = values.vertical.enabled;
+  $("s-vertical-address").value = values.vertical.address;
   $("s-loglevel").value = values.logLevel;
 }
 
@@ -44,10 +49,13 @@ function settingsBody() {
     interface: { ...settings.interface, language: $("s-language").value, theme: $("s-theme").value },
     presets: parsePresets($("s-presets").value).sort((a, b) => a - b),
     autoStartOutputs: $("s-autooutputs").checked,
+    vertical: { enabled: $("s-vertical").checked, address: $("s-vertical-address").value.trim() },
     logLevel: $("s-loglevel").value,
   };
   for (const [id, name] of Object.entries(CHECKS)) body.interface[name] = $(id).checked;
   for (const [id, name] of Object.entries(NUMBERS)) body[name] = Number($(id).value);
+  // choosing a built-in appearance here leaves the user's theme
+  if (body.interface.theme !== settings.interface.theme) Object.assign(body, { themes: settings.themes, activeTheme: "" });
   return body;
 }
 
@@ -104,10 +112,27 @@ $("s-defaults").onclick = async () => {
   toast(t("transition.resetDone"));
 };
 
+// the second input as the engine has it now, which a restart may still change
+function showVertical() {
+  const vertical = status && status.vertical;
+  $("vertical-state").hidden = !vertical;
+  if (!vertical) return;
+  text("vertical-state", fill(vertical.publishing ? "vertical.receiving" : "vertical.waiting", { server: vertical.server }));
+  $("vertical-state").dataset.tone = vertical.publishing ? "good" : "info";
+}
+
+setInterval(() => {
+  if (currentPage === "settings") showVertical();
+}, 1000);
+
 PAGES.settings = {
   // coming back to the page keeps what was not saved yet
   async load() {
     if ($("s-dirty").hidden) await loadSettings();
+    if (typeof loadIntegrations === "function") await loadIntegrations();
+    await loadStreamerbot();
+    await loadStreamDeck();
+    showVertical();
   },
 };
 

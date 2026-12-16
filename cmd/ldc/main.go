@@ -35,6 +35,7 @@ import (
 	"github.com/Y4GoD957/live-delay-controller/internal/ingest"
 	"github.com/Y4GoD957/live-delay-controller/internal/logring"
 	"github.com/Y4GoD957/live-delay-controller/internal/output"
+	"github.com/Y4GoD957/live-delay-controller/internal/private"
 	"github.com/Y4GoD957/live-delay-controller/internal/secrets"
 	"github.com/Y4GoD957/live-delay-controller/internal/slate"
 	"github.com/Y4GoD957/live-delay-controller/internal/web"
@@ -135,12 +136,19 @@ func runWindow(configPath, page string) error {
 	}
 	dir := filepath.Dir(configPath)
 	release, first, err := desktop.Instance(configPath + "|window")
+	// Another window process holds the slot. If its window is open, show it. If it
+	// is not (it is still starting, or it was just closed and is exiting), wait for
+	// it to end, so a "show" sent right after a "hide" opens a window instead of
+	// being lost.
+	for deadline := time.Now().Add(3 * time.Second); err == nil && !first; {
+		if desktop.FocusWindow(appName) || time.Now().After(deadline) {
+			return nil
+		}
+		time.Sleep(50 * time.Millisecond)
+		release, first, err = desktop.Instance(configPath + "|window")
+	}
 	if err != nil {
 		return err
-	}
-	if !first {
-		desktop.FocusWindow(appName)
-		return nil
 	}
 	defer release()
 
@@ -274,6 +282,7 @@ func run(o options) error {
 			MaxAttempts:    cfg.RetryMaxAttempts,
 		},
 		Logger: log,
+		Second: cfg.Vertical.Enabled,
 	})
 	controller, err := control.New(pipeline, cfg, o.config, store)
 	if err != nil {
@@ -283,6 +292,14 @@ func run(o options) error {
 	ingestListener, err := net.Listen("tcp", cfg.IngestAddress)
 	if err != nil {
 		return portError(cfg.Interface.Language, "ingest", cfg.IngestAddress, err)
+	}
+	var verticalListener net.Listener
+	if cfg.Vertical.Enabled {
+		verticalListener, err = net.Listen("tcp", cfg.Vertical.Address)
+		if err != nil {
+			ingestListener.Close()
+			return portError(cfg.Interface.Language, "ingest", cfg.Vertical.Address, err)
+		}
 	}
 	apiListener, err := net.Listen("tcp", cfg.APIAddress)
 	if err != nil {
@@ -299,9 +316,16 @@ func run(o options) error {
 	go controller.Sample(ctx)
 	go controller.Supervise(ctx)
 	go controller.RunOBS(ctx)
+	go controller.RunStreamerbot(ctx)
 
 	autostart := desktop.Autostart{Name: "LiveDelayController", Args: []string{"-minimized"}}
-	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling}
+	// integration credentials live in their own file, outside the settings, so
+	// backups and exports never carry them
+	grants := api.LoadGrants(filepath.Join(dir, "integrations.json"))
+	if grants.LoadErr != nil {
+		log.Warn("integrations are refused until new credentials are issued", "error", grants.LoadErr)
+	}
+	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling, Grants: grants}
 	if o.profiling {
 		runtime.SetMutexProfileFraction(100)
 		runtime.SetBlockProfileRate(int(time.Millisecond))
@@ -309,6 +333,7 @@ func run(o options) error {
 	}
 	if runtime.GOOS == "windows" {
 		extras.Autostart = autostart
+		extras.StreamDeck = desktop.BundledStreamDeckPlugin()
 	}
 	var tray *tray
 	if !o.noTray {
@@ -332,7 +357,7 @@ func run(o options) error {
 	}()
 
 	if !o.noHotkeys {
-		keys := &shortcuts{ctx: ctx, controller: controller, log: log}
+		keys := &shortcuts{ctx: ctx, controller: controller, log: log, configPath: o.config}
 		controller.UseHotkeys(keys.apply)
 		defer func() {
 			end.step("hotkeys")
@@ -369,7 +394,7 @@ func run(o options) error {
 		defer close(engineClosing)
 		end.step("media engine")
 	})
-	runErr := pipeline.Run(ctx, ingestListener)
+	runErr := pipeline.RunLanes(ctx, ingestListener, verticalListener)
 	stop()
 	<-engineClosing
 	end.step("tray icon")
@@ -379,6 +404,8 @@ func run(o options) error {
 		desktop.CloseWindow(appName)
 	}
 
+	// commands still waiting for the window fail now instead of holding the exit
+	controller.CloseWindowChannel()
 	end.step("API server")
 	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -438,6 +465,7 @@ func loadToken(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		if token := strings.TrimSpace(string(data)); len(token) >= 32 {
+			restrict(path) // files written by earlier versions
 			return token, nil
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -449,7 +477,19 @@ func loadToken(path string) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(raw[:])
-	return token, os.WriteFile(path, []byte(token+"\n"), 0o600)
+	if err := os.WriteFile(path, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	restrict(path)
+	return token, nil
+}
+
+// restrict limits a credential file to this user. A drive without permissions
+// must not stop the application, so a failure is only reported.
+func restrict(path string) {
+	if err := private.File(path); err != nil {
+		slog.Warn("credential file permissions", "error", err)
+	}
 }
 
 func openBrowser(url string) error {

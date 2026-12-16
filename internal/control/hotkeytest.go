@@ -51,6 +51,32 @@ func (c *Controller) HotkeyTest() HotkeyTest {
 	return s
 }
 
+// captureLease is how long one report that the user is recording a shortcut
+// holds; the window renews it, so a closed window cannot leave it on.
+const captureLease = 3 * time.Second
+
+// SetHotkeyCapture says whether the user is recording a key combination.
+func (c *Controller) SetHotkeyCapture(on bool) {
+	c.testMu.Lock()
+	defer c.testMu.Unlock()
+	if on {
+		c.capture = time.Now().Add(captureLease)
+	} else {
+		c.capture = time.Time{}
+	}
+}
+
+// CapturingHotkey reports whether a press must be ignored because a combination
+// is being recorded. Arming protection during a broadcast is never ignored.
+func (c *Controller) CapturingHotkey(action string) bool {
+	if action == "protectOn" && c.Broadcasting() {
+		return false
+	}
+	c.testMu.Lock()
+	defer c.testMu.Unlock()
+	return time.Now().Before(c.capture)
+}
+
 // TestingHotkey records the press and reports whether the action must be
 // skipped. While a broadcast is going out it is never skipped: a protection
 // shortcut must work even if test mode was left on.

@@ -73,7 +73,9 @@ func children(parent int) (pids []int) {
 	var entry windows.ProcessEntry32
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		if int(entry.ParentProcessID) == parent {
+		// Windows keeps the parent's number after it ended and reuses it: without
+		// the age check csrss and wininit pass for children of the application
+		if int(entry.ParentProcessID) == parent && startedSince(int(entry.ProcessID), suiteStarted) {
 			pids = append(pids, int(entry.ProcessID))
 		}
 	}
@@ -100,7 +102,7 @@ func chooseFromTray(t *testing.T, tray windows.HWND, pid int, key uintptr, press
 
 func TestTrayMenu(t *testing.T) {
 	bin := nativeBinary(t)
-	dir := t.TempDir()
+	dir := scratchDir(t)
 	a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 	writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api, "defaultDelaySeconds": 30,
 		"interface": map[string]any{"setupDone": true, "notifications": false}})

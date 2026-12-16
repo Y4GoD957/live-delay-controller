@@ -118,8 +118,21 @@ func (p *process) running() bool {
 	}
 }
 
+// openWindowWithPort also returns the DevTools port, to reach further windows.
+func (a *instance) openWindowWithPort(bin string) (*process, *browser, string) {
+	a.t.Helper()
+	p, b, _, port := a.open(bin)
+	return p, b, port
+}
+
 // openWindow starts the window process of an instance with DevTools open.
 func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
+	a.t.Helper()
+	p, b, handle, _ := a.open(bin)
+	return p, b, handle
+}
+
+func (a *instance) open(bin string) (*process, *browser, windows.HWND, string) {
 	a.t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -137,7 +150,7 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 			time.Sleep(200 * time.Millisecond)
 		}
 	})
-	p := startProcess(a.t, []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=" + port},
+	p := startProcess(a.t, debugPort(a.t, port),
 		bin, "ui", "-config", filepath.Join(a.dir, "config.json"))
 	b := attach(a.t, port)
 	// the navigation exists in every version; the title once it has started
@@ -147,7 +160,7 @@ func (a *instance) openWindow(bin string) (*process, *browser, windows.HWND) {
 		handle = windowOf(p.cmd.Process.Pid, "")
 		return handle != 0
 	})
-	return p, b, handle
+	return p, b, handle, port
 }
 
 func (a *instance) setInterface(change map[string]any) {
@@ -199,7 +212,8 @@ func TestNativeWindow(t *testing.T) {
 		return windowWidth(handle) == small && isTopmost(handle) && b.is("document.body.classList.contains('compact')")
 	})
 	b.click("#c-expand")
-	waitUntil(t, 10*time.Second, "the full window", func() bool { return windowWidth(handle) == full && !isTopmost(handle) })
+	// always on top is independent of the mode: leaving compact keeps it
+	waitUntil(t, 10*time.Second, "the full window, still on top", func() bool { return windowWidth(handle) == full && isTopmost(handle) })
 
 	// minimizing to the tray closes the window and nothing else, even when
 	// closing the window is set to quit
@@ -219,7 +233,7 @@ func TestClosingTheWindowCanQuit(t *testing.T) {
 	for _, broadcasting := range []bool{false, true} {
 		t.Run(map[bool]string{false: "idle", true: "on air"}[broadcasting], func(t *testing.T) {
 			// the engine needs its tray here, which also owns the confirmation
-			dir := t.TempDir()
+			dir := scratchDir(t)
 			a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
 			writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
 				"interface": map[string]any{"setupDone": true, "closeToTray": false, "notifications": false}})

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,6 +31,9 @@ const (
 	// refuses them while it is still loading.
 	retryDelay = time.Second
 	maxMessage = 4 << 20
+	// outputsEvery is how often the outputs of OBS are listed: it sends no
+	// event when a plugin starts one.
+	outputsEvery = 5 * time.Second
 
 	opHello      = 0
 	opIdentify   = 1
@@ -55,8 +59,11 @@ type Status struct {
 	Scene     string   `json:"scene,omitempty"`
 	Scenes    []string `json:"scenes,omitempty"`
 	// StreamDelay: the delay of OBS itself is on, which adds to this one.
-	StreamDelay bool   `json:"streamDelay"`
-	LastError   string `json:"lastError,omitempty"`
+	StreamDelay bool `json:"streamDelay"`
+	// OtherOutputs are active streaming outputs besides the main one, such as
+	// those of multistream plugins. What they send does not pass through here.
+	OtherOutputs []string `json:"otherOutputs,omitempty"`
+	LastError    string   `json:"lastError,omitempty"`
 }
 
 // Client keeps a connection to OBS, reconnecting as needed.
@@ -98,6 +105,7 @@ func (c *Client) Status() Status {
 	defer c.mu.Unlock()
 	s := c.status
 	s.Scenes = slices.Clone(s.Scenes)
+	s.OtherOutputs = slices.Clone(s.OtherOutputs)
 	return s
 }
 
@@ -235,11 +243,26 @@ func (c *Client) session(ctx context.Context, s Settings) (bool, error) {
 		}
 		return send(ctx, conn, opRequest, data)
 	}
-	for _, request := range []string{"GetVersion", "GetSceneList", "GetStreamStatus", "GetRecordStatus", "GetProfileParameter"} {
+	for _, request := range []string{"GetVersion", "GetSceneList", "GetStreamStatus", "GetRecordStatus", "GetProfileParameter", "GetOutputList"} {
 		if err := query(request); err != nil {
 			return true, err
 		}
 	}
+
+	listing, stopListing := context.WithCancel(ctx)
+	defer stopListing()
+	go func() {
+		ticker := time.NewTicker(outputsEvery)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-listing.Done():
+				return
+			case <-ticker.C:
+				_ = query("GetOutputList") // a failed write also fails the read below
+			}
+		}
+	}()
 
 	for {
 		var m envelope
@@ -287,6 +310,31 @@ type payload struct {
 	Scenes       []struct {
 		Name string `json:"sceneName"`
 	} `json:"scenes"`
+	Outputs []struct {
+		Name   string `json:"outputName"`
+		Kind   string `json:"outputKind"`
+		Active bool   `json:"outputActive"`
+	} `json:"outputs"`
+}
+
+// streamingKinds are the OBS output types that send to a server.
+var streamingKinds = []string{"rtmp_output", "whip_output", "ffmpeg_mpegts_muxer", "ftl_output"}
+
+// otherOutputs names the active streaming outputs that are not OBS's own
+// "Start Streaming" one.
+func (p payload) otherOutputs() []string {
+	var names []string
+	for _, o := range p.Outputs {
+		if !o.Active || o.Name == "simple_stream" || o.Name == "adv_stream" || !slices.Contains(streamingKinds, o.Kind) {
+			continue
+		}
+		name := []rune(o.Name)
+		if len(names) < 8 {
+			names = append(names, string(name[:min(len(name), 64)]))
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 func (p payload) sceneNames() []string {
@@ -317,6 +365,7 @@ func (c *Client) handle(m envelope) (refused string, err error) {
 	}
 
 	var scene string
+	var appeared []string
 	switch {
 	case m.Op == opResponse:
 		d := message.ResponseData
@@ -332,6 +381,12 @@ func (c *Client) handle(m envelope) (refused string, err error) {
 				st.Recording = d.OutputActive
 			case "GetProfileParameter":
 				st.StreamDelay = d.Value == "true"
+			case "GetOutputList":
+				names := d.otherOutputs()
+				if len(names) > 0 && !slices.Equal(names, st.OtherOutputs) {
+					appeared = names
+				}
+				st.OtherOutputs = names
 			}
 		})
 
@@ -353,6 +408,9 @@ func (c *Client) handle(m envelope) (refused string, err error) {
 		})
 	}
 
+	if appeared != nil {
+		c.log.Warn("OBS is sending video that bypasses the delay", "outputs", strings.Join(appeared, ", "))
+	}
 	if scene != "" && c.onScene != nil {
 		c.onScene(scene)
 	}

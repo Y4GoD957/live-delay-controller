@@ -33,6 +33,8 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 			OBSVersion:          status.OBS.Version,
 			OBSError:            status.OBS.LastError,
 			OBSStreamDelay:      status.OBS.StreamDelay,
+			OBSStreaming:        status.OBS.Streaming,
+			OBSOtherOutputs:     status.OBS.OtherOutputs,
 			Publishing:          status.Ingest.Publishing,
 			IngestAddress:       status.Ingest.Server,
 			IngestError:         status.Ingest.LastError,
@@ -43,6 +45,9 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 			FreeDisk:            sysstats.FreeDisk(dir),
 			WebView:             desktop.WebViewVersion(),
 			HotkeyProblems:      c.HotkeyProblems(),
+		}
+		if v := status.Vertical; v != nil {
+			facts.VerticalServer, facts.VerticalPublishing, facts.VerticalError = v.Server, v.Publishing, v.LastError
 		}
 		if _, err := store.Get("diagnostics-probe"); err != nil && !errors.Is(err, secrets.ErrNotFound) {
 			facts.CredentialsErr = err
@@ -56,7 +61,7 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 		}
 		for _, p := range status.Platforms {
 			facts.Destinations = append(facts.Destinations, diagnostics.Destination{
-				Enabled: p.Enabled, HasKey: p.HasStreamKey, State: p.State, LastError: p.LastError,
+				Enabled: p.Enabled, HasKey: p.HasStreamKey, State: p.State, LastError: p.LastError, Vertical: p.Vertical,
 			})
 			private.Names = append(private.Names, p.Name)
 		}

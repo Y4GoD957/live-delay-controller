@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -336,5 +337,153 @@ func TestKeyboardReachesEveryControl(t *testing.T) {
 			t.Errorf("%s: focus not visible on %q", page, unmarked)
 		}
 		b.eval("document.querySelectorAll('[data-tab]').forEach((e) => delete e.dataset.tab)", nil)
+	}
+}
+
+// The editor offers what the engine's catalog offers, asks for confirmation only
+// where the catalog marks a risk, and without the catalog keeps the saved
+// shortcuts visible but locked, with an error, instead of a list of its own.
+func TestHotkeyEditorUsesTheEngineCatalog(t *testing.T) {
+	_, b := openInterface(t, nil)
+	b.click("#nav [data-page=hotkeys]")
+	b.until("the shortcuts", "document.querySelector('#hotkey-rows .keys')")
+
+	var offered []string
+	b.eval(`[...document.querySelector('#hotkey-rows select').options].map(o => o.value)`, &offered)
+	var catalog struct {
+		Commands []struct {
+			Risk      string
+			Shortcuts []struct{ Action string }
+		}
+	}
+	b.eval(`request("GET", "commands")`, &catalog)
+	want := map[string]bool{}
+	for _, c := range catalog.Commands {
+		for _, s := range c.Shortcuts {
+			want[s.Action] = true
+		}
+	}
+	if len(offered) != len(want) {
+		t.Fatalf("the editor offers %v, the catalog %v", offered, want)
+	}
+	for _, o := range offered {
+		if !want[o] {
+			t.Errorf("%s is offered but not in the catalog", o)
+		}
+	}
+
+	// confirmation follows the catalog's risk, and does not survive a change of action
+	row := "document.querySelector('#hotkey-rows .hotkey')"
+	set := func(action string) {
+		b.eval(fmt.Sprintf(`(() => { const s = %s.querySelector('select'); s.value = '%s'; s.dispatchEvent(new Event('change')); })()`, row, action), nil)
+	}
+	boxes := row + ".querySelectorAll('input[type=checkbox]')" // active, confirmed
+	confirmShown := func() bool { return b.is("!" + boxes + "[1].closest('label').hidden") }
+	set("protectOff")
+	if !confirmShown() {
+		t.Error("removing protection does not ask for confirmation")
+	}
+	b.eval(boxes+"[1].click()", nil)
+	if !b.is(boxes + "[1].checked") {
+		t.Fatal("the confirmation could not be given")
+	}
+	set("openWindow")
+	if b.is(boxes + "[1].checked") {
+		t.Error("a confirmation carried over to another action")
+	}
+	if confirmShown() {
+		t.Error("a window action asks for protection confirmation")
+	}
+	set("disable")
+	if !confirmShown() {
+		t.Error("return to live does not ask for confirmation")
+	}
+
+	// without the catalog the saved shortcuts stay, editing is off, and the error says why
+	b.eval(`(() => { const real = window.request; window.request = async (m, p, body) => {
+		if (p === "commands") throw new Error("down");
+		return real(m, p, body);
+	}; return loadHotkeys(); })()`, nil)
+	b.until("the error", "!document.querySelector('#hotkey-catalog-error').hidden")
+	for _, check := range []string{
+		"document.querySelectorAll('#hotkey-rows .hotkey').length > 0",
+		"document.querySelector('#hotkey-rows select').disabled",
+		"document.querySelector('#hotkey-save').disabled",
+		"document.querySelector('#hotkey-add').disabled",
+		"document.querySelector('#hotkey-defaults').disabled",
+	} {
+		if !b.is(check) {
+			t.Errorf("without the catalog, expected: %s", check)
+		}
+	}
+	if b.is("document.querySelector('#hotkey-rows select').options.length > 1") {
+		t.Error("an action list was offered without the catalog")
+	}
+}
+
+// Authorizing, replacing and revoking an integration from the settings screen:
+// the token is shown once, works until replaced or revoked, and a sensitive
+// permission is never ticked by default.
+func TestIntegrationsScreen(t *testing.T) {
+	app, b := openInterface(t, nil)
+	b.click("#nav [data-page=settings]")
+	b.until("the integrations card", "document.querySelector('#integration-add')")
+	b.click("#integration-add")
+	b.until("the dialog", "document.querySelector('#integration-dialog').open")
+	if b.is("document.querySelector('#integration-scopes input[value=sensitive]').checked") {
+		t.Fatal("the sensitive permission is ticked by default")
+	}
+	b.eval(`(() => { const s = document.querySelector('#integration-scopes input[value=sensitive]'); s.click(); })()`, nil)
+	b.until("the warning", "!document.querySelector('#integration-warn').hidden")
+	b.eval(`document.querySelector('#integration-scopes input[value=sensitive]').click()`, nil)
+	b.fill("#integration-name", "Desk deck")
+	b.eval(`document.querySelector('#integration-scopes input[value=delay]').click()`, nil)
+	b.eval(`document.querySelector('#integration-form').requestSubmit()`, nil)
+	b.until("the review", "document.querySelector('#confirm-dialog').open")
+	b.click("#confirm-yes")
+	b.until("the credential", "document.querySelector('#credential-dialog').open && document.querySelector('#credential-value').value.length > 20")
+	var token string
+	b.eval("document.querySelector('#credential-value').value", &token)
+
+	// the credential works, with the scopes chosen, and is listed without its token
+	call := func(tok, path string) int {
+		req, _ := http.NewRequest("GET", "http://"+app.api+"/api/"+path, nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := call(token, "status"); code != http.StatusOK {
+		t.Fatalf("read with the new credential: %d", code)
+	}
+	b.click("#credential-close")
+	b.until("the row", "document.querySelector('#integrations-list li')")
+	if b.is("document.body.innerHTML.includes('" + token + "')") {
+		t.Error("the token is still on the page after it was shown")
+	}
+	b.until("the state", "document.querySelector('#integrations-list li').textContent.includes('Desk deck')")
+
+	// replacing it ends the old token and shows a new one
+	b.eval(`[...document.querySelectorAll('#integrations-list button')].find(x => !x.classList.contains('danger')).click()`, nil)
+	b.until("the question", "document.querySelector('#confirm-dialog').open")
+	b.click("#confirm-yes")
+	b.until("the new credential", "document.querySelector('#credential-dialog').open && document.querySelector('#credential-value').value.length > 20")
+	var next string
+	b.eval("document.querySelector('#credential-value').value", &next)
+	b.click("#credential-close")
+	if next == token || call(token, "status") != http.StatusUnauthorized || call(next, "status") != http.StatusOK {
+		t.Fatal("replacing the credential did not switch tokens")
+	}
+
+	// revoking it ends it
+	b.eval(`document.querySelector('#integrations-list button.danger').click()`, nil)
+	b.until("the question", "document.querySelector('#confirm-dialog').open")
+	b.click("#confirm-yes")
+	b.until("an empty list", "document.querySelectorAll('#integrations-list li').length === 0")
+	if call(next, "status") != http.StatusUnauthorized {
+		t.Fatal("a revoked credential still works")
 	}
 }

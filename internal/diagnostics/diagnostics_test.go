@@ -41,6 +41,32 @@ func TestChecksPointAtWhatIsWrong(t *testing.T) {
 }
 
 // OBS's own delay only matters, and is only known, while connected.
+func TestVerticalVideoProblemsArePointedOut(t *testing.T) {
+	tall := []Destination{{Enabled: true, HasKey: true, Vertical: true}}
+	for code, f := range map[string]Facts{
+		"off":       {Destinations: tall},
+		"rejected":  {VerticalServer: "s", VerticalError: "codec", Destinations: tall},
+		"unused":    {VerticalServer: "s"},
+		"waiting":   {VerticalServer: "s", Destinations: tall},
+		"receiving": {VerticalServer: "s", VerticalPublishing: true, Destinations: tall},
+	} {
+		got := ""
+		for _, c := range Run(f) {
+			if c.ID == "vertical" {
+				got = c.Code
+			}
+		}
+		if got != code {
+			t.Errorf("%+v reported %q, want %q", f, got, code)
+		}
+	}
+	for _, c := range Run(Facts{}) {
+		if c.ID == "vertical" {
+			t.Errorf("not in use, yet reported: %+v", c)
+		}
+	}
+}
+
 func TestOBSStreamDelayIsPointedOut(t *testing.T) {
 	c := find(t, Run(Facts{OBSWebSocketEnabled: true, OBSConnected: true, OBSStreamDelay: true}), "obsDelay")
 	if c.State != Warning {

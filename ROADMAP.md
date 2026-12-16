@@ -42,26 +42,27 @@ Open work is tracked in [GitHub issues](https://github.com/Y4GoD957/live-delay-c
 - Interface: not tried with a screen reader, nor on the native window at display
   scales above 100%; the interface tests do not run in CI.
 - Hotkeys: not tried inside a game.
-- Stream Deck and Streamer.bot: script tested, not with the products.
+- Stream Deck and Streamer.bot: tested with simulations, not with the products.
 - Windows notifications and start with Windows after a real sign-in: not observed.
 
 ## Now: product maturity
 
-Reliability before new features. Status as of v0.1.0-alpha.4 (2026-12-11); an
+Reliability before new features. Status as of v0.1.0-alpha.5 (2026-12-15); an
 item is done only when the validation in the last column has actually happened.
 
 | # | Item | Done when |
 |---|------|-----------|
-| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked |
+| 1 | Soak of the published executable, 5 min to 5 h 30 min (#4) | **5 min to 1 h passed** (alpha.3 executable); 3 h and 5 h 30 min running; alpha.4 not soaked. **Alpha.5: 5 min to 5 h 30 min passed** |
 | 2 | Exit reliability and shutdown diagnostics (#24) | **done for diagnostics and tests**; the problem itself is not reproduced and #24 stays open; native exit tests are occasionally flaky |
 | 3 | Resource baseline of engine and window | **measured** (docs/benchmarks.md); nothing optimized: no problem shown |
 | 4 | Clear handling of a missing WebView2 | **done**, simulated absence only; not a computer that really lacks it |
-| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; installing from alpha.4 to a later release not yet seen |
+| 5 | Graphical updates with verified downloads | **implemented**; check and download verified against the real releases, refusal on air tested; the update from alpha.4 to alpha.5 passed on a hosted runner |
 | 6 | Diagnostic center with a redacted report | **done** |
 | 7 | Settings backup, restore and recovery from a damaged file | **done** |
 | 8 | OBS setup checks (codecs, keyframe interval, stream delay) | **done**, tested with real OBS |
 | 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
-| 10 | Next experimental release | **v0.1.0-alpha.4 published** after its exact files were validated |
+| 10 | Next experimental release | **v0.1.0-alpha.5 published** after its exact files were validated |
+| 11 | Alpha.6: features of `develop` | **candidate `7225e74` validated natively** (CI, window and tray, installer and upgrades, real OBS with a landscape and a portrait instance, soaks of 5 min to 5 h 30 min on hosted runners); **not published**, waiting for the maintainer ([record](docs/releases/v0.1.0-alpha.6-validation.md)) |
 
 ## Waiting for something outside this project
 
@@ -76,6 +77,21 @@ item is done only when the validation in the last column has actually happened.
 - Display scaling and screen reader checks on the native window: not done.
 - Code signing: needs a paid certificate.
 
+## Optional integrations and personalization (unreleased)
+
+| Item | Level | Missing |
+|------|-------|---------|
+| Output frame grid and screen splice fixes (#48) | Local, live decoder, 5 h 30 min soak | real platforms |
+| Delay presets, shortcut profiles, themes | Local (browser, native window) | physical keyboard, display scaling |
+| Stream Deck plugin, installed from Settings | Simulated Stream Deck | Stream Deck software and hardware; ready-made profiles |
+| Streamer.bot WebSocket connection and C# snippets | Simulated server and stub | Streamer.bot itself |
+| Vertical video second input (ADR 0008) | FFmpeg publishers | the Aitum plugin, a long soak |
+| Warning for OBS outputs around the delay (#10) | Simulated OBS | a real multistream plugin |
+| Unified chat, including its own window | Simulated messages, native window | a real source; direct platform adapters need an application registration with each platform, not authorized |
+
+See [integrations](docs/integrations.md) and
+[multistream plugins](docs/multistream-plugins.md).
+
 ## Later
 
 - Different layouts per platform (see
@@ -83,7 +99,7 @@ item is done only when the validation in the last column has actually happened.
 - Lossy encoding for photographs, animation and video on the transition screen;
   sound formats other than AAC and a volume control
 - Gradual accumulation and catch-up (needs transcoding), HEVC/AV1, native OBS
-  dock, Stream Deck plugin, Linux and macOS
+  dock, Linux and macOS
 
 ## Known limitations
 

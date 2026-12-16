@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src ws://127.0.0.1:* ws://localhost:*">
+  <link rel="stylesheet" href="pi.css">
+  <script src="pi.js"></script>
+</head>
+<body>
+  <section>
+    <p id="status" role="status"></p>
+    <p id="code" hidden></p>
+    <button type="button" id="pair" data-t="pair"></button>
+    <details><summary data-t="advanced"></summary>
+      <label><span data-t="address"></span><input id="address" placeholder="127.0.0.1:8750"></label>
+    </details>
+  </section>
+
+  <form id="settings">
+    <label data-for="delay"><span data-t="operation"></span><select name="operation">
+      <option value="toggle" data-t="toggle"></option><option value="enable" data-t="enable"></option><option value="set" data-t="set"></option></select></label>
+    <label data-for="protection"><span data-t="operation"></span><select name="operation">
+      <option value="toggle" data-t="toggle"></option><option value="on" data-t="on"></option><option value="off" data-t="off"></option></select></label>
+    <label data-for="window"><span data-t="operation"></span><select name="operation">
+      <option value="toggle" data-t="toggle"></option><option value="show" data-t="show"></option><option value="hide" data-t="hide"></option>
+      <option value="compact" data-t="compact"></option><option value="onTop" data-t="onTop"></option><option value="navigate" data-t="navigate"></option></select></label>
+    <label data-for="window"><span data-t="page"></span><select name="page">
+      <option value="overview" data-t="overview"></option><option value="diagnostics" data-t="diagnostics"></option><option value="chat" data-t="chat"></option>
+      <option value="transition" data-t="transition"></option><option value="settings" data-t="settings"></option></select></label>
+    <label data-for="adjust"><span data-t="direction"></span><select name="direction">
+      <option value="increase" data-t="increase"></option><option value="decrease" data-t="decrease"></option></select></label>
+    <label data-for="delay adjust protection"><span data-t="seconds"></span><input name="seconds" type="number" min="0" max="3600" step="1"></label>
+    <label data-for="preset"><span data-t="preset"></span><select name="preset"></select></label>
+    <label data-for="status"><span data-t="monitor"></span><select name="target">
+      <option value="mode" data-t="mode"></option><option value="obs">OBS</option><option value="destination" data-t="destination"></option></select></label>
+    <label data-for="status"><span data-t="destination"></span><select name="destination"></select></label>
+    <p id="missing" hidden role="alert"></p>
+    <label><span data-t="label"></span><input name="label" maxlength="20"></label>
+    <label><span data-t="icon"></span><select name="icon">
+      <option value="" data-t="iconDefault"></option><option value="none" data-t="iconNone"></option><option value="delay" data-t="iconClock"></option>
+      <option value="protection" data-t="iconShield"></option><option value="live" data-t="iconLive"></option><option value="preset" data-t="iconBookmark"></option>
+      <option value="window" data-t="iconWindow"></option><option value="status" data-t="iconPulse"></option></select></label>
+    <label><span data-t="color"></span><span class="row"><input name="useColor" type="checkbox"><input name="color" type="color" value="#374151"></span></label>
+    <p data-for="live protection delay" data-t="hold"></p>
+  </form>
+</body>
+</html>
