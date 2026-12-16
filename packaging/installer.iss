@@ -38,6 +38,8 @@ ptbr.Guide=Guia de uso do Live Delay Controller
 en.Guide=Live Delay Controller user guide (Portuguese)
 ptbr.RemoveData=Apagar também as configurações, os logs e as chaves de transmissão salvas?
 en.RemoveData=Also delete the settings, logs and stored stream keys?
+ptbr.RemoveFailed=Não foi possível apagar todos os dados. O que restou está em %APPDATA%\LiveDelayController e no Gerenciador de Credenciais do Windows (entradas LiveDelayController). Apague esses itens manualmente antes de instalar novamente.
+en.RemoveFailed=Not all data could be deleted. What remains is in %APPDATA%\LiveDelayController and in Windows Credential Manager (LiveDelayController entries). Delete those by hand before installing again.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
@@ -84,5 +86,7 @@ begin
   { keeping the data is the default, and the only choice when silent }
   if not UninstallSilent and
      (MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
-    Exec(ExpandConstant('{app}\LiveDelayController.exe'), '-remove-data -no-tray', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    { a removal that failed, in part or whole, must not pass for a complete one }
+    if not Exec(ExpandConstant('{app}\LiveDelayController.exe'), '-remove-data -no-tray', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      MsgBox(CustomMessage('RemoveFailed'), mbError, MB_OK);
 end;
