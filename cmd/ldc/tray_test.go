@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,5 +91,40 @@ func TestUnconfirmedShortcutsDoNotLowerProtection(t *testing.T) {
 	}
 	if err := c.RunShortcut(config.Hotkey{Action: "increase"}); err != nil || c.Delay().RequestedSeconds != 180 {
 		t.Fatalf("raising was refused: %v, %+v", err, c.Delay())
+	}
+}
+
+// Keeping protection is not a failure: it must not reach the log as a warning,
+// which would be shown as a streaming problem, and the user is told why.
+func TestARefusedCommandIsExplainedNotReportedAsAProblem(t *testing.T) {
+	var out bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&out, nil))
+	pipeline := app.New(app.Options{MaxDelay: 5 * time.Minute, MaxBytes: 1 << 20, Retry: output.DefaultPolicy(), Logger: log})
+	c, err := control.New(pipeline, config.Default(), filepath.Join(t.TempDir(), "config.json"), &secrets.Memory{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Protect(2 * time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	m := newTray(c, "", func() {}, log)
+	told := false
+	keys := &shortcuts{controller: c, log: log, refused: func() { told = true }}
+
+	out.Reset()
+	m.do("toggle", m.keeping("delay.toggle", nil))()
+	keys.run(config.Hotkey{Keys: "Ctrl+Alt+F9", Action: "disable"})
+
+	if !told {
+		t.Error("the refused shortcut was not reported to the user")
+	}
+	if _, ok := m.notified["refusedMenu"]; !ok {
+		t.Error("the refused menu entry raised no notification")
+	}
+	if strings.Contains(out.String(), "level=WARN") {
+		t.Errorf("a refusal was logged as a problem:\n%s", out.String())
+	}
+	if d := c.Delay(); d.RequestedSeconds != 120 || d.Protection == "disabled" {
+		t.Errorf("protection was not kept: %+v", d)
 	}
 }

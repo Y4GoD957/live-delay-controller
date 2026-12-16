@@ -358,6 +358,9 @@ func run(o options) error {
 
 	if !o.noHotkeys {
 		keys := &shortcuts{ctx: ctx, controller: controller, log: log, configPath: o.config}
+		if tray != nil {
+			keys.refused = func() { tray.refused("refusedShortcut") }
+		}
 		controller.UseHotkeys(keys.apply)
 		defer func() {
 			end.step("hotkeys")
