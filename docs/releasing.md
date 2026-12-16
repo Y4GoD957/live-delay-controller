@@ -9,10 +9,36 @@ winget install JRSoftware.InnoSetup
 
 `dist\` then holds the portable ZIP, the installer and `SHA256SUMS.txt`.
 
-Write `docs/releases/<tag>.md` first. Pushing a tag `vX.Y.Z[-suffix]` runs `.github/workflows/release.yml`, which
-repeats the tests, builds the same files and creates a **draft pre-release**.
-Review and publish it by hand. Do not drop the pre-release mark until the
-platforms in [compatibility](compatibility.md) have been validated.
+## Release
+
+Nothing is released by pushing a tag, and nothing is published without the
+maintainer's authorization.
+
+1. **Freeze** a commit reachable from `main`. Product changes after it mean a new
+   candidate.
+2. **Learn its executable hash**: run the *Release* workflow from any branch with
+   the version and the full commit, leaving the hash and *create draft* empty. It
+   tests, builds, scans and verifies, and writes the hashes in the run summary.
+   Nothing is uploaded or created.
+3. **Validate** that executable (stability, real OBS, upgrades).
+4. **Write** `docs/releases/v<version>.md` and merge it into `main`. It may come
+   after the freeze: the workflow reads the notes from the branch it runs on, and
+   the source from the frozen commit.
+5. **Draft**, once authorized: run the workflow from `main` with the version, the
+   commit, the validated hash and *create draft*. It refuses a build whose
+   executable differs, files that do not match each other, notes still marked as a
+   draft, an existing release, or a tag pointing elsewhere.
+6. **Publish** the draft by hand. GitHub then creates the tag at the commit.
+7. **Check** what visitors get:
+   `.\scripts\verify-release.ps1 -Version <v> -Commit <hash> -ExecutableSha256 <hash>`,
+   and update an installed previous version through *About > Updates* on a
+   throwaway machine.
+
+Go records the commit and the version in the executable, so the same commit and
+version give the same executable hash. Installer, ZIP and plugin hashes differ
+from build to build; the workflow publishes the files it verified, without
+building again. Keep the pre-release mark until the platforms in
+[compatibility](compatibility.md) have been validated.
 
 ## Installer
 
@@ -58,17 +84,12 @@ and is not redistributed. The project itself has no license file yet.
 
 ## Publishing without GitHub Actions
 
-The repository is public, so standard GitHub-hosted runners cost nothing, but a
-tag push would still build different binaries and draft a second release. To
-publish the files built and tested locally:
+To publish the files built and tested locally:
 
 1. Build with `scripts/package.ps1 -Version <v> -RequireInstaller` and verify the
    files.
-2. Make sure the commit to be tagged has `[skip ci]` in its message, which makes
-   GitHub skip the workflows a push would start.
-3. Push the commit and run
+2. Push the commit and run
    `gh release create v<v> <files> --prerelease --target <commit> --notes-file docs/releases/v<v>.md`.
-4. Check `gh run list` and confirm that nothing started.
 
 A release published this way was built and tested on one machine only: say so in
 its notes.
