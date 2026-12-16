@@ -1,0 +1,71 @@
+name: Release alpha.6
+
+# The steps of release.yml, run on the approved commit. release.yml reads the
+# release notes from the tagged commit, and the approved candidate was built
+# before they were written; here they come from this branch. The draft is created
+# only if the executable is the validated one.
+on:
+  push:
+    branches: ['release/v0.1.0-alpha.6']
+
+permissions:
+  contents: write
+
+env:
+  TAG: v0.1.0-alpha.6
+  COMMIT: 7225e7473b71f2dd870c1f1c82c3acddcb16d733
+  EXE_SHA256: 569a7508af244cabb6759c0111cb84f14f0ac4de15f10194348f7acd51143ad5
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Release notes of this branch
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: Copy-Item "docs/releases/$env:TAG.md" "$env:RUNNER_TEMP/notes.md"
+        shell: pwsh
+      - name: The approved commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag it on this runner, as the tag push would
+        run: git tag "$env:TAG"
+        shell: pwsh
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go vet ./...
+      - run: go test -race ./internal/...
+      - name: Install FFmpeg and Inno Setup
+        run: choco install ffmpeg innosetup --no-progress -y
+      - run: go test -count=1 -timeout 10m ./tests/e2e
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package.ps1 -Version ($env:TAG -replace '^v', '') -RequireInstaller
+      - name: Record the build and scan the packaged executable
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          go version -m build/app/LiveDelayController.exe
+          go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary build/app/LiveDelayController.exe
+      - name: It is the validated executable
+        shell: pwsh
+        run: |
+          $got = (Get-FileHash build/app/LiveDelayController.exe).Hash.ToLower()
+          "executable $got"
+          if ($got -ne $env:EXE_SHA256) { throw "expected $env:EXE_SHA256" }
+      - name: Create draft pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:TAG (Get-ChildItem dist -File).FullName --draft --prerelease --target $env:COMMIT --title $env:TAG --notes-file "$env:RUNNER_TEMP/notes.md"
