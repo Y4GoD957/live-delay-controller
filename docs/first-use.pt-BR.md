@@ -1,6 +1,6 @@
 # Live Delay Controller: guia de uso
 
-Versão **0.1.0-alpha.5**, experimental. YouTube, Twitch, Kick e Facebook ainda
+Versão **0.1.0-alpha.6**, experimental. YouTube, Twitch, Kick e Facebook ainda
 **não foram testados** com este aplicativo: não o use pela primeira vez numa
 transmissão importante.
 
@@ -19,7 +19,7 @@ destinos locais.
 
 ## 1. Baixar o instalador
 
-Baixe `LiveDelayController-0.1.0-alpha.5-setup.exe` somente da página
+Baixe `LiveDelayController-0.1.0-alpha.6-setup.exe` somente da página
 *Releases* do projeto, ou use o arquivo que o responsável pelo projeto lhe
 entregou. Existe também a versão portátil (`...-portable.zip`), que não precisa
 de instalação: extraia e dê dois cliques em `LiveDelayController.exe`.

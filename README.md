@@ -11,22 +11,23 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6/LiveDelayController-0.1.0-alpha.6-setup.exe">⬇&nbsp;&nbsp;Download for Windows (installer)</a>
 </h3>
 
 <p align="center">
-  Version <b>0.1.0-alpha.5</b> · 6 MB · free · no account needed<br>
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/LiveDelayController-0.1.0-alpha.5-portable.zip">Portable ZIP</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5/SHA256SUMS.txt">Checksums</a> ·
-  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.5">Release notes</a>
+  Version <b>0.1.0-alpha.6</b> · 6 MB · free · no account needed<br>
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6/LiveDelayController-0.1.0-alpha.6-portable.zip">Portable ZIP</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.6/SHA256SUMS.txt">Checksums</a> ·
+  <a href="https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.6">Release notes</a>
 </p>
 
 > [!IMPORTANT]
-> **Using an older version? Update.** 0.1.0-alpha.5 fixes output timing after
-> reconnections and computer stalls, and stops the tray and shortcuts from
-> weakening protection by accident. From alpha.4, use *About > Updates* on the
+> **Using an older version? Update.** 0.1.0-alpha.6 adds presets, shortcut
+> profiles, themes, control surface integrations and vertical video, and keeps
+> every alpha.5 fix. From alpha.4 or alpha.5, use *About > Updates* on the
 > experimental channel; otherwise choose *Exit* in the tray and run the new
-> installer. Settings and stream keys are kept.
+> installer. Settings and stream keys are kept. Shortcuts that remove protection
+> now need *may remove protection* ticked.
 
 > [!WARNING]
 > **Experimental pre-release.** YouTube, Twitch, Kick and Facebook have **not**
@@ -52,8 +53,13 @@ ask. Nothing is re-encoded.
 - Stream sniping protection: nothing newer than the delay is sent, with a
   transition screen while it accumulates
 - Several destinations at once (RTMP and RTMPS), each reconnecting on its own
-- Setup assistant, compact mode, dark and light themes, Portuguese and English,
-  tray icon and global hotkeys
+- Named delay presets, shortcut profiles and global or window-only hotkeys
+- Light, dark and custom color themes; setup assistant, compact mode, always on
+  top, Portuguese and English, tray icon
+- Optional second video input for a vertical canvas, with the same delay and
+  protection
+- Optional Stream Deck plugin, Streamer.bot connection and read-only unified chat
+  ([setup](docs/integrations.md)); **not tried with those products yet**
 - Stream keys kept in Windows Credential Manager
 
 | Setup assistant | Platforms | Compact mode |
@@ -115,6 +121,9 @@ hotkeys:
 | Ctrl+Alt+F10 | Toggle delay |
 | Ctrl+Alt+F11 | Toggle protection |
 
+While strict protection is on, a shortcut removes it only if you tick *may remove
+protection* for that shortcut.
+
 - Adding delay **replays** what viewers already saw; removing it **skips** what
   was waiting.
 - Closing the window keeps you live. *Exit* in the tray menu ends the broadcast,
@@ -148,6 +157,9 @@ installer; settings and keys stay. Remove it in *Windows Settings > Apps*.
 ## Known limitations
 
 - No real platform has been tested.
+- The Stream Deck plugin, the Streamer.bot connection and the vertical video have
+  not been tried with the Stream Deck software or a device, Streamer.bot or Aitum
+  Multistream. The chat does not connect to any platform by itself.
 - Not tested: a clean computer, Windows 10, display scaling above 100%, screen
   readers, hotkeys inside games, runs of 6 hours or more.
 - H.264 and AAC only. No gradual speed-up or slow-down.

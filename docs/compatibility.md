@@ -20,6 +20,13 @@ grid.
 | 720p60, 4500 kbps   | x264, AMD AMF      | 0        | REAL OBS VALIDATED |
 | 1440p60, 12000 kbps | AMD AMF            | 2        | REAL OBS VALIDATED |
 
+### v0.1.0-alpha.6
+
+2026-12-15, with the published executable and local destinations. REAL OBS
+VALIDATED: 1080p60 with x264 and AMD AMF, and a landscape and a portrait OBS
+instance together (1280x720 and 720x1280). Aitum Multistream, NVENC and Quick
+Sync remain NOT TESTED.
+
 ### v0.1.0-alpha.5
 
 2026-12-14, with the published executable and local destinations. REAL OBS
