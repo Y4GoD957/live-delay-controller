@@ -11,11 +11,17 @@ Frozen at `98eb5f9e27735831b62d230b8c9f1145dad2b2d9` on `main`, executable SHA-2
 findings corrected; native, installer, removal of data and upgrade validation
 passed ([record](releases/v0.1.0-alpha.7-validation.md)).
 
-Open before asking for authorization: the soak (run 49911901890); real OBS on the
-development computer, which needs free memory; this branch
-(`docs/alpha7-validation`) to be merged into `main` and `develop`;
-beta-criteria.md to be updated. A security advisory draft for A-1 is kept outside
-the repository, in `.local/`, and is not to be published without authorization.
+Real OBS was authorized by the maintainer on 2026-12-16 and partly run (frozen
+executable broadcast, x264, AMD AMF, WebSocket: passed). Left: protection across
+an OBS reconnection (frozen executable) and landscape with portrait
+(`TestRealOBSHorizontalAndVertical`). Both need at least 3 GB of free RAM; the
+runner script, which checks it and cleans up, and the reconnection test are in
+`.local/alpha7-obs/` (the test goes into `tests/e2e/` of a clone at the frozen
+commit, and into the repository once it has passed).
+
+Also open: the soak (run 49911901890), and merging `docs/alpha7-validation` into
+`develop` and `main`. A security advisory draft for A-1 is in `.local/`; it is not
+to be published without authorization, and not before the alpha.7 release.
 Creating the draft release needs authorization too.
 
 ### v0.1.0-alpha.6 published on 2026-12-16

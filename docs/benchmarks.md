@@ -114,6 +114,20 @@ builds and, with the cycle counts above, do not show a regression; they cannot
 show a difference of that size either. The page's own work is 2.3 layouts/s and
 0.6-0.7 ms/s of script with the window visible, and none when it is minimized.
 
+## Alpha.7 candidate beside the published alpha.6
+
+Same method, validation run 49912028655 (commit `98eb5f9e2773`).
+
+| Build   | Mcycles/s (3 rounds) | Working set  | Dropped, reconnects |
+|---------|----------------------|--------------|---------------------|
+| alpha.6 | 60.5, 57.2, 58.4     | 122 MB       | 0, 0                |
+| alpha.7 | 64.1, 71.3, 60.5     | 121-123 MB   | 0, 0                |
+
+An earlier run of the same code (49864347345) measured 72.8, 73.2, 66.6 for
+alpha.6 and 69.8, 66.3, 68.8 for alpha.7. The builds change sides between runs, so
+no difference is claimed. Absolute figures differ from the section above because
+the runner does.
+
 ## Limits of these numbers
 
 - The 30 s cases buffered only about 76 s. Memory grows with the buffered
