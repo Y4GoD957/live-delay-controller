@@ -35,19 +35,15 @@ function showSettings(values) {
   $("s-theme").value = values.interface.theme;
   for (const [id, name] of Object.entries(CHECKS)) $(id).checked = values.interface[name];
   for (const [id, name] of Object.entries(NUMBERS)) $(id).value = values[name];
-  $("s-presets").value = values.presets.join(", ");
   $("s-autooutputs").checked = values.autoStartOutputs;
   $("s-vertical").checked = values.vertical.enabled;
   $("s-vertical-address").value = values.vertical.address;
   $("s-loglevel").value = values.logLevel;
 }
 
-const parsePresets = (value) => value.split(",").map((v) => v.trim()).filter(Boolean).map(Number);
-
 function settingsBody() {
   const body = {
     interface: { ...settings.interface, language: $("s-language").value, theme: $("s-theme").value },
-    presets: parsePresets($("s-presets").value).sort((a, b) => a - b),
     autoStartOutputs: $("s-autooutputs").checked,
     vertical: { enabled: $("s-vertical").checked, address: $("s-vertical-address").value.trim() },
     logLevel: $("s-loglevel").value,
@@ -81,12 +77,6 @@ $("settings-form").addEventListener("input", () => setDirty(true));
 
 $("settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const presets = parsePresets($("s-presets").value);
-  if (!presets.length || presets.length > 12 || presets.some((v) => !Number.isInteger(v) || v < 1)) {
-    text("s-error", t("settings.badPresets"));
-    $("s-error").hidden = false;
-    return;
-  }
   try {
     await request("PUT", "settings", settingsBody());
     const autostart = $("s-autostart").checked;
