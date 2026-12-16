@@ -17,6 +17,9 @@ untouched. Issue #24 stays open.
   and drafts only when asked ([releasing.md](releasing.md)); a tag push builds
   nothing. `verify-package.ps1` runs in CI, `verify-release.ps1` checks a
   published release.
+- Rehearsed from `main` without creating anything (run 49840320842): alpha.6 rebuilt
+  with the published executable hash and passed every check; only the drafting step
+  was skipped, so it has not run yet.
 - On `develop`, not released: a refused shortcut or tray entry is explained in the
   user's language; user guide updated.
 - [practical-testing.md](practical-testing.md) is ordered in stages;
