@@ -2,8 +2,9 @@
 
 What is left can only be done with hardware, third party software, accounts or a
 person at the computer. Page and button names are those of the Portuguese
-interface, with English in parentheses. These features are planned for
-0.1.0-alpha.6; they are not part of 0.1.0-alpha.5.
+interface, with English in parentheses. These features are in
+0.1.0-alpha.6, published as an experimental pre-release
+([download](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.6)).
 
 Rules for every item: use a test profile in OBS, never paste a stream key into a
 report or screenshot, and do not go on a real platform until the maintainer has
@@ -11,7 +12,7 @@ authorized that test.
 
 ## Before any of them
 
-1. Install the development build and open it from the Start menu.
+1. Install 0.1.0-alpha.6 and open it from the Start menu.
 2. In OBS, *Settings > Stream*: service *Custom*, server
    `rtmp://127.0.0.1:1935/live`, key `obs`; keyframe interval 2 s, AAC audio,
    OBS *Stream Delay* off.
