@@ -12,18 +12,19 @@ downloads and the graphical update from alpha.5 verified
 ([record](releases/v0.1.0-alpha.6-validation.md)). Alpha.5 and earlier are
 untouched. Issue #24 stays open.
 
-### Continue here
-No milestone is in progress. Open work needs hardware, third party software,
-accounts or the maintainer: [practical-testing.md](practical-testing.md). If a
-future release is prepared, write its notes **before** freezing the candidate, so
-that `release.yml` can run on the tagged commit.
+### Post-release consolidation (2026-12-16)
+- `release.yml` is started by hand, takes a frozen commit and the validated hash,
+  and drafts only when asked ([releasing.md](releasing.md)); a tag push builds
+  nothing. `verify-package.ps1` runs in CI, `verify-release.ps1` checks a
+  published release.
+- On `develop`, not released: a refused shortcut or tray entry is explained in the
+  user's language; user guide updated.
+- [practical-testing.md](practical-testing.md) is ordered in stages;
+  [beta-criteria.md](beta-criteria.md) is a proposal awaiting the maintainer.
 
-### Branches
-- `main` and `develop`: the published alpha.6 and its documents.
-- Validation and release workflows live only on their branches:
-  `validate/alpha.6` (candidate and soaks), `release/v0.1.0-alpha.6` (release
-  build), `validate/alpha.6-installer`, `validate/alpha.6-release` (update from
-  alpha.5).
+### Continue here
+Nothing independent is in progress. Next steps need the maintainer: the practical
+tests, starting with stage A, and approval of the Beta criteria.
 
 ## Historical notes
 

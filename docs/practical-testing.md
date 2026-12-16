@@ -2,13 +2,32 @@
 
 What is left can only be done with hardware, third party software, accounts or a
 person at the computer. Page and button names are those of the Portuguese
-interface, with English in parentheses. These features are in
-0.1.0-alpha.6, published as an experimental pre-release
+interface, with English in parentheses. The features are in 0.1.0-alpha.6,
+published as an experimental pre-release
 ([download](https://github.com/Y4GoD957/live-delay-controller/releases/tag/v0.1.0-alpha.6)).
+What these results are needed for is in [beta-criteria.md](beta-criteria.md).
 
 Rules for every item: use a test profile in OBS, never paste a stream key into a
 report or screenshot, and do not go on a real platform until the maintainer has
 authorized that test.
+
+## Order
+
+| Stage | What | Needs authorization for | Person's time (estimate) |
+|---|---|---|---|
+| A | Core application on your computer, local destinations | installing the release; changing shortcuts in your games | about 1 hour |
+| B | Stream Deck, Streamer.bot, Aitum | installing each program, accepting its terms | about 2 hours, plus the device |
+| D | Real platforms (private or unlisted) | each platform, each broadcast, your stream keys | about 1 hour per platform |
+| C | Windows compatibility | changing display and accessibility settings; a second computer or a virtual machine | about 2 hours, plus the machines |
+| F | Long runs | using a computer for 6 to 24 hours | unattended |
+| E | Direct platform chat | registering applications with each platform | not started; development work first |
+
+A before everything, because a defect there changes what the others test. D
+before C and E, because platform behaviour is the largest unknown.
+
+Record every result in an issue or in this repository with: date, application
+version (*Sobre*), Windows version, the third party software and its version,
+what was done, what happened. A step not run is recorded as not run.
 
 ## Before any of them
 
@@ -21,7 +40,53 @@ authorized that test.
 4. Press *Start Streaming* in OBS and check that *Visão geral* (Overview) shows
    video arriving.
 
-## Elgato Stream Deck (hardware and software)
+## Stage A: core application
+
+### Physical keyboard and shortcuts in a game
+
+- **Implemented:** global and application shortcuts, profiles, capture, test
+  mode.
+- **Tested:** automation that posts key events to the window.
+- **Needs:** a person typing, with a game in the foreground.
+
+Procedure: in *Atalhos* (Hotkeys), record a combination, use the test mode to see
+it arrive, then press it with a game windowed and full screen. Check that a game
+running as administrator does not receive it (Windows blocks that) and that
+recording a new combination does not run the old one.
+
+**Passes when:** every assigned shortcut works with the game windowed and full screen, or the game is one that runs as administrator and the page says so; the test mode shows each press; recording never runs the old action.
+
+### Presets, profiles and themes
+
+1. In *Controle de delay* > *Presets de delay*: create, rename, reorder,
+   duplicate and delete presets; choose a default and a step.
+2. In *Atalhos*: create a second profile with different keys and switch.
+3. In *Aparência*: create a theme, preview, save, export, delete, import.
+4. Restart the application.
+
+**Passes when:** everything is as you left it after the restart; only the selected profile answers the keyboard; a theme with poor contrast warns.
+
+### Protection controls, compact mode, always on top
+
+1. With OBS publishing and a local destination, *Proteger*.
+2. Press `Ctrl+Alt+F9` and `Ctrl+Alt+F11`, and use the tray entries.
+3. Tick *pode desativar a proteção* on one of the shortcuts and repeat.
+4. Turn on compact mode and always on top, over a game.
+
+**Passes when:** an unticked shortcut never lowers or removes protection and the notice says why (in 0.1.0-alpha.6 the notice is a generic warning); a ticked one does; the compact window stays above the game in windowed and borderless modes.
+
+### Multistream, horizontal and vertical
+
+1. Add two or three local destinations (or RTMP test servers of your own).
+2. Turn on *Vídeo vertical*, restart, send a vertical video from OBS or FFmpeg to
+   the second input and tick *Vídeo vertical* on one destination.
+3. Change the delay, protect, stop one destination, start it again.
+
+**Passes when:** every destination shows the delay; none shows gameplay newer than protection asks; stopping one does not disturb the others.
+
+## Stage B: external integrations
+
+### Elgato Stream Deck
 
 - **Implemented:** plugin with configurable actions, icons, key text, preset
   feedback, pairing and a preset dial; graphical installation from the
@@ -50,7 +115,9 @@ Ready-made profiles do not exist: Elgato documents creating them only by
 exporting from its application. After step 4, export a profile there and attach
 it to an issue.
 
-## Streamer.bot
+**Passes when:** each of the 8 steps behaves as written, with the software version and the device model recorded; a key never shows a state the application is not in.
+
+### Streamer.bot and chat forwarding
 
 - **Implemented:** local WebSocket connection, commands named `LDC ...`, state
   action, chat forwarding, C# snippets as an alternative.
@@ -64,7 +131,22 @@ changes the delay; with no permission ticked it does nothing; an action named
 `LDC state` receives the variables; restarting Streamer.bot reconnects by itself;
 a message from the signed-in account appears once in *Chat*.
 
-## Aitum Multistream and vertical video
+**Passes when:** each check of the list passes with the Streamer.bot version recorded.
+
+### Unified chat
+
+- **Implemented:** normalized messages, separate window, ingestion from
+  Streamer.bot or from a local integration with the *Chat* permission.
+- **Tested:** simulated messages only. No platform is connected directly.
+- **Needs:** Streamer.bot with signed-in accounts.
+
+Procedure: turn the chat on, open *Janela separada* (Pop out), send a message
+from another account on each signed-in platform, and check author, platform and
+order in both windows. Cover the separate window and check that it kept up.
+
+**Passes when:** each message appears once, with the right author and platform, within a few seconds; the media is not disturbed when the chat source is closed.
+
+### Aitum Multistream and vertical video
 
 - **Implemented:** second ingest with the same delay and protection, its own
   destinations, a warning whenever an output bypasses the application.
@@ -87,59 +169,23 @@ Procedure:
 6. Point an Aitum output somewhere else: every page must warn, and integrations
    must report `degraded`.
 
-## Unified chat
+**Passes when:** the six steps behave as written with the plugin version recorded.
 
-- **Implemented:** normalized messages, separate window, ingestion from
-  Streamer.bot or from a local integration with the *Chat* permission.
-- **Tested:** simulated messages only. No platform is connected directly.
-- **Needs:** Streamer.bot with signed-in accounts. Direct adapters need
-  applications registered by the maintainer
-  ([multistream-plugins.md](multistream-plugins.md#chat-sources-not-built-in)).
+## Stage C: Windows compatibility
 
-Procedure: turn the chat on, open *Janela separada* (Pop out), send a message
-from another account on each signed-in platform, and check author, platform and
-order in both windows. Cover the separate window and check that it kept up.
-
-Direct connections are a different item: each needs an application registered by
-the maintainer with that platform, under its terms. Nothing is implemented or
-registered for them.
-
-## Physical keyboard shortcuts
-
-- **Implemented:** global and application shortcuts, profiles, capture, test
-  mode.
-- **Tested:** automation that posts key events to the window.
-- **Needs:** a person typing, with a game in the foreground.
-
-Procedure: in *Atalhos* (Hotkeys), record a combination, use the test mode to see
-it arrive, then press it with a game windowed and full screen. Check that a game
-running as administrator does not receive it (Windows blocks that) and that
-recording a new combination does not run the old one.
-
-## Display scaling and screen reader
+### Display scaling and screen reader
 
 - **Tested:** accessible names, keyboard reach and contrast in the browser.
 - **Needs:** you, because it changes Windows settings.
 
-Procedure: at 125%, 150% and 200% (*Windows Settings > Display > Scale*), open
+Procedure: at 125%, 150%, 175% and 200% (*Windows Settings > Display > Scale*), open
 every page, the compact mode and the chat window; nothing may be cut off. With
 Narrator (`Ctrl+Win+Enter`), go through the overview and turn protection on using
 only the keyboard. Restore your settings.
 
-## NVENC and Intel Quick Sync
+**Passes when:** at every scale nothing is cut off or unreachable; Narrator announces every control used, by name and state.
 
-- **Tested:** x264 and AMD AMF with real OBS. The development computer has an AMD
-  card only.
-- **Needs:** an NVIDIA card or an Intel processor with graphics.
-
-Procedure, with a disposable portable OBS (never your own):
-
-```powershell
-.\scripts\obs-validation.ps1 -Encoders nvenc
-.\scripts\obs-validation.ps1 -Encoders qsv
-```
-
-## Windows 10 and a clean Windows installation
+### Windows 10, clean installation and WebView2
 
 - **Tested:** Windows 11 with everything already present; a missing WebView2 only
   by simulation.
@@ -156,9 +202,82 @@ local destination, send video from OBS, turn a delay on and off, *Sair* in the
 tray, then uninstall from *Windows Settings > Apps* keeping the settings, and
 install again: they must still be there.
 
-## Real platforms
+**Passes when:** the whole procedure works on both systems with nothing installed by hand except OBS; without WebView2 the choices are offered and work.
+
+### NVENC and Intel Quick Sync
+
+- **Tested:** x264 and AMD AMF with real OBS. The development computer has an AMD
+  card only.
+- **Needs:** an NVIDIA card or an Intel processor with graphics.
+
+Procedure, with a disposable portable OBS (never your own):
+
+```powershell
+.\scripts\obs-validation.ps1 -Encoders nvenc
+.\scripts\obs-validation.ps1 -Encoders qsv
+```
+
+**Passes when:** the test passes: delays measured, no engine repair, recording decodes.
+
+## Stage D: real platforms
 
 Only when explicitly authorized, one platform at a time, with a private or
 unlisted stream where the platform allows it. Follow
 [platform-test.pt-BR.md](platform-test.pt-BR.md) and record the results in
 [platform-validation.md](platform-validation.md).
+
+Then, in this order, each as its own broadcast:
+
+1. Each platform alone, private or unlisted: start, watch the playback, delay on,
+   change it, protect, return to live, stop.
+2. Note the platform's own latency at delay 0 and the total with 30 s and 120 s,
+   from a clock visible in the scene.
+3. Stop OBS for 15 s with delay on and start it again.
+4. Protection: watch the playback while protecting; nothing newer than the delay
+   may appear, counting from the clock in the scene.
+5. Two or more platforms at once.
+
+**Passes when:** the playback shows the requested delay (plus the platform's own
+latency), no broadcast ends or reconnects because of a delay change, the clock in
+the scene never shows a time younger than protection allows, and the stream comes
+back after OBS returns. A platform counts as verified only after its playback was
+watched.
+
+## Stage E: direct platform chat
+
+Not implemented. What each platform requires is listed in
+[integrations.md](integrations.md#chat-sources-not-built-in); confirm it in the
+platform's own documentation when the time comes, because those rules change.
+Order of work once an application is registered: authorization, a read-only
+adapter behind the existing chat interface, tokens in the Windows Credential
+Manager, reconnection, then the tests of the unified chat above with that source.
+The chat is not delayed with the video: while the delay is on, viewers react to
+what the streamer did earlier, and the streamer reads it later than that. Whether
+to delay or mark messages is an open decision.
+
+**Passes when:** messages arrive with the adapter alone, survive a network drop,
+no token is found in logs or files, and turning the chat off stops every
+connection.
+
+## Stage F: extended stability
+
+Use the soak tool ([stability.md](stability.md)), whose acceptance criteria apply
+unchanged. It streams to local destinations only. Use the executable of the
+release being judged:
+
+```powershell
+.\scripts\soak.ps1 -Steps D,E -Bin <path>\LiveDelayController.exe
+go run .\tests\soak -bin <path>\LiveDelayController.exe -duration 6h -out soak-6h
+```
+
+and `-duration 12h` or `24h` likewise, after `-check` shows there are enough
+resources. GitHub's runners stop at 6 hours per job, so these need a computer of
+yours that will not sleep or update meanwhile.
+
+**Passes when:** the run reaches its full duration under the criteria of
+stability.md, with private memory not growing beyond the buffered media
+(under 10 MB between the first and last quarter).
+
+With OBS and a real integration attached for an hour or more, also note whether
+the integration reconnects after its program restarts and whether memory or
+processor use keeps rising.

@@ -11,6 +11,8 @@ All notable changes are recorded here, following
   language, instead of appearing as a "streaming problem" with technical text.
 - The user guide describes how shortcuts treat protection, and the features of
   0.1.0-alpha.6.
+- A plan of the practical tests in stages and proposed criteria for the first
+  Beta.
 
 ## [0.1.0-alpha.6] - 2026-12-16
 
