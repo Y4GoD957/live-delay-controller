@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image/color"
 	"log/slog"
@@ -61,6 +62,10 @@ var trayText = map[string][2]string{ // pt-BR, en
 	"destinationTitle": {"Destino", "Destination"},
 	"destinationLost":  {"%s desconectou. Tentando reconectar.", "%s disconnected. Retrying."},
 	"destinationBack":  {"%s reconectou.", "%s reconnected."},
+
+	"refusedTitle":    {"Proteção mantida", "Protection kept"},
+	"refusedMenu":     {"A opção não foi executada porque reduziria a proteção. Para isso, desligue a proteção ou use Voltar ao vivo.", "Nothing was done, because it would lower protection. Turn protection off or use Return to live."},
+	"refusedShortcut": {"O atalho não foi executado porque pode tirar a proteção. Para permitir, marque “pode desativar a proteção” nele, em Atalhos.", "The shortcut was not run, because it may remove protection. To allow it, tick “may remove protection” on it, under Hotkeys."},
 }
 
 type tray struct {
@@ -122,10 +127,21 @@ func (t *tray) state() (string, color.RGBA) {
 
 func (t *tray) do(name string, action func() error) func() {
 	return func() {
-		if err := action(); err != nil {
+		err := action()
+		switch {
+		case errors.Is(err, control.ErrForbidden):
+			// protection working as intended, not a streaming problem
+			t.log.Info("tray action refused to keep protection", "action", name, "error", err)
+			t.refused("refusedMenu")
+		case err != nil:
 			t.log.Warn("tray action failed", "action", name, "error", err)
 		}
 	}
+}
+
+// refused says, in the user's language, why nothing happened.
+func (t *tray) refused(body string) {
+	t.notify(groupProblems, body, t.text("refusedTitle"), t.text(body))
 }
 
 // keeping runs a delay command that must not weaken protection: the menu asks
