@@ -59,10 +59,20 @@ function hotkeyRow(hotkey) {
   describeKeys();
   // while this field records, the global shortcuts must not act
   let renew;
-  const capturing = (on) => act("PUT", "hotkeys/capture", { capturing: on });
+  const choose = (pressed) => {
+    combo = pressed;
+    keys.replaceChildren(...keycaps(combo));
+    describeKeys();
+    markConflicts();
+  };
+  // a shortcut already registered never reaches this field as a key press: the
+  // engine receives it and hands it back here
+  const capturing = (on) => request("PUT", "hotkeys/capture", { capturing: on })
+    .then((reply) => on && reply && reply.pressed && document.activeElement === keys && choose(reply.pressed))
+    .catch(() => {});
   keys.addEventListener("focus", () => {
     capturing(true);
-    renew = setInterval(() => (keys.isConnected ? capturing(true) : clearInterval(renew)), 1000);
+    renew = setInterval(() => (keys.isConnected ? capturing(true) : clearInterval(renew)), 300);
   });
   keys.addEventListener("blur", () => {
     clearInterval(renew);
@@ -73,11 +83,7 @@ function hotkeyRow(hotkey) {
     if (event.key === "Tab" || event.key === "Escape") return;
     event.preventDefault();
     const pressed = comboOf(event);
-    if (!pressed) return;
-    combo = pressed;
-    keys.replaceChildren(...keycaps(combo));
-    describeKeys();
-    markConflicts();
+    if (pressed) choose(pressed);
   });
   const names = hotkeyCatalog ? Object.keys(hotkeyCatalog) : [];
   const stored = hotkey.action || "toggle";

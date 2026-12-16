@@ -270,3 +270,19 @@ func TestShortcutRowsStayTogether(t *testing.T) {
 	b.until("the rows", "document.querySelector('#hotkey-rows .keys')")
 	check("en")
 }
+
+// Recording a combination another shortcut already uses must warn about it. The
+// engine's answer is simulated: the test application registers no global keys.
+func TestRecordingAUsedCombinationWarns(t *testing.T) {
+	_, b := openInterface(t, nil)
+	b.click("#nav [data-page=hotkeys]")
+	b.until("the rows", "document.querySelector('#hotkey-rows .keys')")
+	b.eval(`(() => {
+		const real = request;
+		request = (method, path, body) => path === "hotkeys/capture" && body.capturing
+			? real(method, path, body).then(() => ({ pressed: "Ctrl+Alt+F6" })) : real(method, path, body);
+	})()`, nil)
+	b.call("Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true})
+	b.eval("document.querySelectorAll('#hotkey-rows .keys')[1].focus()", nil)
+	b.until("the warning", "!document.querySelector('#hotkey-conflict').hidden && document.querySelector('#hotkey-save').disabled")
+}
