@@ -54,9 +54,19 @@ func TestUninstallAndReinstall(t *testing.T) {
 			t.Fatalf("install: %v", err)
 		}
 	}
+	isUninstaller := func(name string) bool {
+		n := strings.ToLower(name)
+		return n == "unins000.exe" || strings.HasPrefix(n, "_iu") || n == "_unins.tmp"
+	}
+	// gone waits for the uninstaller too: it deletes itself after the files, and
+	// an installation started before that is given another uninstaller's name
 	gone := func() bool {
-		_, err := os.Stat(exe)
-		return os.IsNotExist(err)
+		for _, path := range []string{exe, uninstaller} {
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				return false
+			}
+		}
+		return len(processes(isUninstaller)) == 0
 	}
 	uninstallKeepingData := func() {
 		t.Helper()
@@ -73,10 +83,6 @@ func TestUninstallAndReinstall(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		isUninstaller := func(name string) bool {
-			n := strings.ToLower(name)
-			return n == "unins000.exe" || strings.HasPrefix(n, "_iu") || n == "_unins.tmp"
-		}
 		seen := map[windows.HWND]bool{}
 		waitUntil(t, 2*time.Minute, "the uninstaller", func() bool {
 			if w := topWindow("#32770", true, processes(isUninstaller)...); w != 0 {
@@ -85,7 +91,7 @@ func TestUninstallAndReinstall(t *testing.T) {
 				postMessageW.Call(uintptr(w), wmCommand, 1, 0) // an OK button
 				time.Sleep(2 * time.Second)
 			}
-			return gone() && len(processes(isUninstaller)) == 0
+			return gone()
 		})
 		_ = cmd.Wait()
 		return len(seen)
@@ -168,7 +174,7 @@ func TestUninstallAndReinstall(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		// all of it was created by this run, as checked above
-		if !gone() {
+		if _, err := os.Stat(exe); err == nil {
 			_ = exec.Command(exe, "-remove-data", "-no-tray").Run()
 			_ = exec.Command(uninstaller, silent...).Run()
 			waitUntil(t, time.Minute, "the uninstaller", gone)
