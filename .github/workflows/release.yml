@@ -1,46 +1,114 @@
 name: Release
 
-# Creates a draft pre-release from a version tag. A person reviews and publishes
-# it. It stays a pre-release until real platforms have been validated.
+# Builds the release once from a frozen commit, verifies the files and, only if
+# asked, drafts a pre-release with them. Started by hand: nothing is built or
+# published by pushing a tag. A person reviews and publishes the draft, which
+# creates the tag at the commit. See docs/releasing.md.
 on:
-  push:
-    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v, such as 0.2.0-beta.1
+        required: true
+      commit:
+        description: Full hash of the validated commit, reachable from main
+        required: true
+      executable_sha256:
+        description: SHA-256 of the validated executable (empty only to learn it)
+        required: false
+      create_draft:
+        description: Create the draft pre-release (needs the maintainer's authorization)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ inputs.version }}
+
+env:
+  VERSION: ${{ inputs.version }}
+  COMMIT: ${{ inputs.commit }}
+  EXE_SHA256: ${{ inputs.executable_sha256 }}
+  DRAFT: ${{ inputs.create_draft }}
 
 jobs:
   release:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - name: Release notes and verification scripts
+        uses: actions/checkout@v7
+        with:
+          path: tools
+          persist-credentials: false
+      - name: The frozen commit
+        uses: actions/checkout@v7
+        with:
+          path: source
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Preflight
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ./tools/scripts/release-preflight.ps1 -Source source -Version $env:VERSION -Commit $env:COMMIT `
+            -ExecutableSha256 $env:EXE_SHA256 -Draft:($env:DRAFT -eq 'true')
+          if ($env:DRAFT -eq 'true') {
+            if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'a draft is created only from main' }
+            if (gh release list --limit 200 --json tagName --jq '.[].tagName' | Select-String -Quiet -SimpleMatch -Pattern "v$env:VERSION") {
+              throw "a release v$env:VERSION already exists"
+            }
+          }
+      - name: Tag it on this runner, so the executable records the version
+        shell: pwsh
+        run: git -C source tag -f "v$env:VERSION"
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: source/go.mod
+          cache-dependency-path: source/go.sum
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: go vet ./...
-      - run: go test -race ./internal/...
       - name: Install FFmpeg and Inno Setup
         run: choco install ffmpeg innosetup --no-progress -y
+      - run: go vet ./...
+        working-directory: source
+      - run: go test -race ./internal/...
+        working-directory: source
       - run: go test -count=1 -timeout 10m ./tests/e2e
+        working-directory: source
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        working-directory: source
       - name: Package
         shell: pwsh
-        run: ./scripts/package.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v', '') -RequireInstaller
+        run: ./source/scripts/package.ps1 -Version $env:VERSION -RequireInstaller
       - name: Record the build and scan the packaged executable
         shell: pwsh
+        working-directory: source
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           go version -m build/app/LiveDelayController.exe
           go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary build/app/LiveDelayController.exe
+      - name: Verify the files
+        shell: pwsh
+        run: |
+          ./tools/scripts/verify-package.ps1 -Dist source/dist -Version $env:VERSION -ExecutableSha256 $env:EXE_SHA256 -Install |
+            Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          Get-Content source/dist/SHA256SUMS.txt |
+            Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "$((Get-FileHash source/build/app/LiveDelayController.exe).Hash.ToLower())  LiveDelayController.exe" |
+            Tee-Object -Append $env:GITHUB_STEP_SUMMARY
       - name: Create draft pre-release
+        if: ${{ inputs.create_draft }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
-          if (-not (Test-Path $notes)) { throw "write $notes before tagging" }
-          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --draft --prerelease --verify-tag --title $env:GITHUB_REF_NAME --notes-file $notes
+          gh release create "v$env:VERSION" (Get-ChildItem source/dist -File).FullName --draft --prerelease `
+            --target $env:COMMIT --title "Live Delay Controller v$env:VERSION" --notes-file "tools/docs/releases/v$env:VERSION.md"
