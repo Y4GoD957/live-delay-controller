@@ -137,6 +137,11 @@ Use **Ativar delay**, os botões de segundos ou os atalhos:
 | `Ctrl+Alt+F10` | alternar |
 | `Ctrl+Alt+F11` | proteção |
 
+Com a proteção ligada, um atalho **não a desliga nem a reduz** sem você permitir:
+`Ctrl+Alt+F9` e `Ctrl+Alt+F11` respondem com o aviso *Proteção mantida*. Para
+permitir, marque **pode desativar a proteção** no atalho, em *Atalhos*. Pela
+janela e por *Voltar ao vivo* na bandeja você continua podendo voltar ao vivo.
+
 Teste os atalhos antes no jogo em *Atalhos* > *Iniciar teste*. Aumentar o delay
 repete o que o público já viu; sem proteção, enquanto acumula, ele ainda assiste
 sem o delay novo.
@@ -152,6 +157,32 @@ no topo.
 
 Clique em **Voltar ao vivo** (`Ctrl+Alt+F9`). O trecho guardado é pulado.
 *Desligar proteção* mantém o delay.
+
+## Presets, perfis de atalhos e aparência
+
+- Em *Controle de delay* > *Presets de delay* você cria, renomeia, duplica,
+  reordena e apaga delays com nome, escolhe o padrão e o passo de aumentar e
+  diminuir.
+- Em *Atalhos* cada **perfil** tem os seus atalhos, e só o selecionado vale. Um
+  atalho pode ser *Global* ou *No aplicativo* (só com a janela em foco).
+- Em *Aparência* escolha ou crie temas de cores, com prévia, e importe ou exporte.
+
+## Vídeo vertical
+
+Desligado por padrão. Em *Configurações* > *Vídeo vertical (segunda entrada)*,
+ligue, reabra o aplicativo e envie o vídeo vertical para o endereço mostrado.
+Depois marque *Vídeo vertical* nos destinos que o recebem. Delay e proteção
+valem para os dois vídeos. Detalhes em
+[vídeo vertical e multistream](https://github.com/Y4GoD957/live-delay-controller/blob/main/docs/multistream-plugins.md).
+
+## Stream Deck, Streamer.bot e chat
+
+Tudo opcional e ajustado em *Configurações* > *Integrações*; cada programa
+recebe só as permissões que você marcar. O plugin do Stream Deck vem com o
+aplicativo, e o chat unificado, somente leitura, mostra o que o Streamer.bot
+envia: o aplicativo não se conecta sozinho a nenhuma plataforma. Ainda **não
+foram testados** com o software Stream Deck nem com o Streamer.bot reais.
+Detalhes em [integrações](https://github.com/Y4GoD957/live-delay-controller/blob/main/docs/integrations.md).
 
 ## 13. Bandeja e encerramento
 
