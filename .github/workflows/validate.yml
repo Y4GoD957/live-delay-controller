@@ -1,0 +1,43 @@
+name: Release validation
+
+# The update an installed alpha.5 offers to the published release, through the
+# application's own interface, on a throwaway runner.
+on:
+  push:
+    branches: ['validate/**']
+
+permissions:
+  contents: read
+
+env:
+  LDC_UI_WEBVIEW_POLICY: '1'
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Download alpha.5 as anyone would
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/Y4GoD957/live-delay-controller/releases/download/v0.1.0-alpha.5'
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/old"
+          foreach ($f in 'LiveDelayController-0.1.0-alpha.5-setup.exe', 'SHA256SUMS.txt') { Invoke-WebRequest "$base/$f" -OutFile "$dir/$f" }
+          $setup = Get-Item "$dir/*-setup.exe"
+          $hash = (Get-FileHash $setup).Hash.ToLower()
+          if (-not (Select-String -Path "$dir/SHA256SUMS.txt" -SimpleMatch "$hash  $($setup.Name)")) { throw "checksum mismatch" }
+      - name: Update from alpha.5 to alpha.6 in the interface
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+          LDC_UPDATE_VERSION: 0.1.0-alpha.6
+          LDC_UPDATE_SHA256: 569a7508af244cabb6759c0111cb84f14f0ac4de15f10194348f7acd51143ad5
+        run: |
+          $env:LDC_SETUP_OLD = (Get-Item "$env:RUNNER_TEMP/old/*-setup.exe").FullName
+          go test -count=1 -timeout 12m -v -run TestGraphicalUpdateToThePublishedRelease ./tests/ui
