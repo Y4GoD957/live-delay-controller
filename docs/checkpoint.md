@@ -5,6 +5,19 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
+### Alpha.7 candidate, not published
+Frozen at `98eb5f9e27735831b62d230b8c9f1145dad2b2d9` on `main`, executable SHA-256
+`d28d8a328699abd19e7a95d7e67e47e4659d160d55584c2b887b3386d38bc33a`. Stage A
+findings corrected; native, installer, removal of data and upgrade validation
+passed ([record](releases/v0.1.0-alpha.7-validation.md)).
+
+Open before asking for authorization: the soak (run 49911901890); real OBS on the
+development computer, which needs free memory; this branch
+(`docs/alpha7-validation`) to be merged into `main` and `develop`;
+beta-criteria.md to be updated. A security advisory draft for A-1 is kept outside
+the repository, in `.local/`, and is not to be published without authorization.
+Creating the draft release needs authorization too.
+
 ### v0.1.0-alpha.6 published on 2026-12-16
 Pre-release from `7225e7473b71f2dd870c1f1c82c3acddcb16d733`, executable SHA-256
 `569a7508af244cabb6759c0111cb84f14f0ac4de15f10194348f7acd51143ad5`; public
@@ -37,7 +50,7 @@ Test state left on that computer: alpha.6 installed, destination "Teste local"
 with a fake key, renamed presets, a profile "Jogo" and a theme "Meu tema". The
 test signal and local destination are stopped.
 
-### Continue here
+### Continue here (after alpha.7)
 The maintainer's physical checks (end of stage-a-results.md) and the report of the
 independent tester. Then the consolidated correction batch.
 
