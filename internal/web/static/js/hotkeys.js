@@ -215,8 +215,12 @@ $("hotkey-form").addEventListener("submit", async (event) => {
 
 // ---- profiles ----
 
+// profileName is what a profile is called on screen. The built-in one follows
+// the interface's language; a name the user chose is shown as typed.
+const profileName = (p) => (p.id === "default" && p.name === "Default" && !p.named ? t("profile.default") : p.name);
+
 function showProfiles() {
-  $("profile-select").replaceChildren(...settings.hotkeyProfiles.map((p) => element("option", { value: p.id, textContent: p.name })));
+  $("profile-select").replaceChildren(...settings.hotkeyProfiles.map((p) => element("option", { value: p.id, textContent: profileName(p) })));
   $("profile-select").value = settings.activeHotkeyProfile;
   $("profile-delete").disabled = settings.hotkeyProfiles.length < 2;
 }
@@ -256,16 +260,17 @@ $("profile-new").onclick = async () => {
   if (name) await changeProfile({ action: "create", name });
 };
 $("profile-rename").onclick = async () => {
-  const name = await askName(t("profile.rename"), activeProfile().name);
-  if (name) await changeProfile({ action: "rename", id: activeProfile().id, name });
+  const shown = profileName(activeProfile());
+  const name = await askName(t("profile.rename"), shown);
+  if (name && name !== shown) await changeProfile({ action: "rename", id: activeProfile().id, name });
 };
 $("profile-duplicate").onclick = async () => {
-  const name = await askName(t("profile.duplicate"), activeProfile().name + " 2");
+  const name = await askName(t("profile.duplicate"), profileName(activeProfile()) + " 2");
   if (name) await changeProfile({ action: "duplicate", id: activeProfile().id, name });
 };
 $("profile-delete").onclick = async () => {
-  const { id, name } = activeProfile();
-  if (await confirmAction(fill("profile.deleteAsk", { name }), t("profile.delete"))) await changeProfile({ action: "delete", id });
+  const { id } = activeProfile();
+  if (await confirmAction(fill("profile.deleteAsk", { name: profileName(activeProfile()) }), t("profile.delete"))) await changeProfile({ action: "delete", id });
 };
 
 // ---- application-only shortcuts ----

@@ -130,7 +130,7 @@ func (c *Controller) Profiles(r ProfileRequest) (Settings, error) {
 		next.HotkeyProfiles = append(next.HotkeyProfiles, p)
 		activate(p)
 	case "rename":
-		next.HotkeyProfiles[i].Name = name
+		next.HotkeyProfiles[i].Name, next.HotkeyProfiles[i].Named = name, true
 	case "activate":
 		activate(next.HotkeyProfiles[i])
 	case "delete":

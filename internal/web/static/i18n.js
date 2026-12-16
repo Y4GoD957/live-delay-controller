@@ -717,6 +717,7 @@ Object.assign(MESSAGES, {
   "profile.new": ["Novo", "New"],
   "profile.rename": ["Renomear", "Rename"],
   "profile.duplicate": ["Duplicar", "Duplicate"],
+  "profile.default": ["Padrão", "Default"],
   "profile.delete": ["Excluir", "Delete"],
   "profile.deleteAsk": ["Excluir o perfil “{name}” e os atalhos dele?", "Delete the profile “{name}” and its shortcuts?"],
   "profile.help": ["Só o perfil selecionado fica ativo. Um perfil novo ou duplicado não pode tirar a proteção até você confirmar cada atalho. Salve as mudanças antes de trocar de perfil.", "Only the selected profile is active. A new or duplicated profile cannot remove protection until you confirm each shortcut. Save your changes before switching."],
