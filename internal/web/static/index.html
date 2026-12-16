@@ -611,7 +611,7 @@
 
     <!-- Appearance -->
     <section class="page" data-name="appearance">
-      <article class="card">
+      <article class="card safe-colors">
         <div class="row">
           <label class="field"><span class="label" data-i18n="appearance.theme"></span><select id="theme-select"></select></label>
           <span class="spacer"></span>
@@ -626,7 +626,20 @@
           <input type="file" id="theme-file" accept="application/json,.json" hidden>
         </div>
       </article>
-      <article class="card">
+      <article class="card" aria-hidden="true" inert>
+        <h2 data-i18n="appearance.preview"></h2>
+        <p data-i18n="appearance.previewText"></p>
+        <p class="muted small" data-i18n="appearance.previewMuted"></p>
+        <div class="row">
+          <button type="button" class="primary" data-i18n="action.save"></button>
+          <button type="button" data-i18n="action.cancel"></button>
+          <button type="button" class="shield" data-i18n="protection.activate"></button>
+          <button type="button" class="caution" data-i18n="action.live"></button>
+          <button type="button" class="danger" data-i18n="profile.delete"></button>
+        </div>
+        <div class="meter"><div style="width: 60%"></div></div>
+      </article>
+      <article class="card safe-colors">
         <h2 data-i18n="appearance.colors"></h2>
         <p class="muted" id="theme-builtin" data-i18n="appearance.builtin"></p>
         <div class="colors" id="theme-colors"></div>
@@ -927,7 +940,7 @@
       </div>
     </div>
   </dialog>
-  <dialog id="name-dialog" aria-labelledby="name-title">
+  <dialog class="safe-colors" id="name-dialog" aria-labelledby="name-title">
     <form class="stack" id="name-form" method="dialog">
       <h2 id="name-title"></h2>
       <label class="field"><span class="label" data-i18n="integrations.name"></span><input id="name-value" required maxlength="40" autocomplete="off"></label>
@@ -938,7 +951,7 @@
       </div>
     </form>
   </dialog>
-  <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-text">
+  <dialog class="safe-colors" id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-text">
     <p id="confirm-text"></p>
     <form method="dialog" class="row">
       <span class="spacer"></span>
