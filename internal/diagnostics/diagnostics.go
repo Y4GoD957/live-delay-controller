@@ -67,7 +67,11 @@ type Facts struct {
 	WebView        string // version, "" when missing
 	CredentialsErr error
 	Destinations   []Destination
-	HotkeyProblems []string
+	// HotkeysOff: this run registers none. GlobalShortcuts counts the active
+	// ones meant to work outside the window.
+	HotkeysOff      bool
+	GlobalShortcuts int
+	HotkeyProblems  []string
 }
 
 const (
@@ -218,9 +222,14 @@ func Run(f Facts) []Check {
 		add("destinations", OK, "ready", "count", count)
 	}
 
-	if len(f.HotkeyProblems) > 0 {
+	switch {
+	case f.HotkeysOff:
+		add("hotkeys", OK, "off")
+	case len(f.HotkeyProblems) > 0:
 		add("hotkeys", Warning, "taken", "keys", strings.Join(f.HotkeyProblems, ", "))
-	} else {
+	case f.GlobalShortcuts == 0:
+		add("hotkeys", OK, "noGlobal")
+	default:
 		add("hotkeys", OK, "registered")
 	}
 	return out

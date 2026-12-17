@@ -8,6 +8,7 @@ import (
 
 	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/delay"
+	"github.com/Y4GoD957/live-delay-controller/internal/hotkeys"
 )
 
 // Settings are the preferences the interface can edit. Platforms, the transition
@@ -94,6 +95,14 @@ func (c *Controller) SetSettings(s Settings) error {
 
 	next := c.cfg
 	apply(&next, s)
+	if !slices.Equal(c.cfg.Hotkeys, next.Hotkeys) {
+		keys, err := checkShortcuts(next.Hotkeys)
+		if err != nil {
+			return err
+		}
+		next.Hotkeys = keys
+		next.Normalize() // the active profile holds them too
+	}
 	if err := check(next); err != nil {
 		return err
 	}
@@ -154,6 +163,32 @@ func apply(next *config.Config, s Settings) {
 	next.Normalize()
 }
 
+// checkShortcuts rejects combinations that cannot work and two active ones on
+// the same keys, however each was written, and returns them written alike. It
+// applies to shortcuts being changed: a file saved earlier still loads.
+func checkShortcuts(keys []config.Hotkey) ([]config.Hotkey, error) {
+	keys = slices.Clone(keys)
+	used := map[hotkeys.Combo]bool{}
+	for i, h := range keys {
+		if h.Keys == "" {
+			continue
+		}
+		combo, err := hotkeys.Parse(h.Keys)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
+		keys[i].Keys = combo.String()
+		if h.Disabled {
+			continue
+		}
+		if used[combo] {
+			return nil, fmt.Errorf("%w: two active shortcuts use %s", ErrInvalid, combo)
+		}
+		used[combo] = true
+	}
+	return keys, nil
+}
+
 // check rejects a configuration that must not be saved.
 func check(next config.Config) error {
 	if err := next.Validate(); err != nil {
@@ -172,6 +207,13 @@ func (c *Controller) UseHotkeys(apply func([]config.Hotkey) []string) {
 	defer c.mu.Unlock()
 	c.applyHotkeys = apply
 	c.hotkeyProblems = apply(slices.Clone(c.cfg.Hotkeys))
+}
+
+// GlobalHotkeys reports whether this run registers system-wide shortcuts.
+func (c *Controller) GlobalHotkeys() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.applyHotkeys != nil
 }
 
 // HotkeyProblems lists shortcuts that could not be registered.

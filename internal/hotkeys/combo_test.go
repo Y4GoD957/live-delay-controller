@@ -24,3 +24,12 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestStringReadsBack(t *testing.T) {
+	for _, keys := range []string{"F6", "F24", "Ctrl+Alt+Shift+Win+A", "Ctrl+1", "Shift+Num5", "Ctrl+Insert", "Alt+Home", "Pause"} {
+		c, err := Parse(keys)
+		if err != nil || c.String() != keys {
+			t.Errorf("%q read as %q, %v", keys, c, err)
+		}
+	}
+}
