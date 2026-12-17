@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (fragment.has("token")) sessionStorage.setItem("token", fragment.get("token"));
 if (fragment.has("page")) sessionStorage.setItem("page", fragment.get("page"));
-if (location.hash) history.replaceState(null, "", location.pathname);
+if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 
 let status = null;
 let settings = null;

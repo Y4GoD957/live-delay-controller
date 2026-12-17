@@ -40,6 +40,7 @@ var (
 	setProp               = user32.NewProc("SetPropW")
 	getProp               = user32.NewProc("GetPropW")
 	findWindowEx          = user32.NewProc("FindWindowExW")
+	getWindowThreadPID    = user32.NewProc("GetWindowThreadProcessId")
 	setWindowPos          = user32.NewProc("SetWindowPos")
 	getWindowRect         = user32.NewProc("GetWindowRect")
 	isZoomed              = user32.NewProc("IsZoomed")
@@ -179,6 +180,11 @@ func (f *appFrame) snapshot() WindowState {
 // Run shows the window and returns when it is closed.
 func (o Window) Run() error {
 	runtime.LockOSThread()
+	// The WebView2 runtime can take seconds to start, with the window already on
+	// screen. Marking it only afterwards would let an exit in that time miss it.
+	marked := make(chan struct{})
+	defer close(marked)
+	go markWhenCreated(o.Title, o.Key, marked)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:  o.DataDir,
 		AutoFocus: true,
@@ -273,6 +279,32 @@ func (o Window) bind(w webview2.WebView, frame *appFrame, toTray *atomic.Bool) e
 		}
 	}
 	return nil
+}
+
+// markWhenCreated marks this process's window as soon as it exists.
+func markWhenCreated(title, key string, done <-chan struct{}) {
+	class, name, mark := windows.StringToUTF16Ptr(windowClassName), windows.StringToUTF16Ptr(title), propName(key)
+	self := uint32(windows.GetCurrentProcessId())
+	for {
+		var h uintptr
+		for {
+			h, _, _ = findWindowEx.Call(0, h, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(name)))
+			if h == 0 {
+				break
+			}
+			var pid uint32
+			getWindowThreadPID.Call(h, uintptr(unsafe.Pointer(&pid)))
+			if pid == self {
+				setProp.Call(h, uintptr(unsafe.Pointer(mark)), 1)
+				return
+			}
+		}
+		select {
+		case <-done:
+			return
+		case <-time.After(2 * time.Millisecond):
+		}
+	}
 }
 
 // propName marks a window with the settings it belongs to.
