@@ -64,6 +64,11 @@ async function requestDelay(value) {
 function nextPreset(direction) {
   if (!status || !settings) return null;
   const current = status.delay.requestedSeconds;
+  const step = settings.adjustStepSeconds;
+  if (step > 0) {
+    const next = Math.min(Math.max(current + direction * step, 0), status.delay.maxSeconds);
+    return next === current ? null : next;
+  }
   const values = [0, ...settings.presets].filter((v) => v <= status.delay.maxSeconds);
   const found = direction > 0 ? values.find((v) => v > current) : values.filter((v) => v < current).pop();
   return found ?? null;
