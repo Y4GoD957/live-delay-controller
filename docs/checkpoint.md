@@ -5,7 +5,28 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
-### Alpha.7: BLOCKED, being corrected on `fix/protection-bypass`
+### Alpha.7, second candidate: VALIDATION PENDING (2026-12-17)
+Corrections merged through #77 (to `develop`) and #78 (to `main`). Frozen at
+`4f1db54d9ed14529daf3aba3f33da2d53c0f8d08` on `main`. Verification-only release
+build (run 50109990007: vet, race tests, end-to-end tests, govulncheck of source
+and executable, package, file verification; no draft, no tag):
+
+| | SHA-256 |
+|---|---|
+| `LiveDelayController.exe` | `a027b4d9a49ee6acd32729c1b9195fe6c38fecb76437055258aea0cde48e90b4` |
+
+Installer, ZIP and plugin hashes differ from build to build. Nothing validated on
+the first candidate (`98eb5f9`, hash `d28d8a32...`) counts for this one.
+
+Running on hosted runners against this commit: the full native validation
+(`validate/alpha.7-final`: window, chat, exit, installer, removal of data,
+upgrades, the BUG-16 control on alpha.6 and the decoded-video test on this build,
+resource comparison) and the progressive soaks (soak workflow, 5 min to 5 h
+30 min). Still to do locally, under the memory, CPU and game safeguards: real OBS
+(protection and publisher reconnection, horizontal with vertical). Alpha.7 is not
+published, tagged or drafted.
+
+### Previous state: alpha.7 BLOCKED on `fix/protection-bypass`
 The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
 weakened by ordinary commands (reproduced on the published alpha.6 and on the
 candidate, with decoded video). The correction and the other findings of the
