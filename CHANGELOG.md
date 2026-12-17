@@ -49,6 +49,8 @@ All notable changes are recorded here, following
 - The diagnostics said the global shortcuts were registered in a run that
   registers none.
 - After the source ended, destinations kept reconnecting with nothing to send.
+- Saving refuses an empty preset list and a new preset above the maximum delay,
+  and a backup no longer carries shortcut confirmations.
 - The log records what was asked to change, by which kind of caller and with
   what outcome, changes of delay and protection, and startup failures. It holds
   no tokens, keys or request contents.

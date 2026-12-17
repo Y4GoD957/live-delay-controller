@@ -54,6 +54,12 @@ func (c *Controller) Export() (Backup, error) {
 		Platforms: slices.Clone(c.cfg.Platforms),
 	}
 	b.Transition.LogoPath, b.Transition.ImagePath, b.Transition.AudioPath = "", "", ""
+	// a confirmation is given on one computer and never travels
+	b.Settings.Hotkeys = unconfirmed(b.Settings.Hotkeys)
+	b.Settings.HotkeyProfiles = slices.Clone(b.Settings.HotkeyProfiles)
+	for i := range b.Settings.HotkeyProfiles {
+		b.Settings.HotkeyProfiles[i].Hotkeys = unconfirmed(b.Settings.HotkeyProfiles[i].Hotkeys)
+	}
 	for i, p := range b.Platforms {
 		key, err := c.secrets.Get(p.ID)
 		if err != nil && !errors.Is(err, secrets.ErrNotFound) {
@@ -62,6 +68,15 @@ func (c *Controller) Export() (Backup, error) {
 		b.Platforms[i].URL = withoutSecrets(p.URL, key)
 	}
 	return b, nil
+}
+
+// unconfirmed copies shortcuts without their confirmations.
+func unconfirmed(keys []config.Hotkey) []config.Hotkey {
+	keys = slices.Clone(keys)
+	for i := range keys {
+		keys[i].Confirmed = false
+	}
+	return keys
 }
 
 // withoutSecrets drops what an address may carry besides the server: a user, a

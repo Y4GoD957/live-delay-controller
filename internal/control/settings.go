@@ -93,8 +93,17 @@ func (c *Controller) SetSettings(s Settings) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	if s.PresetList != nil && len(s.PresetList) == 0 {
+		return fmt.Errorf("%w: keep at least one preset", ErrInvalid)
+	}
 	next := c.cfg
 	apply(&next, s)
+	// one saved before the maximum was lowered stays, marked unavailable
+	for _, p := range next.PresetList {
+		if p.Seconds > next.MaxDelaySeconds && !slices.Contains(c.cfg.PresetList, p) {
+			return fmt.Errorf("%w: preset of %d s is above the maximum delay of %d s", ErrInvalid, p.Seconds, next.MaxDelaySeconds)
+		}
+	}
 	if !slices.Equal(c.cfg.Hotkeys, next.Hotkeys) {
 		keys, err := checkShortcuts(next.Hotkeys)
 		if err != nil {
