@@ -11,6 +11,15 @@ weakened by ordinary commands (reproduced on the published alpha.6 and on the
 candidate, with decoded video). The correction and the other findings of the
 independent alpha.6 test (BUG-01 to BUG-17) are committed on that branch.
 
+A short safety notice was authorized and added to the top of the published
+alpha.6 release notes on 2026-12-16 (Portuguese and English; binaries,
+checksums, tag and previous notes unchanged, checked without credentials). The
+detailed advisory and the alpha.7 publication need separate authorization.
+
+Pull request #77 carries the corrections. End-to-end and interface tests started
+on the development computer were stopped for lack of memory: **not completed**
+there; heavy tests run on hosted runners.
+
 Next: end-to-end, browser and race tests; push and CI; merge; freeze a new
 candidate; validate that exact executable (decoded-video protection test, native
 window and chat tests, installer, upgrades, real OBS, soaks). The tester's
