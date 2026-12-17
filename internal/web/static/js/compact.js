@@ -16,7 +16,7 @@ async function applyWindow() {
   await readPin();
   $("pin").hidden = false; // the native window can stay on top in any mode
   showPin();
-  window.ldcWindow(currentPage === "compact", pinned, document.documentElement.dataset.theme !== "light");
+  await window.ldcWindow(currentPage === "compact", pinned, document.documentElement.dataset.theme !== "light");
 }
 
 PAGES.compact = {
@@ -72,6 +72,12 @@ async function followWindowCommand(st) {
   } else if (command.action === "compact") {
     const compact = command.mode === "toggle" ? currentPage !== "compact" : command.mode === "on";
     showPage(compact ? "compact" : sessionStorage.getItem("fullPage") || "overview");
+    await applyWindow(); // acknowledged only once the window has changed
+  } else if (command.action === "hide" && window.ldcHide) {
+    // acknowledged first: the page goes away with the window
+    await request("POST", "window/ack", { id: command.id });
+    window.ldcHide();
+    return;
   } else if (command.action === "onTop") {
     await readPin();
     pinned = command.mode === "toggle" ? !pinned : command.mode === "on";

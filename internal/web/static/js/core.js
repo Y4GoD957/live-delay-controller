@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (fragment.has("token")) sessionStorage.setItem("token", fragment.get("token"));
 if (fragment.has("page")) sessionStorage.setItem("page", fragment.get("page"));
-if (location.hash) history.replaceState(null, "", location.pathname);
+if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 
 let status = null;
 let settings = null;
@@ -40,7 +40,14 @@ const pending = new Set();
 
 // act runs a command and refreshes. It returns false when the command failed or
 // was already running.
+let ownChange = false; // the next change of settings is this window's
+let formTouched = false; // the page holds edits that were not saved
+document.addEventListener("input", (event) => {
+  if (event.target.closest("#main")) formTouched = true;
+});
+
 async function act(method, path, body) {
+  if (method !== "GET") ownChange = true;
   const command = method + " " + path;
   if (pending.has(command)) return false;
   pending.add(command);
@@ -49,6 +56,7 @@ async function act(method, path, body) {
   try {
     const result = await request(method, path, body);
     actionError = "";
+    if (method !== "GET") formTouched = false;
     return result === null ? true : result;
   } catch (error) {
     actionError = error.message;
@@ -154,6 +162,7 @@ let currentPage = "";
 function showPage(name) {
   if (!document.querySelector(`.page[data-name="${name}"]`)) name = "overview";
   currentPage = name;
+  formTouched = false;
   sessionStorage.setItem("page", name);
   for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.name !== name;
   for (const item of document.querySelectorAll("#nav [data-page]")) {
@@ -216,19 +225,27 @@ function barItem(id, iconName, label) {
 
 let polling = false;
 
+// The chat window only shows the chat: it takes no command meant for the main
+// window, and raises no alert or dialog of its own.
+const POPOUT = new URLSearchParams(location.search).has("popout");
+let shownRevision; // of the settings the page was drawn from
+
 async function refresh() {
   try {
     if (!settings) await loadPreferences();
-    status = await request("GET", "window/status");
+    status = await request("GET", POPOUT ? "status" : "window/status");
     sample(status);
-    followWindowCommand(status).catch(() => {});
+    if (!POPOUT) followWindowCommand(status).catch(() => {});
+    await followSettings(status.settingsRevision);
     renderShell();
     renderShared(status);
     const page = PAGES[currentPage];
     if (page && page.render) page.render(status);
-    renderWizard();
-    followUpdate();
-    checkAlerts().catch(() => {});
+    if (!POPOUT) {
+      renderWizard();
+      followUpdate();
+      checkAlerts().catch(() => {});
+    }
   } catch (error) {
     // never keep showing a state the engine no longer confirms
     status = null;
@@ -246,7 +263,23 @@ async function loop() {
     await refresh();
     polling = false;
   }
-  setTimeout(loop, document.hidden ? 3000 : 500);
+  // a command waits 3 s for the window, covered or not
+  setTimeout(loop, document.hidden ? (window.ldcWindow ? 1000 : 3000) : 500);
+}
+
+// followSettings picks up settings changed elsewhere, such as by a script or an
+// integration. A form the user has edited is left as it is, and they are told.
+async function followSettings(revision) {
+  if (revision === shownRevision) return;
+  const first = shownRevision === undefined;
+  shownRevision = revision;
+  if (first) return;
+  const own = ownChange;
+  ownChange = false;
+  await loadPreferences();
+  const page = PAGES[currentPage];
+  if (formTouched && !own) toast(t("settings.changedElsewhere"));
+  else if (!own && page && page.load) await page.load();
 }
 
 async function loadPreferences() {

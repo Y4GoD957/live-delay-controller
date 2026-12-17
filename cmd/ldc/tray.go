@@ -63,7 +63,9 @@ var trayText = map[string][2]string{ // pt-BR, en
 	"destinationLost":  {"%s desconectou. Tentando reconectar.", "%s disconnected. Retrying."},
 	"destinationBack":  {"%s reconectou.", "%s reconnected."},
 
-	"refusedTitle":    {"Proteção mantida", "Protection kept"},
+	"refusedTitle": {"Proteção mantida", "Protection kept"},
+	"confirmUnprotect": {"A proteção contra stream sniping está ligada. Removê-la mesmo assim? Quem assiste poderá ver o jogo mais cedo.",
+		"Stream sniping protection is on. Remove it anyway? Viewers may see the game sooner."},
 	"refusedMenu":     {"A opção não foi executada porque reduziria a proteção. Para isso, desligue a proteção ou use Voltar ao vivo.", "Nothing was done, because it would lower protection. Turn protection off or use Return to live."},
 	"refusedShortcut": {"O atalho não foi executado porque pode tirar a proteção. Para permitir, marque “pode desativar a proteção” nele, em Atalhos.", "The shortcut was not run, because it may remove protection. To allow it, tick “may remove protection” on it, under Hotkeys."},
 }
@@ -77,6 +79,16 @@ type tray struct {
 
 	mu       sync.Mutex
 	notified map[string]time.Time
+
+	// ask replaces the confirmation dialog in tests.
+	ask func(string) bool
+}
+
+func (t *tray) confirm(message string) bool {
+	if t.ask != nil {
+		return t.ask(message)
+	}
+	return desktop.Confirm(appName, message)
 }
 
 // eventMessages are logged warnings that the watcher already reports.
@@ -151,6 +163,20 @@ func (t *tray) keeping(id string, args control.Args) func() error {
 	return func() error { return t.controller.ExecuteAllowing(id, args, false) }
 }
 
+// leaveProtection asks before an entry removes protection: protected runs after
+// the user agrees, otherwise is what the entry does when nothing is protected.
+func (t *tray) leaveProtection(protected, otherwise func() error) func() error {
+	return func() error {
+		if !t.controller.Protected() {
+			return otherwise()
+		}
+		if !t.confirm(t.text("confirmUnprotect")) {
+			return nil
+		}
+		return protected()
+	}
+}
+
 // open shows the window. page applies only when the window is not open yet.
 func (t *tray) open(page string) func() {
 	return t.do("open", func() error { return openWindow(t.configPath, page) })
@@ -189,10 +215,10 @@ func (t *tray) menu() []desktop.MenuItem {
 		{Label: status[len(appName)+1:], Disabled: true},
 		{},
 		{Label: t.text("enable"), Action: t.do("enable", t.keeping("delay.enable", nil))},
-		{Label: t.text("disable"), Action: t.do("disable", c.Disable)},
+		{Label: t.text("disable"), Action: t.do("disable", t.leaveProtection(c.GoLive, c.Disable))},
 		{Label: t.text("toggle"), Action: t.do("toggle", t.keeping("delay.toggle", nil))},
 		{Label: t.text("presets"), Submenu: presets},
-		{Label: t.text("protect"), Checked: c.Protected(), Action: t.do("protect", c.ToggleProtection)},
+		{Label: t.text("protect"), Checked: c.Protected(), Action: t.do("protect", t.leaveProtection(c.ToggleProtection, c.ToggleProtection))},
 		{},
 		{Label: t.text("settings"), Action: t.open("settings")},
 		{Label: t.text("exit"), Action: func() { t.exit("tray menu") }},

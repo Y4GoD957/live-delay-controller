@@ -93,7 +93,8 @@ type Engine struct {
 	reached  bool   // protection has been enforced since it was armed
 
 	applied  time.Duration
-	degraded bool // the delay was reduced because the content did not fit
+	sentAt   time.Time // when gameplay was last sent
+	degraded bool      // the delay was reduced because the content did not fit
 	resyncs  uint64
 	clamps   uint64
 
@@ -118,9 +119,16 @@ func (e *Engine) MaxDelay() time.Duration {
 
 // SetDelay requests a new delay. Zero returns to live. Output continues
 // unchanged until the change can be applied on a keyframe.
+//
+// While protection is on it only ever raises what protection holds: a shorter
+// delay, zero included, is refused for every caller. Leaving or lowering
+// protection is asked for by name, with GoLive, Unprotect or ChangeProtection.
 func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	e.mu.Lock()
-	err := e.setDelay(d, now)
+	err := e.weakens(d)
+	if err == nil {
+		err = e.setDelay(d, now)
+	}
 	e.mu.Unlock()
 	if err != nil {
 		return err
@@ -129,27 +137,26 @@ func (e *Engine) SetDelay(d time.Duration, now time.Time) error {
 	return nil
 }
 
-// ErrWouldWeaken is returned by SetDelayKeepingProtection when the change would
-// leave protection or lower the delay it is holding.
+// GoLive removes protection and returns to live in one step, for a caller that
+// asked for exactly that.
+func (e *Engine) GoLive(now time.Time) {
+	e.mu.Lock()
+	e.strict = false
+	_ = e.setDelay(0, now) // zero is always in range
+	e.mu.Unlock()
+	e.wake()
+}
+
+// ErrWouldWeaken is returned when a change would leave protection or lower the
+// delay it is holding without having asked for that.
 var ErrWouldWeaken = errors.New("would weaken protection")
 
-// SetDelayKeepingProtection is SetDelay for callers that must not weaken strict
-// protection: while it is on, only a delay at least as long as the one being
-// held is accepted. The check and the change happen under one lock, so protection
-// cannot be dropped between them.
-func (e *Engine) SetDelayKeepingProtection(d time.Duration, now time.Time) error {
-	e.mu.Lock()
+// weakens refuses d when protection is holding more than that. The lock is held,
+// so the check and the change that follows cannot be separated.
+func (e *Engine) weakens(d time.Duration) error {
 	if e.strict && d < e.requested {
-		held := e.requested
-		e.mu.Unlock()
-		return fmt.Errorf("%w: %v is below the %v held by protection", ErrWouldWeaken, d, held)
+		return fmt.Errorf("%w: %v is below the %v held by protection", ErrWouldWeaken, d, e.requested)
 	}
-	err := e.setDelay(d, now)
-	e.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	e.wake()
 	return nil
 }
 
@@ -166,9 +173,6 @@ func (e *Engine) setDelay(d time.Duration, now time.Time) error {
 		e.pending = nil
 	case e.pending == nil || e.pending.delay != d:
 		e.pending = &change{delay: d, requestedAt: now}
-	}
-	if d == 0 {
-		e.strict = false // going live is an explicit choice
 	}
 	return nil
 }
@@ -342,6 +346,7 @@ func (e *Engine) emit(p *media.Packet, now time.Time) (Frame, bool) {
 	}
 	if e.cover == nil {
 		e.applied = now.Sub(p.Arrival)
+		e.sentAt = now
 	}
 
 	return Frame{Packet: p, DTS: dts, Cover: e.cover != nil}, true
@@ -360,7 +365,9 @@ func (e *Engine) Status(now time.Time) (s Status) {
 		Clamps:     e.clamps,
 		Recoveries: e.recoveries,
 	}
-	defer e.describeProtection(&s)
+	// playing, but the source is gone and everything buffered has been sent
+	idle := e.playing && now.Sub(e.sentAt) > sourceStale
+	defer func() { e.describeProtection(&s, idle) }()
 
 	if e.strict && !e.playing && e.pending == nil {
 		s.State = StateError
@@ -372,6 +379,8 @@ func (e *Engine) Status(now time.Time) (s Status) {
 		if e.degraded {
 			s.State = StateError
 			s.Warning = "delay was reduced: the buffer memory limit cannot hold it"
+		} else if idle {
+			s.State = StateIdle
 		} else if e.target == 0 {
 			s.State = StateLive
 		} else {
@@ -392,6 +401,11 @@ func (e *Engine) Status(now time.Time) (s Status) {
 		s.Progress = min(max(float64(now.Sub(e.pending.requestedAt))/float64(total), 0), 1)
 	} else {
 		s.Progress = 0
+	}
+
+	// time passing without video fills nothing
+	if newest, _ := e.buf.Source(); e.pending.delay > 0 && !e.playing && (newest == nil || now.Sub(newest.Arrival) > sourceStale) {
+		s.Progress, s.Remaining = 0, e.pending.delay
 	}
 
 	switch {

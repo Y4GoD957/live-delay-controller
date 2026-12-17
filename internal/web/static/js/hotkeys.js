@@ -49,6 +49,9 @@ function markConflicts() {
   }
   $("hotkey-conflict").hidden = conflicts === 0;
   $("hotkey-save").disabled = conflicts > 0;
+  // a key alone is taken from every other program, games included
+  $("hotkey-bare").hidden = !rows.some(({ value }) =>
+    !value.disabled && value.scope !== "app" && value.keys !== "" && !value.keys.includes("+"));
   $("hotkey-empty").hidden = rows.length > 0;
 }
 

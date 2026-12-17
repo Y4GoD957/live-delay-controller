@@ -576,7 +576,12 @@ func (r *run) scenario(ctx context.Context) {
 					r.violate("a delay above the maximum was accepted")
 				}
 				r.event("return to live")
-				r.change("delay/disable", 0)
+				// protection is on here: only the explicit request may end it
+				if err := r.call("POST", "delay/disable", nil, nil); err == nil {
+					r.violate("an ordinary command removed protection")
+				}
+				r.post("delay/disable", map[string]bool{"confirm": true})
+				r.count(func(e *evidence) { e.DelayCommands++ })
 				ok := wait(step)
 				if ok {
 					r.confirm(0)

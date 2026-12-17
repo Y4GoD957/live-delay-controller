@@ -48,6 +48,10 @@ type IntegrationState struct {
 }
 
 func modeOf(d DelayStatus, publishing bool) string {
+	// no video coming in or going out: nothing is delayed or protected on air
+	if d.State == "idle" && !publishing && !d.Covering && d.Protection != "error" && d.Protection != "degraded" {
+		return ModeOffline
+	}
 	switch d.Protection {
 	case "protected":
 		return ModeProtected

@@ -83,7 +83,7 @@ func removeAll(configPath string, store secrets.Store) error {
 	for _, file := range copies {
 		errs = append(errs, os.Remove(file))
 	}
-	for _, name := range []string{filepath.Base(configPath), "api-token", "window.json", "logs", "webview2", "updates"} {
+	for _, name := range []string{filepath.Base(configPath), "api-token", "window.json", "chatwindow.json", "logs", "webview2", "updates"} {
 		errs = append(errs, os.RemoveAll(filepath.Join(dir, name)))
 	}
 	_ = os.Remove(dir) // succeeds only if now empty

@@ -128,3 +128,39 @@ func TestARefusedCommandIsExplainedNotReportedAsAProblem(t *testing.T) {
 		t.Errorf("protection was not kept: %+v", d)
 	}
 }
+
+// Removing protection from the menu asks first, and does nothing when refused.
+func TestTheMenuAsksBeforeRemovingProtection(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	pipeline := app.New(app.Options{MaxDelay: 5 * time.Minute, MaxBytes: 1 << 20, Retry: output.DefaultPolicy(), Logger: log})
+	c, err := control.New(pipeline, config.Default(), filepath.Join(t.TempDir(), "config.json"), &secrets.Memory{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Protect(2 * time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	m := newTray(c, "", func() {}, log)
+	agree, asked := false, 0
+	m.ask = func(string) bool { asked++; return agree }
+
+	for _, run := range []func() error{
+		m.leaveProtection(c.GoLive, c.Disable),
+		m.leaveProtection(c.ToggleProtection, c.ToggleProtection),
+	} {
+		if err := run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := c.Delay(); asked != 2 || d.RequestedSeconds != 120 || d.Protection == "disabled" {
+		t.Fatalf("asked %d times, %+v", asked, d)
+	}
+
+	agree = true
+	if err := m.leaveProtection(c.GoLive, c.Disable)(); err != nil {
+		t.Fatal(err)
+	}
+	if d := c.Delay(); d.RequestedSeconds != 0 || d.Protection != "disabled" {
+		t.Errorf("after agreeing: %+v", d)
+	}
+}

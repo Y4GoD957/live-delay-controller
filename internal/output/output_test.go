@@ -53,3 +53,20 @@ func TestFramesAreIgnoredWhileDisconnected(t *testing.T) {
 		t.Errorf("status = %+v", st)
 	}
 }
+
+// Once the source has ended, a session the server drops is not opened again
+// until there is something to send.
+func TestSilenceIsOnlyTheEndOfFlowingMedia(t *testing.T) {
+	o := &Output{queue: make(chan delay.Frame, 2), status: Status{State: StateRetrying}}
+	if o.silent() {
+		t.Error("an output that was never given media must keep trying to connect")
+	}
+	o.Push(key)
+	if o.silent() {
+		t.Error("media is flowing")
+	}
+	o.offered = o.offered.Add(-2 * silenceLimit)
+	if !o.silent() {
+		t.Error("the media stopped")
+	}
+}

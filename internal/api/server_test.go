@@ -182,8 +182,20 @@ func TestSettingsAndProtectionRoutes(t *testing.T) {
 	if got := f.expect(200, "POST", "/api/protection/enable", `{"seconds": 60}`); !strings.Contains(got, `"protection":"arming"`) {
 		t.Errorf("protect = %s", got)
 	}
-	if got := f.expect(200, "POST", "/api/delay/decrease", ""); !strings.Contains(got, `"requestedSeconds":30`) {
-		t.Errorf("decrease = %s", got)
+	// the window's own token is no exception: nothing ordinary shortens it
+	for route, body := range map[string]string{
+		"/api/delay/decrease": "", "/api/delay/set": `{"seconds": 30}`, "/api/delay/enable": `{"seconds": 30}`,
+		"/api/delay/toggle": "", "/api/delay/disable": "", "/api/protection/enable": `{"seconds": 30}`,
+		"/api/commands/delay.set": `{"seconds": 30}`, "/api/commands/delay.decrease": "{}",
+	} {
+		f.expect(403, "POST", route, body)
+	}
+	if got := f.expect(200, "GET", "/api/delay", ""); !strings.Contains(got, `"requestedSeconds":60`) || strings.Contains(got, `"protection":"disabled"`) {
+		t.Errorf("a refused request changed something: %s", got)
+	}
+	f.expect(400, "POST", "/api/protection/change", `{"seconds": 30}`)
+	if got := f.expect(200, "POST", "/api/protection/change", `{"seconds": 30, "confirm": true}`); !strings.Contains(got, `"requestedSeconds":30`) || strings.Contains(got, `"protection":"disabled"`) {
+		t.Errorf("change = %s", got)
 	}
 	if got := f.expect(200, "POST", "/api/delay/increase", ""); !strings.Contains(got, `"requestedSeconds":60`) {
 		t.Errorf("increase = %s", got)

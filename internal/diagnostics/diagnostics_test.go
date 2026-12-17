@@ -95,3 +95,15 @@ func TestReportHoldsNothingPrivate(t *testing.T) {
 		t.Error("local addresses are needed to diagnose:\n" + report)
 	}
 }
+
+func TestHotkeysSayWhatThisRunRegisters(t *testing.T) {
+	for code, f := range map[string]Facts{
+		"off":        {HotkeysOff: true, GlobalShortcuts: 3},
+		"noGlobal":   {},
+		"registered": {GlobalShortcuts: 3},
+	} {
+		if c := find(t, Run(f), "hotkeys"); c.Code != code {
+			t.Errorf("%s, want %s", c.Code, code)
+		}
+	}
+}

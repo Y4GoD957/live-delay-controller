@@ -1,9 +1,12 @@
 package desktop
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -34,6 +37,10 @@ var (
 )
 
 var (
+	setProp               = user32.NewProc("SetPropW")
+	getProp               = user32.NewProc("GetPropW")
+	findWindowEx          = user32.NewProc("FindWindowExW")
+	getWindowThreadPID    = user32.NewProc("GetWindowThreadProcessId")
 	setWindowPos          = user32.NewProc("SetWindowPos")
 	getWindowRect         = user32.NewProc("GetWindowRect")
 	isZoomed              = user32.NewProc("IsZoomed")
@@ -173,6 +180,11 @@ func (f *appFrame) snapshot() WindowState {
 // Run shows the window and returns when it is closed.
 func (o Window) Run() error {
 	runtime.LockOSThread()
+	// The WebView2 runtime can take seconds to start, with the window already on
+	// screen. Marking it only afterwards would let an exit in that time miss it.
+	marked := make(chan struct{})
+	defer close(marked)
+	go markWhenCreated(o.Title, o.Key, marked)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:  o.DataDir,
 		AutoFocus: true,
@@ -187,31 +199,22 @@ func (o Window) Run() error {
 	defer w.Destroy()
 
 	frame := &appFrame{handle: uintptr(w.Window()), state: LoadWindowState(o.StateFile)}
+	setProp.Call(frame.handle, uintptr(unsafe.Pointer(propName(o.Key))), 1)
+	if o.Bare {
+		frame.state.Compact, frame.state.OnTop = true, false
+	}
 	smallest := frame.scale(minimumSize)
 	w.SetSize(int(smallest.Width), int(smallest.Height), webview2.HintMin)
 	frame.place()
 
-	// the interface can only ask for these three things
-	if err := w.Bind("ldcPickFile", func(kind string) {
-		go func() {
-			path, err := json.Marshal(pickFile(frame.handle, kind))
-			if err != nil {
-				return
-			}
-			w.Dispatch(func() { w.Eval("window.ldcFilePicked(" + string(path) + ")") })
-		}()
-	}); err != nil {
-		return err
-	}
-	if err := w.Bind("ldcWindow", frame.apply); err != nil {
-		return err
-	}
-	if err := w.Bind("ldcWindowState", frame.snapshot); err != nil {
-		return err
+	var toTray atomic.Bool
+	if !o.Bare {
+		if err := o.bind(w, frame, &toTray); err != nil {
+			return err
+		}
 	}
 
 	done := make(chan struct{})
-	var toTray atomic.Bool
 	var watching sync.WaitGroup
 	watching.Add(1)
 	go func() {
@@ -244,24 +247,96 @@ func (o Window) Run() error {
 	return nil
 }
 
-func appWindow(title string) uintptr {
-	h, _, _ := findWindow.Call(uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(windowClassName))),
-		uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(title))))
-	// A window that was closed disappears about 170 ms before its process ends
-	// (measured). Counting it as open would swallow a "show" sent in that gap.
-	// The window is never kept hidden on purpose, so hidden means closing.
-	if h != 0 && !windows.IsWindowVisible(windows.HWND(h)) {
-		return 0
+// bind gives the page the few things it can ask of its own window.
+func (o Window) bind(w webview2.WebView, frame *appFrame, toTray *atomic.Bool) error {
+	if err := w.Bind("ldcPickFile", func(kind string) {
+		go func() {
+			path, err := json.Marshal(pickFile(frame.handle, kind))
+			if err != nil {
+				return
+			}
+			w.Dispatch(func() { w.Eval("window.ldcFilePicked(" + string(path) + ")") })
+		}()
+	}); err != nil {
+		return err
 	}
-	return h
+	if err := w.Bind("ldcWindow", frame.apply); err != nil {
+		return err
+	}
+	if err := w.Bind("ldcWindowState", frame.snapshot); err != nil {
+		return err
+	}
+	// hiding leaves the application running, whatever closing the window does
+	if err := w.Bind("ldcHide", func() {
+		toTray.Store(true)
+		postMessage.Call(frame.handle, wmClose, 0, 0)
+	}); err != nil {
+		return err
+	}
+	if o.OpenChat != nil {
+		if err := w.Bind("ldcChat", o.OpenChat); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// WindowOpen reports whether the application window exists.
-func WindowOpen(title string) bool { return appWindow(title) != 0 }
+// markWhenCreated marks this process's window as soon as it exists.
+func markWhenCreated(title, key string, done <-chan struct{}) {
+	class, name, mark := windows.StringToUTF16Ptr(windowClassName), windows.StringToUTF16Ptr(title), propName(key)
+	self := uint32(windows.GetCurrentProcessId())
+	for {
+		var h uintptr
+		for {
+			h, _, _ = findWindowEx.Call(0, h, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(name)))
+			if h == 0 {
+				break
+			}
+			var pid uint32
+			getWindowThreadPID.Call(h, uintptr(unsafe.Pointer(&pid)))
+			if pid == self {
+				setProp.Call(h, uintptr(unsafe.Pointer(mark)), 1)
+				return
+			}
+		}
+		select {
+		case <-done:
+			return
+		case <-time.After(2 * time.Millisecond):
+		}
+	}
+}
+
+// propName marks a window with the settings it belongs to.
+func propName(key string) *uint16 {
+	sum := sha256.Sum256([]byte(strings.ToLower(key)))
+	return windows.StringToUTF16Ptr(fmt.Sprintf("LiveDelayController-%x", sum[:8]))
+}
+
+func appWindow(title, key string) uintptr {
+	class, name, mark := windows.StringToUTF16Ptr(windowClassName), windows.StringToUTF16Ptr(title), propName(key)
+	var h uintptr
+	for {
+		h, _, _ = findWindowEx.Call(0, h, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(name)))
+		if h == 0 {
+			return 0
+		}
+		// A window that was closed disappears about 170 ms before its process
+		// ends (measured). Counting it as open would swallow a "show" sent in
+		// that gap. The window is never kept hidden on purpose, so hidden means
+		// closing.
+		if mine, _, _ := getProp.Call(h, uintptr(unsafe.Pointer(mark))); mine != 0 && windows.IsWindowVisible(windows.HWND(h)) {
+			return h
+		}
+	}
+}
+
+// WindowOpen reports whether this application window exists.
+func WindowOpen(title, key string) bool { return appWindow(title, key) != 0 }
 
 // FocusWindow brings an open application window to the front.
-func FocusWindow(title string) bool {
-	h := appWindow(title)
+func FocusWindow(title, key string) bool {
+	h := appWindow(title, key)
 	if h == 0 {
 		return false
 	}
@@ -273,8 +348,8 @@ func FocusWindow(title string) bool {
 }
 
 // CloseWindow asks an open application window to close.
-func CloseWindow(title string) {
-	if h := appWindow(title); h != 0 {
+func CloseWindow(title, key string) {
+	if h := appWindow(title, key); h != 0 {
 		postMessage.Call(h, wmClose, 0, 0)
 	}
 }

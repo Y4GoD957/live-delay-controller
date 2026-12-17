@@ -102,6 +102,13 @@ func (s *sim) set(d time.Duration) {
 	}
 }
 
+// lower is the deliberate change of what protection holds.
+func (s *sim) lower(d time.Duration) {
+	if err := s.engine.ChangeProtection(d, s.now); err != nil {
+		s.t.Fatalf("ChangeProtection(%v): %v", d, err)
+	}
+}
+
 func (s *sim) status() Status { return s.engine.Status(s.now) }
 
 // checkContinuity verifies the guarantees that hold across any sequence of

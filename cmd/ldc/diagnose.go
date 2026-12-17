@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/api"
+	"github.com/Y4GoD957/live-delay-controller/internal/config"
 	"github.com/Y4GoD957/live-delay-controller/internal/control"
 	"github.com/Y4GoD957/live-delay-controller/internal/desktop"
 	"github.com/Y4GoD957/live-delay-controller/internal/diagnostics"
@@ -45,6 +46,12 @@ func diagnose(c *control.Controller, store secrets.Store, dir, token string, log
 			FreeDisk:            sysstats.FreeDisk(dir),
 			WebView:             desktop.WebViewVersion(),
 			HotkeyProblems:      c.HotkeyProblems(),
+			HotkeysOff:          !c.GlobalHotkeys(),
+		}
+		for _, h := range settings.Hotkeys {
+			if h.Keys != "" && !h.Disabled && h.Scope != config.ScopeApp {
+				facts.GlobalShortcuts++
+			}
 		}
 		if v := status.Vertical; v != nil {
 			facts.VerticalServer, facts.VerticalPublishing, facts.VerticalError = v.Server, v.Publishing, v.LastError

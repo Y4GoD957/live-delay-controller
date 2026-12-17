@@ -281,3 +281,41 @@ stability.md, with private memory not growing beyond the buffered media
 With OBS and a real integration attached for an hour or more, also note whether
 the integration reconnects after its program restarts and whether memory or
 processor use keeps rising.
+
+## Independent validation of alpha.6 (2026-12-16)
+
+An independent tester ran the **published 0.1.0-alpha.6** (executable hash checked)
+on a Windows 11 computer with an isolated instance, a real OBS 33.0.3 (NVENC H.264,
+1080p60, about 6 Mbps), local receivers and one real Twitch broadcast of about 38
+minutes with one connection and no drops. This is evidence about alpha.6 only; none
+of it is evidence about alpha.7, and the same tests are repeated on the final
+alpha.7 executable.
+
+What it established, measured outside the application (decoded frames and the
+platform's own player, not the application's counters):
+
+- On Twitch the delay followed 0, 15, 30, 60, 120, 30 and 0 s within 0.3 s and in
+  under 3 s; the platform added about 3.7 s. Protection showed the transition
+  screen and then 120-second-old content.
+- A protected publisher reconnection let no fresh frame through. Audio and video
+  stayed synchronized to 9.6 ms.
+- Global shortcuts pressed on a physical keyboard acted within 0.25 s and refused
+  to weaken protection.
+- The Stream Deck plugin installed from the application and paired with the real
+  Elgato software (MK.2); its keys were not exercised.
+- **Critical defect (BUG-16):** with protection at 120 s and shown as *protected*,
+  an ordinary delay command from the window's token or a sensitive credential was
+  accepted, and gameplay 30 s and then 15 s old was delivered while the application
+  kept saying *protected*. Reproduced three times, once on Twitch. Fixed in
+  alpha.7 ([traceability](alpha7-traceability.md)); Twitch protection must pass
+  again on the corrected build before it is called passed.
+- Sixteen further defects (BUG-01 to BUG-15 and BUG-17) and twelve usability
+  suggestions, all handled in the same traceability.
+
+Not tested: passive Twitch discards (7,067 seen on the principal instance, cause
+undetermined), audio on Twitch (the test stream was silent), the Stream Deck keys,
+shortcuts with a game in front, gameplay performance, Streamer.bot, Aitum
+Multistream and every other platform.
+
+The original report and evidence stay in a private local folder; they hold paths,
+names and platform captures and are not published.

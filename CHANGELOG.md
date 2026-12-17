@@ -7,6 +7,15 @@ All notable changes are recorded here, following
 
 ### Security
 
+- **Strict protection could be silently weakened.** With protection on, an
+  ordinary delay command sent with the window's token (scripts,
+  `ldc-control.ps1`) or by an integration with the *sensitive* permission
+  shortened the delay while the application kept reporting *protected*.
+  Confirmed in 0.1.0-alpha.6. No ordinary command shortens what protection holds
+  now, whoever sends it; lowering or ending protection is a separate action that
+  names it (see [the API](docs/api.md#stream-sniping-protection)).
+- *Protected* is no longer reported once the source has stopped and the buffer
+  has drained.
 - Uninstalling and choosing to delete the data left `integrations.json` behind,
   so an integration authorized before stayed authorized after a reinstallation.
   Authorizations are now deleted first, ones left by an earlier removal are
@@ -17,6 +26,36 @@ All notable changes are recorded here, following
 ### Fixed
 
 - The same removal left `window.json` behind.
+- `window.show`, `window.hide` and `window.toggle` were missing from the command
+  catalog when shortcuts were off (`-no-hotkeys`). Hiding closes the window to
+  the tray even when closing it quits, and showing answers only once the window
+  is there.
+- The chat's separate window was a generic browser popup that also took window
+  commands, so some of them did nothing or reported a failure. It is now a chat
+  window of the application: no address bar, no window controls, open while the
+  main window is hidden and closed when the application exits.
+- The window of an instance started with `-config` could not be reopened while
+  another instance's window was open, and `-page` was ignored.
+- The step buttons of the window ignored the configured adjustment step, and so
+  did `/api/delay/increase` and `/api/delay/decrease`.
+- Shortcuts are checked when changed: unknown keys, modifiers alone and two
+  active ones on the same keys, however written, are refused. A global shortcut
+  without a modifier gets a warning.
+- `localhost`, `127.0.0.1` and `::1` count as one server when looking for two
+  destinations that would publish the same stream.
+- A settings file with a byte order mark was treated as damaged.
+- Without video the delay no longer reports buffering progress, and integrations
+  report *offline* rather than *protected* or *arming* once nothing is on air.
+- The diagnostics said the global shortcuts were registered in a run that
+  registers none.
+- After the source ended, destinations kept reconnecting with nothing to send.
+- Saving refuses an empty preset list and a new preset above the maximum delay,
+  and a backup no longer carries shortcut confirmations.
+- The log records what was asked to change, by which kind of caller and with
+  what outcome, changes of delay and protection, and startup failures. It holds
+  no tokens, keys or request contents.
+- Settings changed by a script or an integration appear in the open window. A
+  form with unsaved edits is left as it is, with a notice.
 - Saving *Settings* merged repeated delay presets and sorted them. The presets
   are now edited only in *Delay control*, which *Settings* links to.
 - Named delay buttons overlapped each other in compact mode.

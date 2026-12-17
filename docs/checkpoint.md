@@ -5,6 +5,62 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
+### Alpha.7: BLOCKED, being corrected on `fix/protection-bypass`
+The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
+weakened by ordinary commands (reproduced on the published alpha.6 and on the
+candidate, with decoded video). The correction and the other findings of the
+independent alpha.6 test (BUG-01 to BUG-17) are committed on that branch.
+
+A short safety notice was authorized and added to the top of the published
+alpha.6 release notes on 2026-12-16 (Portuguese and English; binaries,
+checksums, tag and previous notes unchanged, checked without credentials). The
+detailed advisory and the alpha.7 publication need separate authorization.
+
+Pull request #77 carries the corrections. End-to-end and interface tests started
+on the development computer were stopped for lack of memory: **not completed**
+there; heavy tests run on hosted runners.
+
+Preliminary validation on hosted runners (2026-12-17), on the branch before the
+last window fixes:
+- PR #77 CI passed: race, end-to-end, Staticcheck, plugin, soak smoke run, package,
+  and the decoded-video protection test (30 s).
+- Branch `validate/alpha.7-preliminary` (`validate.yml`): the **published alpha.6
+  fails** the decoded test with "accepted ... while protection held" and
+  "was delivered while", reproducing the defect; the corrected build **passes**
+  it at 120 s (youngest decoded picture and packets at the protected age,
+  requests refused, explicit removal accepted). The same run found two real
+  faults, fixed afterwards and re-run: the window marker was set after the
+  WebView2 runtime started (an exit in that time left the window process), and
+  the chat window lost `?popout=1`. Native window, exit and installer results of
+  that run do not count; the re-run does.
+
+Next: end-to-end, browser and race tests; push and CI; merge; freeze a new
+candidate; validate that exact executable (decoded-video protection test, native
+window and chat tests, installer, upgrades, real OBS, soaks). The tester's
+evidence and the advisory drafts are in `.local/` and are not published. PR #76
+is superseded by the records now on this branch. Nothing is released without the
+maintainer's authorization.
+
+
+### First alpha.7 candidate, invalidated
+Frozen at `98eb5f9e27735831b62d230b8c9f1145dad2b2d9` on `main`, executable SHA-256
+`d28d8a328699abd19e7a95d7e67e47e4659d160d55584c2b887b3386d38bc33a`. Stage A
+findings corrected; native, installer, removal of data and upgrade validation
+passed ([record](releases/v0.1.0-alpha.7-validation.md)).
+
+Real OBS was authorized by the maintainer on 2026-12-16 and partly run (frozen
+executable broadcast, x264, AMD AMF, WebSocket: passed). Left: protection across
+an OBS reconnection (frozen executable) and landscape with portrait
+(`TestRealOBSHorizontalAndVertical`). Both need at least 3 GB of free RAM; the
+runner script, which checks it and cleans up, and the reconnection test are in
+`.local/alpha7-obs/` (the test goes into `tests/e2e/` of a clone at the frozen
+commit, and into the repository once it has passed).
+
+Also open: the soak (run 49911901890), and merging `docs/alpha7-validation` into
+`develop` and `main`. A security advisory draft for A-1 is in `.local/`; it is not
+to be published without authorization, and not before the alpha.7 release.
+Creating the draft release needs authorization too.
+
 ### v0.1.0-alpha.6 published on 2026-12-16
 Pre-release from `7225e7473b71f2dd870c1f1c82c3acddcb16d733`, executable SHA-256
 `569a7508af244cabb6759c0111cb84f14f0ac4de15f10194348f7acd51143ad5`; public
@@ -37,7 +93,7 @@ Test state left on that computer: alpha.6 installed, destination "Teste local"
 with a fake key, renamed presets, a profile "Jogo" and a theme "Meu tema". The
 test signal and local destination are stopped.
 
-### Continue here
+### Continue here (after alpha.7)
 The maintainer's physical checks (end of stage-a-results.md) and the report of the
 independent tester. Then the consolidated correction batch.
 

@@ -2,7 +2,6 @@ package delay
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/Y4GoD957/live-delay-controller/internal/media"
@@ -72,17 +71,18 @@ func (e *Engine) SetCover(f CoverFactory, startup bool) {
 // Protect arms stream sniping protection: from now on no gameplay younger than d
 // is sent. Until delayed gameplay is available the transition screen is shown,
 // or nothing at all if there is none. Content already sent cannot be recalled.
+// While protection is on it arms or raises it, never lowers it.
 func (e *Engine) Protect(d time.Duration, now time.Time) error {
 	return e.protect(d, now, false)
 }
 
-// ProtectKeeping is Protect for callers that must not weaken protection: while
-// it is on, a delay below the one being held is refused.
-func (e *Engine) ProtectKeeping(d time.Duration, now time.Time) error {
+// ChangeProtection sets the delay protection holds, lower values included, for a
+// caller that asked for exactly that. Protection stays on throughout.
+func (e *Engine) ChangeProtection(d time.Duration, now time.Time) error {
 	return e.protect(d, now, true)
 }
 
-func (e *Engine) protect(d time.Duration, now time.Time, keep bool) error {
+func (e *Engine) protect(d time.Duration, now time.Time, lower bool) error {
 	if d == 0 {
 		return ErrNoDelay
 	}
@@ -90,10 +90,11 @@ func (e *Engine) protect(d time.Duration, now time.Time, keep bool) error {
 	// guarantee
 	e.mu.Lock()
 	wasStrict := e.strict
-	if keep && wasStrict && d < e.requested {
-		held := e.requested
-		e.mu.Unlock()
-		return fmt.Errorf("%w: %v is below the %v held by protection", ErrWouldWeaken, d, held)
+	if !lower {
+		if err := e.weakens(d); err != nil {
+			e.mu.Unlock()
+			return err
+		}
 	}
 	if err := e.setDelay(d, now); err != nil {
 		e.mu.Unlock()
@@ -232,7 +233,7 @@ func (e *Engine) coverFrames(now, limit time.Time) ([]Frame, time.Time) {
 }
 
 // describeProtection fills the protection fields of a snapshot.
-func (e *Engine) describeProtection(s *Status) {
+func (e *Engine) describeProtection(s *Status, idle bool) {
 	s.Covering = e.cover != nil
 	s.Exposed = !s.Covering && e.playing && (e.requested == 0 || e.delay < e.requested)
 	s.Protection = ProtectionDisabled
@@ -249,7 +250,11 @@ func (e *Engine) describeProtection(s *Status) {
 	switch {
 	case s.State == StateError, !e.playing && e.coverErr != nil:
 		s.Protection = ProtectionError
-	case e.playing && (e.pending == nil || e.recovering()) && e.delay >= e.requested && !s.Covering:
+	case idle && !s.Covering:
+		// armed, with nothing on air to protect
+		s.Protection = ProtectionArming
+	case e.playing && (e.pending == nil || e.recovering()) && e.delay >= e.requested && !s.Covering &&
+		e.applied >= e.requested: // what was last sent, not only what is intended
 		s.Protection = ProtectionProtected
 	case e.reached:
 		s.Protection = ProtectionTransitioning

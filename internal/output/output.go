@@ -77,8 +77,9 @@ type Output struct {
 
 	mu          sync.Mutex
 	status      Status
-	waitKey     bool // frames were dropped: resume at the next keyframe
-	joining     bool // new session: skip until its first keyframe
+	waitKey     bool      // frames were dropped: resume at the next keyframe
+	joining     bool      // new session: skip until its first keyframe
+	offered     time.Time // last frame handed to this output, connected or not
 	windowStart time.Time
 	windowBytes uint64
 }
@@ -99,6 +100,11 @@ func Start(dest Destination, policy Policy, queueSize int, log *slog.Logger) *Ou
 	return o
 }
 
+const (
+	silenceLimit = 5 * time.Second // shorter than the timeout of receivers
+	silencePoll  = 100 * time.Millisecond
+)
+
 // Stop ends the session and waits for it to close.
 func (o *Output) Stop() {
 	o.cancel()
@@ -111,6 +117,7 @@ func (o *Output) Push(f delay.Frame) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
+	o.offered = time.Now()
 	if o.status.State != StateConnected {
 		return
 	}
@@ -208,8 +215,26 @@ func (o *Output) run(ctx context.Context) {
 			return
 		case <-time.After(backoff):
 		}
+		// a session with nothing to send is dropped by the server again and
+		// again: wait for media before the next one
+		for o.silent() {
+			select {
+			case <-ctx.Done():
+				o.setState(StateStopped, nil)
+				return
+			case <-time.After(silencePoll):
+			}
+		}
 		backoff = min(backoff*2, o.policy.MaxBackoff)
 	}
+}
+
+// silent reports that media was flowing and has stopped, as when the source
+// ended and the delayed rest has been delivered.
+func (o *Output) silent() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return !o.offered.IsZero() && time.Since(o.offered) > silenceLimit
 }
 
 // publish runs one session. The first result reports whether it connected.

@@ -1,6 +1,6 @@
 # Live Delay Controller: guia de uso
 
-Versão **0.1.0-alpha.6**, experimental. YouTube, Twitch, Kick e Facebook ainda
+Versão **0.1.0-alpha.7**, experimental. YouTube, Twitch, Kick e Facebook ainda
 **não foram testados** com este aplicativo: não o use pela primeira vez numa
 transmissão importante.
 
@@ -19,7 +19,7 @@ destinos locais.
 
 ## 1. Baixar o instalador
 
-Baixe `LiveDelayController-0.1.0-alpha.6-setup.exe` somente da página
+Baixe `LiveDelayController-0.1.0-alpha.7-setup.exe` somente da página
 *Releases* do projeto, ou use o arquivo que o responsável pelo projeto lhe
 entregou. Existe também a versão portátil (`...-portable.zip`), que não precisa
 de instalação: extraia e dê dois cliques em `LiveDelayController.exe`.
@@ -122,6 +122,14 @@ esse delay é enviado; enquanto o buffer enche, o público vê a tela de transi�
 - **Proteção ativa:** o delay está valendo neste computador.
 - **Proteção degradada:** o delay vale, mas algum destino não está recebendo.
 
+Sem vídeo chegando nem saindo, o estado volta a *preparando*: não há nada no ar
+para proteger.
+
+Com a proteção ligada, **nenhum comando comum reduz o delay**: botões de delay,
+atalhos, script, Stream Deck e Streamer.bot podem aumentar, mas não diminuir.
+Reduzir o mínimo ou desligar a proteção é uma ação separada, que o aplicativo
+confirma antes. Aumentar o delay também aumenta o mínimo protegido.
+
 O que já foi transmitido antes não pode ser recolhido, e cada plataforma ainda
 soma a própria latência.
 
@@ -135,13 +143,14 @@ Use **Ativar delay**, os botões de segundos ou os atalhos:
 |---|---|
 | `Ctrl+Alt+F6` / `F7` / `F8` | delay de 30 / 60 / 120 s |
 | `Ctrl+Alt+F9` | voltar ao vivo |
-| `Ctrl+Alt+F10` | alternar |
+| `Ctrl+Alt+F10` | alternar: liga de novo com o último delay usado |
 | `Ctrl+Alt+F11` | proteção |
 
 Com a proteção ligada, um atalho **não a desliga nem a reduz** sem você permitir:
 `Ctrl+Alt+F9` e `Ctrl+Alt+F11` respondem com o aviso *Proteção mantida*. Para
 permitir, marque **pode desativar a proteção** no atalho, em *Atalhos*. Pela
-janela e por *Voltar ao vivo* na bandeja você continua podendo voltar ao vivo.
+janela e por *Voltar ao vivo* na bandeja você continua podendo voltar ao vivo,
+depois de confirmar.
 
 Teste os atalhos antes no jogo em *Atalhos* > *Iniciar teste*. Aumentar o delay
 repete o que o público já viu; sem proteção, enquanto acumula, ele ainda assiste
@@ -167,7 +176,8 @@ Clique em **Voltar ao vivo** (`Ctrl+Alt+F9`). O trecho guardado é pulado.
 - Em *Atalhos* cada **perfil** tem os seus atalhos, e só o selecionado vale. Um
   atalho pode ser *Global* ou *No aplicativo* (só com a janela em foco). Ao
   gravar uma combinação que outro atalho do perfil já usa, aparece um aviso e é
-  preciso mudar um deles para salvar.
+  preciso mudar um deles para salvar. Um atalho global sem `Ctrl`, `Alt`,
+  `Shift` ou `Win` tira a tecla do jogo: o aplicativo avisa.
 - Em *Aparência* escolha ou crie temas de cores, com prévia, e importe ou exporte.
   Cores que deixariam o texto invisível não são salvas nem aplicadas; o editor
   usa sempre as cores originais, para você conseguir desfazer.
@@ -185,7 +195,9 @@ valem para os dois vídeos. Detalhes em
 Tudo opcional e ajustado em *Configurações* > *Integrações*; cada programa
 recebe só as permissões que você marcar. O plugin do Stream Deck vem com o
 aplicativo, e o chat unificado, somente leitura, mostra o que o Streamer.bot
-envia: o aplicativo não se conecta sozinho a nenhuma plataforma. Ainda **não
+envia: o aplicativo não se conecta sozinho a nenhuma plataforma. *Janela
+separada* abre o chat em uma janela própria, que continua aberta com a janela
+principal escondida. Ainda **não
 foram testados** com o software Stream Deck nem com o Streamer.bot reais.
 Detalhes em [integrações](https://github.com/Y4GoD957/live-delay-controller/blob/main/docs/integrations.md).
 
