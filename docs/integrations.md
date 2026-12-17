@@ -71,7 +71,7 @@ with the header `Authorization: Bearer <credential>`.
 
 Commands: `delay.enable`, `delay.set`, `delay.disable`, `delay.toggle`,
 `delay.increase`, `delay.decrease`, `delay.preset`, `protection.enable`,
-`protection.disable`, `protection.toggle`, `delay.live`, `window.show`,
+`protection.disable`, `protection.toggle`, `protection.change`, `delay.live`, `window.show`,
 `window.hide`, `window.toggle`, `window.compact`, `window.onTop`,
 `window.navigate`. See [api.md](api.md).
 

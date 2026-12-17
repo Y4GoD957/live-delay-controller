@@ -284,7 +284,7 @@ func TestPackagedBroadcast(t *testing.T) {
 		state := "delayed"
 		if d == 0 {
 			state = "live"
-			app.post("delay/disable", "{}")
+			app.post("delay/disable", `{"confirm":true}`)
 		} else {
 			app.post("delay/set", fmt.Sprintf(`{"seconds":%d}`, int(d.Seconds())))
 		}

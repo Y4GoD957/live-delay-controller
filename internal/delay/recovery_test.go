@@ -167,7 +167,7 @@ var changes = []delayChange{
 	{name: "protection raised", protect: true, want: 8 * time.Second,
 		apply: func(e *Engine, now time.Time) error { return e.Protect(8*time.Second, now) }},
 	{name: "protection lowered", protect: true, want: 2 * time.Second,
-		apply: func(e *Engine, now time.Time) error { return e.Protect(2*time.Second, now) }},
+		apply: func(e *Engine, now time.Time) error { return e.ChangeProtection(2*time.Second, now) }},
 }
 
 // The defect of issue #48: after a stall, timestamps ran ahead of the clock and
@@ -257,7 +257,7 @@ func TestRepeatedStallsDoNotAccumulate(t *testing.T) {
 			f.play(2500*time.Millisecond, true)
 			f.play(time.Duration(i%5)*time.Second+500*time.Millisecond, false)
 			want = []time.Duration{8, 5, 3, 6}[i%4] * time.Second
-			if err := f.engine.Protect(want, f.now); err != nil {
+			if err := f.engine.ChangeProtection(want, f.now); err != nil {
 				t.Fatal(err)
 			}
 			f.play(20*time.Second, false)
@@ -275,13 +275,13 @@ func TestRepeatedStallsDoNotAccumulate(t *testing.T) {
 func TestReconnectionDuringRecovery(t *testing.T) {
 	f := newFeed(burst)
 	f.play(20*time.Second, false)
-	if err := f.engine.SetDelay(5*time.Second, f.now); err != nil {
+	if err := f.engine.ChangeProtection(5*time.Second, f.now); err != nil {
 		t.Fatal(err)
 	}
 	f.play(20*time.Second, false)
 	f.play(2500*time.Millisecond, true)
 	f.play(time.Second, false)
-	if err := f.engine.SetDelay(2*time.Second, f.now); err != nil {
+	if err := f.engine.ChangeProtection(2*time.Second, f.now); err != nil {
 		t.Fatal(err)
 	}
 	f.play(2*time.Second, false)

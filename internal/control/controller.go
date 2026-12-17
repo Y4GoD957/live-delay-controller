@@ -139,14 +139,56 @@ func (c *Controller) SetDelay(d time.Duration) error {
 	return c.setDelay(d)
 }
 
+// setDelay is the ordinary change of delay: under protection the engine only
+// lets it raise what is held. c.mu is held.
 func (c *Controller) setDelay(d time.Duration) error {
-	if err := c.pipeline.Engine.SetDelay(d, time.Now()); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	now := time.Now()
+	status := c.pipeline.Engine.Status(now)
+	raising := status.Protection != delay.ProtectionDisabled && d > status.Requested && d <= c.pipeline.Engine.MaxDelay()
+	if raising {
+		// anything queued but unsent may be younger than the new delay
+		c.pipeline.FlushUnsentYounger(d, now)
+	}
+	if err := c.pipeline.Engine.SetDelay(d, now); err != nil {
+		return refusal(err)
+	}
+	if raising {
+		c.armedByScene = false
 	}
 	if d > 0 {
 		c.last = d
 	}
 	return nil
+}
+
+// refusal tells a change protection refused from one that makes no sense.
+func refusal(err error) error {
+	if errors.Is(err, delay.ErrWouldWeaken) {
+		return fmt.Errorf("%w: %v", ErrForbidden, err)
+	}
+	return fmt.Errorf("%w: %v", ErrInvalid, err)
+}
+
+// GoLive removes protection and returns to live. It is for a caller that asked
+// for exactly that: the user confirming it, or a command allowed to.
+func (c *Controller) GoLive() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.armedByScene = false
+	c.pipeline.Engine.GoLive(time.Now())
+	return nil
+}
+
+// ChangeProtection sets the delay protection holds, lower values included, for a
+// caller that asked for exactly that.
+func (c *Controller) ChangeProtection(d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if d <= 0 {
+		return fmt.Errorf("%w: protection needs a delay above zero", ErrInvalid)
+	}
+	c.armedByScene = false
+	return c.protectWith(d, c.pipeline.Engine.ChangeProtection)
 }
 
 // Enable applies a delay of d, or the configured default when d is zero.
@@ -159,26 +201,18 @@ func (c *Controller) Enable(d time.Duration) error {
 	return c.setDelay(d)
 }
 
-// Disable returns to live.
+// Disable returns to live. It is refused while protection is on.
 func (c *Controller) Disable() error {
 	return c.SetDelay(0)
 }
 
 // Protect arms stream sniping protection with a delay of d. When d is zero the
-// current delay is kept, or the configured protection delay used.
+// current delay is kept, or the configured protection delay used. While it is on
+// this raises it, never lowers it.
 func (c *Controller) Protect(d time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.armedByScene = false
-	return c.protect(d)
-}
-
-// protectKeeping is Protect for an unattended caller without the permission to
-// weaken protection: it arms or raises it, never lowers it.
-func (c *Controller) protectKeeping(d time.Duration) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := c.protectWith(d, c.pipeline.Engine.ProtectKeeping); err != nil {
+	if err := c.protect(d); err != nil {
 		return err
 	}
 	c.armedByScene = false
@@ -203,10 +237,7 @@ func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.T
 	// anything queued but unsent may be younger than the new delay
 	c.pipeline.FlushUnsentYounger(d, time.Now())
 	if err := arm(d, time.Now()); err != nil {
-		if errors.Is(err, delay.ErrWouldWeaken) {
-			return fmt.Errorf("%w: %v", ErrForbidden, err)
-		}
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
+		return refusal(err)
 	}
 	c.last = d
 	return nil
@@ -214,8 +245,16 @@ func (c *Controller) protectWith(d time.Duration, arm func(time.Duration, time.T
 
 // Unprotect leaves protection and keeps the delay.
 func (c *Controller) Unprotect() error {
-	c.pipeline.Engine.Unprotect(time.Now())
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.unprotect()
 	return nil
+}
+
+// unprotect is Unprotect with c.mu held.
+func (c *Controller) unprotect() {
+	c.armedByScene = false
+	c.pipeline.Engine.Unprotect(time.Now())
 }
 
 // ToggleProtection arms or leaves protection.
@@ -223,7 +262,8 @@ func (c *Controller) ToggleProtection() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.pipeline.Engine.Status(time.Now()).Protection != delay.ProtectionDisabled {
-		return c.Unprotect()
+		c.unprotect()
+		return nil
 	}
 	c.armedByScene = false
 	return c.protect(0)
@@ -273,34 +313,6 @@ func (c *Controller) TransitionPreview(t config.Transition) ([]byte, error) {
 		return nil, fmt.Errorf("encode preview: %w", err)
 	}
 	return out.Bytes(), nil
-}
-
-// Step moves to the next preset above (direction > 0) or below the requested
-// delay. Going below the first preset returns to live, except under protection,
-// where it stays at the first preset.
-func (c *Controller) Step(direction int) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	status := c.pipeline.Engine.Status(time.Now())
-	next := time.Duration(-1)
-	for _, p := range c.cfg.Presets {
-		d := time.Duration(p) * time.Second
-		if direction > 0 && d > status.Requested && d <= c.pipeline.Engine.MaxDelay() {
-			next = d
-			break
-		}
-		if direction < 0 && d < status.Requested {
-			next = d
-		}
-	}
-	switch {
-	case next >= 0:
-		return c.setDelay(next)
-	case direction < 0 && status.Protection == delay.ProtectionDisabled:
-		return c.setDelay(0)
-	}
-	return nil
 }
 
 // Toggle switches between live and the last delay used.

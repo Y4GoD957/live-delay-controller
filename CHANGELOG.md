@@ -7,6 +7,15 @@ All notable changes are recorded here, following
 
 ### Security
 
+- **Strict protection could be silently weakened.** With protection on, an
+  ordinary delay command sent with the window's token (scripts,
+  `ldc-control.ps1`) or by an integration with the *sensitive* permission
+  shortened the delay while the application kept reporting *protected*.
+  Confirmed in 0.1.0-alpha.6. No ordinary command shortens what protection holds
+  now, whoever sends it; lowering or ending protection is a separate action that
+  names it (see [the API](docs/api.md#stream-sniping-protection)).
+- *Protected* is no longer reported once the source has stopped and the buffer
+  has drained.
 - Uninstalling and choosing to delete the data left `integrations.json` behind,
   so an integration authorized before stayed authorized after a reinstallation.
   Authorizations are now deleted first, ones left by an earlier removal are

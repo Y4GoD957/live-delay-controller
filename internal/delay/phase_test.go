@@ -83,15 +83,10 @@ func TestOutputStaysOnTheDecoderGridAcrossReconnections(t *testing.T) {
 			s := newRealSim()
 			session, start := uint64(1), s.now
 			s.publish(12*time.Second, session, start)
-			for i := range 40 {
+			for range 40 {
 				d := []time.Duration{2, 3, 5, 7}[rng.IntN(4)] * time.Second
-				var err error
-				if i%2 == 0 {
-					err = s.engine.Protect(d, s.now)
-				} else {
-					err = s.engine.SetDelay(d, s.now)
-				}
-				if err != nil {
+				// protected from the first change on, raising and lowering
+				if err := s.engine.ChangeProtection(d, s.now); err != nil {
 					t.Fatal(err)
 				}
 				s.publish(12*time.Second+time.Duration(rng.IntN(1000))*time.Millisecond, session, start)

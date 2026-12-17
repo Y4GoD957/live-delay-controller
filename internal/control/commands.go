@@ -20,7 +20,7 @@ type Risk string
 const (
 	// RiskNone changes nothing about what viewers can see.
 	RiskNone Risk = "none"
-	// RiskDelay changes the delay; protection keeps holding.
+	// RiskDelay changes the delay; protection keeps holding, whoever runs it.
 	RiskDelay Risk = "delay"
 	// RiskProtection can remove the protection guarantee or show newer gameplay.
 	RiskProtection Risk = "protection"
@@ -150,23 +150,12 @@ func allowed(a Args) bool { v, _ := a[allowKey].(bool); return v }
 // protection. The user at the interface is neither.
 func refused(a Args) bool { v, unattended := a[allowKey].(bool); return unattended && !v }
 
-// delayChange applies a delay for an unattended caller.
-func (c *Controller) delayChange(d time.Duration, a Args) error {
+// delayChange is what every ordinary delay command does, whoever runs it and
+// whatever it was allowed: under protection it can only raise what is held.
+func (c *Controller) delayChange(d time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if allowed(a) {
-		return c.setDelay(d)
-	}
-	if err := c.pipeline.Engine.SetDelayKeepingProtection(d, time.Now()); err != nil {
-		if errors.Is(err, delay.ErrWouldWeaken) {
-			return fmt.Errorf("%w: %v", ErrForbidden, err)
-		}
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
-	}
-	if d > 0 {
-		c.last = d
-	}
-	return nil
+	return c.setDelay(d)
 }
 
 // ExecuteExternal runs a command for a caller that is not the user at the
@@ -226,7 +215,7 @@ func (c *Controller) addBuiltins() {
 			v = time.Duration(c.cfg.DefaultDelaySeconds) * time.Second
 			c.mu.Unlock()
 		}
-		return c.delayChange(v, a)
+		return c.delayChange(v)
 	})
 	c.add(CommandInfo{ID: "delay.set", Risk: RiskDelay, Params: []Param{{Name: "seconds", Kind: "seconds", Max: 1e6}}}, func(a Args) error {
 		if _, ok := a["seconds"]; !ok {
@@ -236,7 +225,7 @@ func (c *Controller) addBuiltins() {
 		if err != nil {
 			return err
 		}
-		return c.delayChange(v, a)
+		return c.delayChange(v)
 	})
 	c.add(CommandInfo{ID: "delay.toggle", Risk: RiskDelay, Shortcuts: []Shortcut{{Action: "toggle"}}}, func(a Args) error {
 		c.mu.Lock()
@@ -244,9 +233,9 @@ func (c *Controller) addBuiltins() {
 		last := c.last
 		c.mu.Unlock()
 		if live {
-			return c.delayChange(last, a)
+			return c.delayChange(last)
 		}
-		return c.delayChange(0, a)
+		return c.delayChange(0)
 	})
 	// stepping goes through the same guard as setting a delay: an unattended
 	// caller cannot step protection down
@@ -260,7 +249,7 @@ func (c *Controller) addBuiltins() {
 			if !ok {
 				return nil
 			}
-			return c.delayChange(next, a)
+			return c.delayChange(next)
 		}
 	}
 	c.add(CommandInfo{ID: "delay.increase", Risk: RiskDelay, Params: seconds, Shortcuts: []Shortcut{{Action: "increase", Seconds: true}}}, step(1))
@@ -271,19 +260,35 @@ func (c *Controller) addBuiltins() {
 		if err != nil {
 			return err
 		}
-		return c.delayChange(time.Duration(p.Seconds)*time.Second, a)
+		return c.delayChange(time.Duration(p.Seconds) * time.Second)
 	})
 	// going live shows current gameplay: not for a shortcut bound by default
-	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "disable"}}}, func(a Args) error { return c.delayChange(0, a) })
+	c.add(CommandInfo{ID: "delay.live", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "disable"}}}, func(a Args) error {
+		// without the permission it is an ordinary change, which protection refuses
+		if allowed(a) {
+			return c.GoLive()
+		}
+		return c.delayChange(0)
+	})
 	c.add(CommandInfo{ID: "protection.enable", Risk: RiskNone, Params: seconds, Shortcuts: []Shortcut{{Action: "protectOn", Seconds: true}}}, func(a Args) error {
 		v, err := d(a)
 		if err != nil {
 			return err
 		}
-		if refused(a) {
-			return c.protectKeeping(v)
-		}
 		return c.Protect(v)
+	})
+	c.add(CommandInfo{ID: "protection.change", Risk: RiskProtection, Params: []Param{{Name: "seconds", Kind: "seconds", Max: 1e6}}}, func(a Args) error {
+		if _, ok := a["seconds"]; !ok {
+			return fmt.Errorf("%w: seconds is required", ErrInvalid)
+		}
+		v, err := d(a)
+		if err != nil {
+			return err
+		}
+		if refused(a) {
+			return fmt.Errorf("%w: lowering protection needs permission", ErrForbidden)
+		}
+		return c.ChangeProtection(v)
 	})
 	c.add(CommandInfo{ID: "protection.disable", Risk: RiskProtection, Shortcuts: []Shortcut{{Action: "protectOff"}}}, func(a Args) error {
 		if refused(a) {

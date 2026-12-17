@@ -74,3 +74,33 @@ func TestUnattendedCommandsCannotWeakenProtection(t *testing.T) {
 		t.Errorf("did not go live: %+v", st)
 	}
 }
+
+// The sensitive permission allows the commands that name protection or going
+// live. It does not turn an ordinary change of delay into a way around them.
+func TestSensitivePermissionDoesNotWeakenByAnOrdinaryCommand(t *testing.T) {
+	c, _, _ := newController(t)
+	if err := c.Protect(60 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	all := []string{ScopeDelay, ScopeProtect, ScopeSensitive}
+	for id, args := range map[string]Args{
+		"delay.set": {"seconds": 30.0}, "delay.enable": {"seconds": 30.0}, "delay.decrease": nil,
+		"delay.toggle": nil, "protection.enable": {"seconds": 30.0},
+	} {
+		if err := c.ExecuteScoped(all, id, args); !errors.Is(err, ErrForbidden) {
+			t.Errorf("%s = %v, want ErrForbidden", id, err)
+		}
+		c.expect(t, 60, delay.ProtectionArming)
+	}
+	if err := c.ExecuteScoped([]string{ScopeDelay, ScopeProtect}, "protection.change", Args{"seconds": 30.0}); !errors.Is(err, ErrForbidden) {
+		t.Errorf("protection.change without sensitive = %v", err)
+	}
+	if err := c.ExecuteScoped(all, "protection.change", Args{"seconds": 30.0}); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(t, 30, delay.ProtectionArming)
+	if err := c.ExecuteScoped(all, "delay.live", nil); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(t, 0, delay.ProtectionDisabled)
+}

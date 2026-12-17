@@ -50,8 +50,12 @@ const protectedNow = () => status !== null && status.delay.protection !== "disab
 async function requestDelay(value) {
   if (protectedNow() && value === 0) {
     if (!(await confirmAction(t("confirm.liveProtected"), t("action.live")))) return;
+    await act("POST", "delay/disable", { confirm: true });
+    return;
   } else if (protectedNow() && value < status.delay.requestedSeconds) {
     if (!(await confirmAction(fill("confirm.lower", { delay: seconds(value) }), t("action.apply")))) return;
+    await act("POST", "protection/change", { seconds: value, confirm: true });
+    return;
   }
   await act("POST", "delay/set", { seconds: value });
 }

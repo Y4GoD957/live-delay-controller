@@ -11,8 +11,15 @@ ldc-control.ps1 set 45
 ldc-control.ps1 preset 60
 ldc-control.ps1 preset -Preset Ranked
 ldc-control.ps1 destinations
+ldc-control.ps1 disable -RemoveProtection
+ldc-control.ps1 change-protection 60 -RemoveProtection
 
 .NOTES
+While protection is on, no command shortens the delay by itself: 'set',
+'disable', 'toggle', 'decrease', 'preset' and 'protect' with fewer seconds are
+refused. Removing or lowering protection is 'unprotect', or -RemoveProtection
+with 'disable' or 'change-protection'.
+
 Queries: status (everything about the delay), delay (seconds on air now),
 protection (state), state (the integration state), streaming and destinations.
 A preset is chosen by name with -Preset, or as the first preset of a duration.
@@ -20,11 +27,12 @@ A preset is chosen by name with -Preset, or as the first preset of a duration.
 param(
     [Parameter(Mandatory)]
     [ValidateSet('enable', 'set', 'disable', 'toggle', 'increase', 'decrease', 'protect', 'unprotect', 'toggle-protection',
-        'preset', 'show', 'hide', 'status', 'state', 'delay', 'protection', 'streaming', 'destinations')]
+        'change-protection', 'preset', 'show', 'hide', 'status', 'state', 'delay', 'protection', 'streaming', 'destinations')]
     [string]$Action,
     [ValidateRange(0, 3600)]
     [int]$Seconds = 0,
-    [string]$Preset
+    [string]$Preset,
+    [switch]$RemoveProtection
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,7 +84,10 @@ $route = @{
     'protect'           = 'protection/enable'
     'unprotect'         = 'protection/disable'
     'toggle-protection' = 'protection/toggle'
+    'change-protection' = 'protection/change'
 }[$Action]
 $request = @{ Method = 'Post'; Uri = "$base/api/$route"; Headers = $headers }
 if ($Action -eq 'set' -or ($Action -in 'enable', 'protect' -and $Seconds -gt 0)) { $request.Body = @{ seconds = $Seconds } | ConvertTo-Json }
+if ($Action -eq 'disable' -and $RemoveProtection) { $request.Body = @{ confirm = $true } | ConvertTo-Json }
+if ($Action -eq 'change-protection') { $request.Body = @{ seconds = $Seconds; confirm = [bool]$RemoveProtection } | ConvertTo-Json }
 Invoke-RestMethod @request
