@@ -264,7 +264,7 @@ func runChatWindow(configPath string) error {
 	}.Run()
 }
 
-func run(o options) error {
+func run(o options) (runErr error) {
 	release, first, err := desktop.Instance(o.config)
 	if err != nil {
 		return err
@@ -299,6 +299,12 @@ func run(o options) error {
 		return err
 	}
 	defer closeLog()
+	// a startup that fails says so in the log too, without the settings folder
+	defer func() {
+		if runErr != nil {
+			log.Error("stopped with an error", "error", strings.ReplaceAll(runErr.Error(), dir, "<settings>"))
+		}
+	}()
 	// deferred before everything started below, so it also covers their closing
 	end := &closing{log: log, stacks: filepath.Join(dir, "logs", "shutdown-stacks.txt"), limit: stallLimit}
 	defer end.done()
@@ -382,7 +388,7 @@ func run(o options) error {
 	if grants.LoadErr != nil {
 		log.Warn("integrations are refused until new credentials are issued", "error", grants.LoadErr)
 	}
-	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling, Grants: grants}
+	extras := api.Extras{Version: version, Log: log, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling, Grants: grants}
 	if o.profiling {
 		runtime.SetMutexProfileFraction(100)
 		runtime.SetBlockProfileRate(int(time.Millisecond))
@@ -458,7 +464,7 @@ func run(o options) error {
 		defer close(engineClosing)
 		end.step("media engine")
 	})
-	runErr := pipeline.RunLanes(ctx, ingestListener, verticalListener)
+	runErr = pipeline.RunLanes(ctx, ingestListener, verticalListener)
 	stop()
 	<-engineClosing
 	end.step("tray icon")

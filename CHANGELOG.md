@@ -36,6 +36,22 @@ All notable changes are recorded here, following
   main window is hidden and closed when the application exits.
 - The window of an instance started with `-config` could not be reopened while
   another instance's window was open, and `-page` was ignored.
+- The step buttons of the window ignored the configured adjustment step, and so
+  did `/api/delay/increase` and `/api/delay/decrease`.
+- Shortcuts are checked when changed: unknown keys, modifiers alone and two
+  active ones on the same keys, however written, are refused. A global shortcut
+  without a modifier gets a warning.
+- `localhost`, `127.0.0.1` and `::1` count as one server when looking for two
+  destinations that would publish the same stream.
+- A settings file with a byte order mark was treated as damaged.
+- Without video the delay no longer reports buffering progress, and integrations
+  report *offline* rather than *protected* or *arming* once nothing is on air.
+- The diagnostics said the global shortcuts were registered in a run that
+  registers none.
+- After the source ended, destinations kept reconnecting with nothing to send.
+- The log records what was asked to change, by which kind of caller and with
+  what outcome, changes of delay and protection, and startup failures. It holds
+  no tokens, keys or request contents.
 - Settings changed by a script or an integration appear in the open window. A
   form with unsaved edits is left as it is, with a notice.
 - Saving *Settings* merged repeated delay presets and sorted them. The presets

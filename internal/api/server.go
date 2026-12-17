@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -41,6 +42,8 @@ type Autostart interface {
 type Extras struct {
 	Version string
 	Logs    func() []logring.Entry
+	// Log receives the audit trail of what was asked to change; nil records none.
+	Log *slog.Logger
 	// Quit asks the application to exit; it confirms with the user first when
 	// that would cut a broadcast.
 	Quit func()
@@ -216,16 +219,19 @@ func (s *server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if ok && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 {
-			next.ServeHTTP(w, r) // the interface's own credential
+			s.audit(w, r, []any{"by", "window"}, next) // the interface's own credential
 			return
 		}
 		if ok {
 			if g := s.grants.find(token); g != nil {
-				s.scoped(w, r, g, next)
+				s.audit(w, r, []any{"by", "integration", "kind", g.Type, "credential", g.ID},
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.scoped(w, r, g, next) }))
 				return
 			}
 		}
-		writeError(w, http.StatusUnauthorized, "missing or invalid token")
+		s.audit(w, r, []any{"by", "unknown"}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, http.StatusUnauthorized, "missing or invalid token")
+		}))
 	})
 }
 

@@ -57,6 +57,10 @@ type Controller struct {
 	botRecent   []time.Time
 
 	// applyHotkeys re-registers shortcuts and returns the ones that failed
+	// read and written only by Sample
+	audited        delayMark
+	protectedSince time.Time
+
 	applyHotkeys   func([]config.Hotkey) []string
 	hotkeyProblems []string
 
@@ -490,6 +494,7 @@ func (c *Controller) Sample(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		c.sample(time.Now())
+		c.recordDelay(time.Now())
 		select {
 		case <-ctx.Done():
 			return
@@ -553,7 +558,13 @@ func streamAddress(address string) string {
 			port = "443"
 		}
 	}
-	return strings.ToLower(u.Scheme+"://"+net.JoinHostPort(u.Hostname(), port)) + strings.TrimRight(u.Path, "/")
+	// the ways of naming this computer are one server; other names are left as
+	// written, since only a lookup could tell whether they are the same
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+		host = "localhost"
+	}
+	return strings.ToLower(u.Scheme+"://"+net.JoinHostPort(host, port)) + strings.TrimRight(u.Path, "/")
 }
 
 // pointsAt reports whether a destination URL is the local address given.
