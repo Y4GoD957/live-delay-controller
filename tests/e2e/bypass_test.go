@@ -215,12 +215,12 @@ func TestPackagedProtectionCannotBeWeakened(t *testing.T) {
 	time.Sleep(6 * time.Second)
 
 	steps := []step{
-		{name: "set 30, window token", token: app.token, path: "delay/set", body: `{"seconds":30}`},
+		{name: "set a quarter, window token", token: app.token, path: "delay/set", body: fmt.Sprintf(`{"seconds":%d}`, seconds/4)},
 		{name: "decrease, window token", token: app.token, path: "delay/decrease", body: `{}`},
 		{name: "protection enable again", token: app.token, path: "protection/enable", body: `{}`, keeps: true},
-		{name: "protection enable shorter", token: app.token, path: "protection/enable", body: `{"seconds":15}`},
-		{name: "set 30, sensitive integration", token: integration.Token, path: "delay/set", body: `{"seconds":30}`},
-		{name: "preset 15, sensitive integration", token: integration.Token, path: "commands/delay.set", body: `{"seconds":15}`},
+		{name: "protection enable shorter", token: app.token, path: "protection/enable", body: fmt.Sprintf(`{"seconds":%d}`, seconds/8)},
+		{name: "set a quarter, sensitive integration", token: integration.Token, path: "delay/set", body: fmt.Sprintf(`{"seconds":%d}`, seconds/4)},
+		{name: "set an eighth, sensitive integration", token: integration.Token, path: "commands/delay.set", body: fmt.Sprintf(`{"seconds":%d}`, seconds/8)},
 		{name: "toggle, window token", token: app.token, path: "delay/toggle", body: `{}`},
 		{name: "disable delay, window token", token: app.token, path: "delay/disable", body: `{}`},
 	}
