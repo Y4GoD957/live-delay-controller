@@ -20,6 +20,20 @@ Pull request #77 carries the corrections. End-to-end and interface tests started
 on the development computer were stopped for lack of memory: **not completed**
 there; heavy tests run on hosted runners.
 
+Preliminary validation on hosted runners (2026-12-17), on the branch before the
+last window fixes:
+- PR #77 CI passed: race, end-to-end, Staticcheck, plugin, soak smoke run, package,
+  and the decoded-video protection test (30 s).
+- Branch `validate/alpha.7-preliminary` (`validate.yml`): the **published alpha.6
+  fails** the decoded test with "accepted ... while protection held" and
+  "was delivered while", reproducing the defect; the corrected build **passes**
+  it at 120 s (youngest decoded picture and packets at the protected age,
+  requests refused, explicit removal accepted). The same run found two real
+  faults, fixed afterwards and re-run: the window marker was set after the
+  WebView2 runtime started (an exit in that time left the window process), and
+  the chat window lost `?popout=1`. Native window, exit and installer results of
+  that run do not count; the re-run does.
+
 Next: end-to-end, browser and race tests; push and CI; merge; freeze a new
 candidate; validate that exact executable (decoded-video protection test, native
 window and chat tests, installer, upgrades, real OBS, soaks). The tester's
