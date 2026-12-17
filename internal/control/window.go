@@ -35,7 +35,7 @@ var WindowPages = []string{"overview", "delay", "protection", "platforms", "obs"
 	"hotkeys", "performance", "diagnostics", "logs", "settings", "about", "compact",
 	"alerts", "integrations", "chat", "appearance"}
 
-var windowActions = map[string]bool{"navigate": true, "compact": true, "onTop": true}
+var windowActions = map[string]bool{"navigate": true, "compact": true, "onTop": true, "hide": true}
 
 // windowTimeout is how long a command waits, in total, from the moment it is sent.
 const windowTimeout = 3 * time.Second
@@ -73,6 +73,8 @@ func (w WindowCommand) Valid() error {
 		return fmt.Errorf("%w: unknown window action %q", ErrInvalid, w.Action)
 	}
 	switch w.Action {
+	case "hide":
+		return nil
 	case "navigate":
 		for _, p := range WindowPages {
 			if p == w.Page {

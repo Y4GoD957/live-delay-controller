@@ -66,13 +66,13 @@ func (*Tray) Run(context.Context) error { return errUnsupported }
 func (Window) Run() error { return errUnsupported }
 
 // FocusWindow reports false.
-func FocusWindow(string) bool { return false }
+func FocusWindow(string, string) bool { return false }
 
 // WindowOpen reports whether the application window exists.
-func WindowOpen(string) bool { return false }
+func WindowOpen(string, string) bool { return false }
 
 // CloseWindow does nothing here.
-func CloseWindow(string) {}
+func CloseWindow(string, string) {}
 
 // Focus is not implemented outside Windows.
 func Focus() (title, screen string) { return "", "" }

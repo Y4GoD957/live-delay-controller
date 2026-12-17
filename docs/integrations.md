@@ -73,7 +73,9 @@ Commands: `delay.enable`, `delay.set`, `delay.disable`, `delay.toggle`,
 `delay.increase`, `delay.decrease`, `delay.preset`, `protection.enable`,
 `protection.disable`, `protection.toggle`, `protection.change`, `delay.live`, `window.show`,
 `window.hide`, `window.toggle`, `window.compact`, `window.onTop`,
-`window.navigate`. See [api.md](api.md).
+`window.navigate`. See [api.md](api.md). The window commands need the tray
+and window: an instance started with `-no-tray` does not offer `window.show`,
+`window.hide` or `window.toggle`.
 
 ## Global hotkeys (no plugin, no credential)
 

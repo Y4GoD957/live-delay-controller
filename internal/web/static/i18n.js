@@ -242,6 +242,7 @@ const MESSAGES = {
   "delay.seconds": ["segundos", "seconds"],
   "delay.overMaximum": ["Acima do delay máximo de {max}. Mude o limite em Configurações.", "Above the {max} maximum delay. Raise the limit in Settings."],
   "confirm.liveProtected": ["A proteção está ligada. Voltar ao vivo a desliga e o jogo passa a sair sem delay. Continuar?", "Protection is on. Returning to live turns it off and gameplay goes out with no delay. Continue?"],
+  "settings.changedElsewhere": ["As configurações mudaram fora desta janela. Reabra a página antes de salvar.", "Settings were changed outside this window. Reopen the page before saving."],
   "confirm.lower": ["A proteção está ligada. Reduzir para {delay} envia jogo mais recente que o protegido até agora. Continuar?", "Protection is on. Lowering to {delay} sends gameplay newer than what is protected now. Continue?"],
   "confirm.unprotect": ["Desligar a proteção mantém o delay, mas sem a garantia de que nada mais novo é enviado. Desligar?", "Turning protection off keeps the delay but drops the guarantee that nothing newer is sent. Turn it off?"],
   "state.stopped": ["parada", "stopped"],

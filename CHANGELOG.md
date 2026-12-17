@@ -26,6 +26,18 @@ All notable changes are recorded here, following
 ### Fixed
 
 - The same removal left `window.json` behind.
+- `window.show`, `window.hide` and `window.toggle` were missing from the command
+  catalog when shortcuts were off (`-no-hotkeys`). Hiding closes the window to
+  the tray even when closing it quits, and showing answers only once the window
+  is there.
+- The chat's separate window was a generic browser popup that also took window
+  commands, so some of them did nothing or reported a failure. It is now a chat
+  window of the application: no address bar, no window controls, open while the
+  main window is hidden and closed when the application exits.
+- The window of an instance started with `-config` could not be reopened while
+  another instance's window was open, and `-page` was ignored.
+- Settings changed by a script or an integration appear in the open window. A
+  form with unsaved edits is left as it is, with a notice.
 - Saving *Settings* merged repeated delay presets and sorted them. The presets
   are now edited only in *Delay control*, which *Settings* links to.
 - Named delay buttons overlapped each other in compact mode.

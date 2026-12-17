@@ -103,7 +103,9 @@ $("chat-pause").onclick = () => {
 $("chat-clear").onclick = () => act("DELETE", "chat").then(() => pollChat()).catch(() => {});
 $("chat-simulate").onclick = () => act("POST", "chat/simulate").then((ok) => (ok ? pollChat() : toast(actionError)));
 $("chat-popout").onclick = () => {
-  if (!window.open(location.pathname + "?popout=1", "ldc-chat", "width=420,height=640")) toast(t("chat.popoutBlocked"));
+  // the application opens a window of its own; a browser opens its popup
+  if (window.ldcChat) window.ldcChat();
+  else if (!window.open(location.pathname + "?popout=1", "ldc-chat", "width=420,height=640")) toast(t("chat.popoutBlocked"));
 };
 
 PAGES.chat = {

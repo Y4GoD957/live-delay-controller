@@ -17,6 +17,14 @@ type Window struct {
 	MinimizeToTray func() bool
 	// Closed runs after the user closed the window, not after a minimize.
 	Closed func()
+	// Key tells the windows of one set of settings from those of another, so
+	// that two instances never act on each other's.
+	Key string
+	// Bare is a window that only shows a page, such as the chat: it is given
+	// none of the functions that move or control a window.
+	Bare bool
+	// OpenChat opens the chat in a window of its own.
+	OpenChat func()
 }
 
 // Rect is a window rectangle in screen pixels.
