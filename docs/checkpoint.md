@@ -5,7 +5,21 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
-### Alpha.7 candidate, not published
+### Alpha.7: BLOCKED, being corrected on `fix/protection-bypass`
+The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
+weakened by ordinary commands (reproduced on the published alpha.6 and on the
+candidate, with decoded video). The correction and the other findings of the
+independent alpha.6 test (BUG-01 to BUG-17) are committed on that branch.
+
+Next: end-to-end, browser and race tests; push and CI; merge; freeze a new
+candidate; validate that exact executable (decoded-video protection test, native
+window and chat tests, installer, upgrades, real OBS, soaks). The tester's
+evidence and the advisory drafts are in `.local/` and are not published. PR #76
+is superseded by the records now on this branch. Nothing is released without the
+maintainer's authorization.
+
+
+### First alpha.7 candidate, invalidated
 Frozen at `98eb5f9e27735831b62d230b8c9f1145dad2b2d9` on `main`, executable SHA-256
 `d28d8a328699abd19e7a95d7e67e47e4659d160d55584c2b887b3386d38bc33a`. Stage A
 findings corrected; native, installer, removal of data and upgrade validation

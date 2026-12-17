@@ -8,6 +8,17 @@ does not count, except where noted. Procedures are in
 A Beta says: an ordinary streamer can install it and use it on the platforms
 named in its notes, and what was not tried is named too.
 
+**Unconditional blocker:** strict protection must hold for every caller. The
+defect found in alpha.6 (ordinary commands shortened the protected delay while
+the status stayed *protected*) blocks Beta and alpha.7 until a frozen corrected
+executable passes the decoded-video test (`TestPackagedProtectionCannotBeWeakened`)
+and protection has then passed on a real platform.
+
+Also still open for Beta: real YouTube, YouTube with Twitch at the same time,
+a protection pass on Twitch after the fix, shortcuts with a game in front,
+Windows 10, a clean Windows 11, display scaling, Narrator, a usability pass by a
+person and one run of 6 hours.
+
 Two rules apply to every row:
 
 - Every confirmed critical defect of security, privacy, protection or media
