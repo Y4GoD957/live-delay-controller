@@ -32,7 +32,7 @@ async function start() {
   translate();
   await refresh();
   applySidebar();
-  if (new URLSearchParams(location.search).has("popout")) {
+  if (POPOUT) {
     document.body.classList.add("popout");
     showPage("chat");
   } else showPage(sessionStorage.getItem("page") || "overview");
@@ -43,7 +43,7 @@ async function start() {
   }
   loop();
   // only on a new installation: someone with destinations is already set up
-  if (status && !settings.interface.setupDone && status.platforms.length === 0 && currentPage !== "compact") {
+  if (!POPOUT && status && !settings.interface.setupDone && status.platforms.length === 0 && currentPage !== "compact") {
     openWizard().catch((error) => toast(error.message));
   }
 }

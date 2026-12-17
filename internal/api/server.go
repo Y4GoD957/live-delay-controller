@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -41,6 +42,8 @@ type Autostart interface {
 type Extras struct {
 	Version string
 	Logs    func() []logring.Entry
+	// Log receives the audit trail of what was asked to change; nil records none.
+	Log *slog.Logger
 	// Quit asks the application to exit; it confirms with the user first when
 	// that would cut a broadcast.
 	Quit func()
@@ -93,10 +96,11 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/metrics", s.get(func() any { return c.Metrics() }))
 	api.HandleFunc("POST /api/delay/enable", s.enable)
 	api.HandleFunc("POST /api/delay/set", s.set)
-	api.HandleFunc("POST /api/delay/disable", s.delayAction(c.Disable))
+	api.HandleFunc("POST /api/delay/disable", s.disable)
 	api.HandleFunc("POST /api/delay/toggle", s.delayAction(c.Toggle))
 	api.HandleFunc("POST /api/protection/enable", s.protect)
 	api.HandleFunc("POST /api/protection/disable", s.delayAction(c.Unprotect))
+	api.HandleFunc("POST /api/protection/change", s.changeProtection)
 	api.HandleFunc("POST /api/protection/toggle", s.delayAction(c.ToggleProtection))
 	api.HandleFunc("GET /api/commands", s.get(func() any {
 		return map[string]any{"version": control.CommandsVersion, "commands": c.Commands()}
@@ -125,8 +129,9 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
 	api.HandleFunc("PUT /api/transition", s.setTransition)
 	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
-	api.HandleFunc("POST /api/delay/increase", s.delayAction(func() error { return c.Step(1) }))
-	api.HandleFunc("POST /api/delay/decrease", s.delayAction(func() error { return c.Step(-1) }))
+	// the shared commands, so the configured step means the same everywhere
+	api.HandleFunc("POST /api/delay/increase", s.delayAction(func() error { return c.Execute("delay.increase", nil) }))
+	api.HandleFunc("POST /api/delay/decrease", s.delayAction(func() error { return c.Execute("delay.decrease", nil) }))
 	api.HandleFunc("GET /api/settings", s.get(func() any { return c.Settings() }))
 	api.HandleFunc("PUT /api/settings", s.setSettings)
 	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
@@ -214,16 +219,19 @@ func (s *server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if ok && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 {
-			next.ServeHTTP(w, r) // the interface's own credential
+			s.audit(w, r, []any{"by", "window"}, next) // the interface's own credential
 			return
 		}
 		if ok {
 			if g := s.grants.find(token); g != nil {
-				s.scoped(w, r, g, next)
+				s.audit(w, r, []any{"by", "integration", "kind", g.Type, "credential", g.ID},
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.scoped(w, r, g, next) }))
 				return
 			}
 		}
-		writeError(w, http.StatusUnauthorized, "missing or invalid token")
+		s.audit(w, r, []any{"by", "unknown"}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, http.StatusUnauthorized, "missing or invalid token")
+		}))
 	})
 }
 
@@ -319,6 +327,40 @@ func (s *server) set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.delayAction(func() error { return s.control.SetDelay(body.duration()) })(w, r)
+}
+
+// disable returns to live. While protection is on it is refused, unless the
+// request says it means to remove protection as well.
+func (s *server) disable(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Confirm bool `json:"confirm"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	action := s.control.Disable
+	if body.Confirm {
+		action = s.control.GoLive
+	}
+	s.delayAction(action)(w, r)
+}
+
+// changeProtection lowers or raises what protection holds. It is asked for by
+// name and confirmed, unlike an ordinary change of delay.
+func (s *server) changeProtection(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Seconds *float64 `json:"seconds"`
+		Confirm bool     `json:"confirm"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.Seconds == nil || *body.Seconds <= 0 || !body.Confirm {
+		writeError(w, http.StatusBadRequest, `a positive "seconds" and "confirm": true are required`)
+		return
+	}
+	d := delayBody{Seconds: body.Seconds}.duration()
+	s.delayAction(func() error { return s.control.ChangeProtection(d) })(w, r)
 }
 
 func (s *server) protect(w http.ResponseWriter, r *http.Request) {

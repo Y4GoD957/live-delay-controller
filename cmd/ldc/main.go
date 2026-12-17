@@ -17,13 +17,13 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,7 +77,8 @@ func main() {
 	flags.BoolVar(&o.minimized, "minimized", false, "start in the tray without opening the window")
 	flags.BoolVar(&o.noTray, "no-tray", false, "run without tray icon, window or dialogs")
 	flags.BoolVar(&o.noHotkeys, "no-hotkeys", false, "do not register global hotkeys")
-	flags.StringVar(&o.page, "page", "", "page the window opens on (with ui)")
+	flags.StringVar(&o.page, "page", "", "page the window opens on")
+	chat := flags.Bool("chat", false, "with ui: the chat in a window of its own")
 	flags.BoolVar(&o.profiling, "profiling", false, "serve Go profiles on the local API, behind the token (development)")
 	showVersion := flags.Bool("version", false, "print the version")
 	remove := flags.Bool("remove-data", false, "delete settings, logs and stored keys, then exit (used by the uninstaller)")
@@ -92,6 +93,8 @@ func main() {
 	if err == nil {
 		if *remove {
 			err = removeData(o.config)
+		} else if ui && *chat {
+			err = runChatWindow(o.config)
 		} else if ui {
 			err = runWindow(o.config, o.page)
 		} else {
@@ -141,7 +144,7 @@ func runWindow(configPath, page string) error {
 	// it to end, so a "show" sent right after a "hide" opens a window instead of
 	// being lost.
 	for deadline := time.Now().Add(3 * time.Second); err == nil && !first; {
-		if desktop.FocusWindow(appName) || time.Now().After(deadline) {
+		if desktop.FocusWindow(appName, configPath) || time.Now().After(deadline) {
 			return nil
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -168,10 +171,14 @@ func runWindow(configPath, page string) error {
 		return err == nil && read(current.Interface)
 	}
 	err = desktop.Window{
-		Title:          appName,
-		URL:            address,
-		DataDir:        filepath.Join(dir, "webview2"),
-		StateFile:      state,
+		Title:     appName,
+		URL:       address,
+		DataDir:   filepath.Join(dir, "webview2"),
+		StateFile: state,
+		Key:       configPath,
+		OpenChat: func() {
+			go func() { _ = startWindowProcess(configPath, "-chat") }()
+		},
 		MinimizeToTray: func() bool { return preference(func(i config.Interface) bool { return i.MinimizeToTray }) },
 		Closed: func() {
 			if preference(func(i config.Interface) bool { return !i.CloseToTray }) {
@@ -201,21 +208,63 @@ func requestQuit(address, token string) {
 
 // openWindow starts the window process, or brings an open window forward.
 func openWindow(configPath, page string) error {
-	if desktop.FocusWindow(appName) {
+	if desktop.FocusWindow(appName, configPath) {
 		return nil
 	}
+	if !slices.Contains(control.WindowPages, page) {
+		page = ""
+	}
+	return startWindowProcess(configPath, "-page", page)
+}
+
+// startWindowProcess runs "ldc ui" for these settings.
+func startWindowProcess(configPath string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(exe, "ui", "-config", configPath, "-page", url.QueryEscape(page))
+	cmd := exec.Command(exe, append([]string{"ui", "-config", configPath}, args...)...)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("open window: %w", err)
 	}
 	return cmd.Process.Release()
 }
 
-func run(o options) error {
+// chatTitle is the title of the chat window, which tells it from the main one.
+const chatTitle = appName + " - Chat"
+
+// runChatWindow shows the chat on its own. It stays open while the main window
+// is hidden, and the engine closes it on exit.
+func runChatWindow(configPath string) error {
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(configPath)
+	release, first, err := desktop.Instance(configPath + "|chat")
+	if err != nil {
+		return err
+	}
+	if !first {
+		desktop.FocusWindow(chatTitle, configPath)
+		return nil
+	}
+	defer release()
+	token, err := loadToken(filepath.Join(dir, "api-token"))
+	if err != nil {
+		return fmt.Errorf("API token: %w", err)
+	}
+	return desktop.Window{
+		Title:     chatTitle,
+		URL:       "http://" + cfg.APIAddress + "/?popout=1#token=" + token,
+		DataDir:   filepath.Join(dir, "webview2"),
+		StateFile: filepath.Join(dir, "chatwindow.json"),
+		Key:       configPath,
+		Bare:      true,
+	}.Run()
+}
+
+func run(o options) (runErr error) {
 	release, first, err := desktop.Instance(o.config)
 	if err != nil {
 		return err
@@ -224,7 +273,7 @@ func run(o options) error {
 		if o.noTray {
 			return errors.New("the controller is already running with these settings")
 		}
-		return openWindow(o.config, "") // starting it again just shows it
+		return openWindow(o.config, o.page) // starting it again just shows it
 	}
 	defer release()
 	// the installer and uninstaller wait for this to disappear
@@ -250,6 +299,12 @@ func run(o options) error {
 		return err
 	}
 	defer closeLog()
+	// a startup that fails says so in the log too, without the settings folder
+	defer func() {
+		if runErr != nil {
+			log.Error("stopped with an error", "error", strings.ReplaceAll(runErr.Error(), dir, "<settings>"))
+		}
+	}()
 	// deferred before everything started below, so it also covers their closing
 	end := &closing{log: log, stacks: filepath.Join(dir, "logs", "shutdown-stacks.txt"), limit: stallLimit}
 	defer end.done()
@@ -333,7 +388,7 @@ func run(o options) error {
 	if grants.LoadErr != nil {
 		log.Warn("integrations are refused until new credentials are issued", "error", grants.LoadErr)
 	}
-	extras := api.Extras{Version: version, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling, Grants: grants}
+	extras := api.Extras{Version: version, Log: log, Logs: ring.Entries, FindOBS: desktop.FindOBS, Profiling: o.profiling, Grants: grants}
 	if o.profiling {
 		runtime.SetMutexProfileFraction(100)
 		runtime.SetBlockProfileRate(int(time.Millisecond))
@@ -364,8 +419,12 @@ func run(o options) error {
 		}
 	}()
 
+	keys := &shortcuts{ctx: ctx, controller: controller, log: log, configPath: o.config}
+	// the window commands exist whether or not the shortcuts do
+	if !o.noTray {
+		keys.desktopCommands.Do(keys.registerDesktopCommands)
+	}
 	if !o.noHotkeys {
-		keys := &shortcuts{ctx: ctx, controller: controller, log: log, configPath: o.config}
 		if tray != nil {
 			keys.refused = func() { tray.refused("refusedShortcut") }
 		}
@@ -393,7 +452,7 @@ func run(o options) error {
 			}
 		}()
 		if !o.noWindow && !o.minimized && !cfg.Interface.StartMinimized {
-			if err := openWindow(o.config, ""); err != nil {
+			if err := openWindow(o.config, o.page); err != nil {
 				log.Warn("could not open the window", "error", err)
 			}
 		}
@@ -405,14 +464,15 @@ func run(o options) error {
 		defer close(engineClosing)
 		end.step("media engine")
 	})
-	runErr := pipeline.RunLanes(ctx, ingestListener, verticalListener)
+	runErr = pipeline.RunLanes(ctx, ingestListener, verticalListener)
 	stop()
 	<-engineClosing
 	end.step("tray icon")
 	<-trayDone
 	if !o.noTray {
 		end.step("window")
-		desktop.CloseWindow(appName)
+		desktop.CloseWindow(appName, o.config)
+		desktop.CloseWindow(chatTitle, o.config)
 	}
 
 	// commands still waiting for the window fail now instead of holding the exit

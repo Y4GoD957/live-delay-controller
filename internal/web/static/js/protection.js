@@ -28,8 +28,12 @@ PAGES.protection = {
 $("pr-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const value = Number($("pr-seconds").value);
-  if (protectedNow() && value < status.delay.requestedSeconds &&
-      !(await confirmAction(fill("confirm.lower", { delay: seconds(value) }), t("action.apply")))) return;
+  if (protectedNow() && value < status.delay.requestedSeconds) {
+    if (await confirmAction(fill("confirm.lower", { delay: seconds(value) }), t("action.apply"))) {
+      await act("POST", "protection/change", { seconds: value, confirm: true });
+    }
+    return;
+  }
   await act("POST", "protection/enable", { seconds: value });
 });
 $("pr-off").onclick = async () => {

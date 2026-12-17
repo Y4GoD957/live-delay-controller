@@ -37,8 +37,8 @@ type shortcuts struct {
 // navigation or compact request starts one on that page; a pin has nothing to
 // act on and says so.
 func (s *shortcuts) window(cmd control.WindowCommand) error {
-	if desktop.WindowOpen(appName) {
-		desktop.FocusWindow(appName)
+	if desktop.WindowOpen(appName, s.configPath) {
+		desktop.FocusWindow(appName, s.configPath)
 		return s.controller.SendWindow(cmd)
 	}
 	switch {
@@ -49,6 +49,32 @@ func (s *shortcuts) window(cmd control.WindowCommand) error {
 	}
 	return fmt.Errorf("the window is not open")
 }
+
+// show opens the window and reports success only once it is there.
+func (s *shortcuts) show() error {
+	if err := openWindow(s.configPath, ""); err != nil {
+		return err
+	}
+	for deadline := time.Now().Add(windowWait); !desktop.WindowOpen(appName, s.configPath); {
+		if time.Now().After(deadline) {
+			return control.ErrWindowUnconfirmed
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return nil
+}
+
+// hide asks the window to close itself to the tray, so that hiding never ends
+// the application.
+func (s *shortcuts) hide() error {
+	if !desktop.WindowOpen(appName, s.configPath) {
+		return nil
+	}
+	return s.controller.SendWindow(control.WindowCommand{Action: "hide"})
+}
+
+// windowWait is how long a window may take to appear.
+const windowWait = 5 * time.Second
 
 func (s *shortcuts) close() {
 	if s.listener != nil {
@@ -84,18 +110,16 @@ func (s *shortcuts) registerDesktopCommands() {
 	page := []control.Param{{Name: "page", Kind: "text"}}
 	mode := []control.Param{{Name: "mode", Kind: "text", Optional: true}}
 	c.Register(control.CommandInfo{ID: "window.show", Risk: control.RiskNone, Shortcuts: []control.Shortcut{{Action: "openWindow"}}}, func(control.Args) error {
-		return openWindow(s.configPath, "")
+		return s.show()
 	})
 	c.Register(control.CommandInfo{ID: "window.hide", Risk: control.RiskNone, Shortcuts: []control.Shortcut{{Action: "hideWindow"}}}, func(control.Args) error {
-		desktop.CloseWindow(appName)
-		return nil
+		return s.hide()
 	})
 	c.Register(control.CommandInfo{ID: "window.toggle", Risk: control.RiskNone, Shortcuts: []control.Shortcut{{Action: "toggleWindow"}}}, func(control.Args) error {
-		if desktop.WindowOpen(appName) {
-			desktop.CloseWindow(appName)
-			return nil
+		if desktop.WindowOpen(appName, s.configPath) {
+			return s.hide()
 		}
-		return openWindow(s.configPath, "")
+		return s.show()
 	})
 	c.Register(control.CommandInfo{ID: "window.navigate", Risk: control.RiskNone, Params: page, Shortcuts: []control.Shortcut{{Action: "openSettings"}, {Action: "openDiagnostics"}, {Action: "openOverview"},
 		{Action: "openAlerts"}, {Action: "openIntegrations"}, {Action: "openChat"}, {Action: "openTransition"}, {Action: "openPlatforms"}}}, func(a control.Args) error {

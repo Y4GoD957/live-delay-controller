@@ -1,6 +1,9 @@
 package control
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"runtime"
 	"time"
 
@@ -121,6 +124,8 @@ type Status struct {
 	Vertical *VerticalStatus `json:"vertical,omitempty"`
 	Metrics  Metrics         `json:"metrics"`
 	OBS      obs.Status      `json:"obs"`
+	// SettingsRevision changes when the settings do, however they were changed.
+	SettingsRevision string `json:"settingsRevision"`
 	// Window is a command waiting for the open window (see WindowCommand).
 	Window *WindowCommand `json:"windowCommand,omitempty"`
 }
@@ -253,7 +258,9 @@ func (c *Controller) Status() Status {
 
 	c.mu.Lock()
 	server := "rtmp://" + c.cfg.IngestAddress + "/" + c.cfg.IngestApp
+	settings, _ := json.Marshal(c.cfg) // plain values: it cannot fail
 	c.mu.Unlock()
+	revision := sha256.Sum256(settings)
 
 	is := IngestStatus{
 		Publishing: ingest.Publishing,
@@ -276,5 +283,7 @@ func (c *Controller) Status() Status {
 		Platforms:      c.PlatformStatuses(),
 		Metrics:        metrics,
 		OBS:            c.obs.Status(),
+
+		SettingsRevision: hex.EncodeToString(revision[:8]),
 	}
 }

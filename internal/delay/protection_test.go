@@ -146,7 +146,7 @@ func TestRaisingAndLoweringTheProtectedDelay(t *testing.T) {
 	}
 
 	lowered := len(s.sent)
-	s.set(15 * time.Second)
+	s.lower(15 * time.Second)
 	s.run(10 * time.Second)
 	s.assertAge(lowered, 15*time.Second)
 	if _, screen := s.since(lowered); len(screen) != 0 {
@@ -162,7 +162,7 @@ func TestReturningToLiveEndsProtection(t *testing.T) {
 	s.run(5 * time.Second)
 
 	live := len(s.sent)
-	s.set(0)
+	s.engine.GoLive(s.now)
 	s.run(5 * time.Second)
 
 	st := s.status()
@@ -339,15 +339,40 @@ func TestProtectionInvariantUnderRandomUse(t *testing.T) {
 
 		for range 60 {
 			d := delays[r.Intn(len(delays))] * time.Second
-			switch r.Intn(9) {
+			switch r.Intn(10) {
 			case 0:
-				if d > 0 {
+				if d > 0 && (!strict || d >= floor) {
 					s.protect(d)
 					strict, floor = true, d
 				}
-			case 1:
-				s.set(d)
-				strict, floor = strict && d > 0, d
+			case 1: // a change that names what it does
+				switch {
+				case d == 0:
+					s.engine.GoLive(s.now)
+					strict = false
+				case strict:
+					s.lower(d)
+					floor = d
+				default:
+					s.set(d)
+				}
+			case 9: // an ordinary command never takes anything from protection
+				if strict && d < floor {
+					if err := s.engine.SetDelay(d, s.now); !errors.Is(err, ErrWouldWeaken) {
+						t.Fatalf("seed %d: SetDelay(%v) under %v: %v", seed, d, floor, err)
+					}
+					if d > 0 {
+						if err := s.engine.Protect(d, s.now); !errors.Is(err, ErrWouldWeaken) {
+							t.Fatalf("seed %d: Protect(%v) under %v: %v", seed, d, floor, err)
+						}
+					}
+					if got := s.status().Requested; got != floor {
+						t.Fatalf("seed %d: a refused change left %v requested, want %v", seed, got, floor)
+					}
+				} else {
+					s.set(d)
+					floor = max(floor, d)
+				}
 			case 2:
 				s.engine.Unprotect(s.now)
 				strict = false

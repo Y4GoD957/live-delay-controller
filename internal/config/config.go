@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -372,6 +373,10 @@ func DefaultDir() (string, error) {
 	return filepath.Join(base, "LiveDelayController"), nil
 }
 
+// withoutBOM drops the byte order mark some Windows editors and PowerShell put
+// at the start of UTF-8 files.
+func withoutBOM(data []byte) []byte { return bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")) }
+
 // Load reads the file at path, creating it with defaults if missing.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
@@ -389,7 +394,7 @@ func Load(path string) (Config, error) {
 	// file's ones
 	defaults := c.Hotkeys
 	c.Hotkeys = nil
-	if err := json.Unmarshal(data, &c); err != nil {
+	if err := json.Unmarshal(withoutBOM(data), &c); err != nil {
 		return Config{}, &DamagedError{fmt.Errorf("parse %s: %w", path, err)}
 	}
 	if c.Hotkeys == nil {

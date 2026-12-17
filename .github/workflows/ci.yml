@@ -81,6 +81,13 @@ jobs:
           if ($out.Trim() -ne "0.0.0-ci.$env:GITHUB_RUN_NUMBER") { throw "unexpected version: $out" }
           Get-Content dist/SHA256SUMS.txt
           go version -m build/app/LiveDelayController.exe
+      - name: Protection held against delay commands, judged by decoded video
+        shell: pwsh
+        env:
+          LDC_PROTECT_SECONDS: '30'
+        run: |
+          $env:LDC_PACKAGED_BIN = "$PWD\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 8m -v -run TestPackagedProtectionCannotBeWeakened ./tests/e2e
       - name: Verify the release files, and that a wrong one is refused
         shell: pwsh
         run: |

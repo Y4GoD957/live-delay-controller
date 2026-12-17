@@ -53,19 +53,15 @@ func (e *Engines) SetDelay(d time.Duration, now time.Time) error {
 	return nil
 }
 
-// SetDelayKeepingProtection requests a delay in every lane, refusing what would
-// weaken protection.
-func (e *Engines) SetDelayKeepingProtection(d time.Duration, now time.Time) error {
-	if err := e.main.SetDelayKeepingProtection(d, now); err != nil {
-		return err
-	}
+// GoLive removes protection and returns to live in every lane.
+func (e *Engines) GoLive(now time.Time) {
+	e.main.GoLive(now)
 	if e.second != nil {
-		return e.second.Engine.SetDelayKeepingProtection(d, now)
+		e.second.Engine.GoLive(now)
 	}
-	return nil
 }
 
-// Protect arms protection in every lane.
+// Protect arms or raises protection in every lane.
 func (e *Engines) Protect(d time.Duration, now time.Time) error {
 	if err := e.main.Protect(d, now); err != nil {
 		return err
@@ -76,13 +72,13 @@ func (e *Engines) Protect(d time.Duration, now time.Time) error {
 	return nil
 }
 
-// ProtectKeeping arms protection in every lane, refusing what would weaken it.
-func (e *Engines) ProtectKeeping(d time.Duration, now time.Time) error {
-	if err := e.main.ProtectKeeping(d, now); err != nil {
+// ChangeProtection sets the delay protection holds in every lane.
+func (e *Engines) ChangeProtection(d time.Duration, now time.Time) error {
+	if err := e.main.ChangeProtection(d, now); err != nil {
 		return err
 	}
 	if e.second != nil {
-		return e.second.Engine.ProtectKeeping(d, now)
+		return e.second.Engine.ChangeProtection(d, now)
 	}
 	return nil
 }

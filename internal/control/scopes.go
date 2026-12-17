@@ -22,7 +22,7 @@ const (
 // integration may run.
 func ScopeOf(id string) string {
 	switch id {
-	case "delay.live", "protection.disable", "protection.toggle":
+	case "delay.live", "protection.change", "protection.disable", "protection.toggle":
 		return ScopeSensitive
 	case "protection.enable":
 		return ScopeProtect
@@ -37,7 +37,8 @@ func ScopeOf(id string) string {
 }
 
 // ExecuteScoped runs a command for an integration holding these permissions.
-// Without the sensitive one, nothing it runs can weaken protection.
+// Without the sensitive one, nothing it runs can weaken protection; with it, only
+// the commands that name protection or going live can.
 func (c *Controller) ExecuteScoped(scopes []string, id string, args Args) error {
 	need := ScopeOf(id)
 	if need == "" || !slices.Contains(scopes, need) {

@@ -56,6 +56,41 @@ func Parse(s string) (Combo, error) {
 	return c, nil
 }
 
+// String writes the combination in one fixed way, so that the same keys always
+// read the same.
+func (c Combo) String() string {
+	var parts []string
+	for _, m := range []struct {
+		bit  uint32
+		name string
+	}{{modControl, "Ctrl"}, {modAlt, "Alt"}, {modShift, "Shift"}, {modWin, "Win"}} {
+		if c.Modifiers&m.bit != 0 {
+			parts = append(parts, m.name)
+		}
+	}
+	return strings.Join(append(parts, keyName(c.Key)), "+")
+}
+
+var namedKeys = map[string]uint32{
+	"Pause": 0x13, "PageUp": 0x21, "PageDown": 0x22, "End": 0x23, "Home": 0x24,
+	"Insert": 0x2D, "Delete": 0x2E,
+}
+
+func keyName(code uint32) string {
+	switch {
+	case code >= 0x70 && code < 0x88:
+		return fmt.Sprintf("F%d", code-0x70+1)
+	case code >= 0x60 && code < 0x6A:
+		return fmt.Sprintf("Num%d", code-0x60)
+	}
+	for name, c := range namedKeys {
+		if c == code {
+			return name
+		}
+	}
+	return string(rune(code))
+}
+
 // keyCode maps a key name to its virtual-key code. typing marks keys used for
 // writing text.
 func keyCode(name string) (code uint32, typing, ok bool) {
@@ -76,10 +111,10 @@ func keyCode(name string) (code uint32, typing, ok bool) {
 			return uint32(0x60 + i), false, true
 		}
 	}
-	named := map[string]uint32{
-		"PAUSE": 0x13, "PAGEUP": 0x21, "PAGEDOWN": 0x22, "END": 0x23, "HOME": 0x24,
-		"INSERT": 0x2D, "DELETE": 0x2E,
+	for known, code := range namedKeys {
+		if strings.EqualFold(known, name) {
+			return code, false, true
+		}
 	}
-	code, ok = named[name]
-	return code, false, ok
+	return 0, false, false
 }

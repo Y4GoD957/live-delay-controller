@@ -7,6 +7,10 @@ credential and only the permissions you grant. Manage and revoke them under
 *Settings > Integrations*. Removing protection and returning to live need the
 **Sensitive** permission, which is never ticked for you.
 
+While protection is on, no ordinary command shortens the delay, with any
+permission: a key or action that would is refused, and *Increase* also raises
+the protected minimum, which only an explicit change lowers again.
+
 ## Stream Deck plugin
 
 The `.streamDeckPlugin` file adds keys (and Stream Deck + dials) that show the
@@ -71,9 +75,11 @@ with the header `Authorization: Bearer <credential>`.
 
 Commands: `delay.enable`, `delay.set`, `delay.disable`, `delay.toggle`,
 `delay.increase`, `delay.decrease`, `delay.preset`, `protection.enable`,
-`protection.disable`, `protection.toggle`, `delay.live`, `window.show`,
+`protection.disable`, `protection.toggle`, `protection.change`, `delay.live`, `window.show`,
 `window.hide`, `window.toggle`, `window.compact`, `window.onTop`,
-`window.navigate`. See [api.md](api.md).
+`window.navigate`. See [api.md](api.md). The window commands need the tray
+and window: an instance started with `-no-tray` does not offer `window.show`,
+`window.hide` or `window.toggle`.
 
 ## Global hotkeys (no plugin, no credential)
 

@@ -120,7 +120,12 @@ func (c *Controller) sceneChanged(scene string) {
 				d = time.Duration(c.cfg.ProtectionDelaySeconds) * time.Second
 			}
 		}
-		err = c.protect(d)
+		if protected && d != 0 && d < status.Requested {
+			// a rule lowering what a rule had armed, as configured
+			err = c.protectWith(d, c.pipeline.Engine.ChangeProtection)
+		} else {
+			err = c.protect(d)
+		}
 	case "delay":
 		if d == 0 {
 			d = time.Duration(c.cfg.DefaultDelaySeconds) * time.Second
@@ -128,7 +133,8 @@ func (c *Controller) sceneChanged(scene string) {
 		c.pipeline.Engine.Unprotect(time.Now())
 		err = c.setDelay(d)
 	default:
-		err = c.setDelay(0)
+		// only reached without protection, or with what a rule had armed
+		c.pipeline.Engine.GoLive(time.Now())
 	}
 	if err != nil {
 		log.Warn("scene rule failed", "error", err)

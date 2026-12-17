@@ -22,8 +22,8 @@ localhost are refused.
 | POST   | `/api/delay/set`        | `{"seconds": 45}` (0 returns to live)  |
 | POST   | `/api/delay/disable`    |                                        |
 | POST   | `/api/delay/toggle`     |                                        |
-| POST   | `/api/delay/increase`   | next preset up                         |
-| POST   | `/api/delay/decrease`   | next preset down                       |
+| POST   | `/api/delay/increase`   | the configured step, or the next preset up |
+| POST   | `/api/delay/decrease`   | the configured step, or the next preset down |
 | POST   | `/api/protection/enable`  | optional `{"seconds": 120}`          |
 | POST   | `/api/protection/disable` | keeps the delay                      |
 | POST   | `/api/protection/toggle`  |                                      |
@@ -116,7 +116,10 @@ limited to scopes `read`, `delay`, `protect`, `window`, `chat`, `sensitive`.
 A credential reaches only what its scopes name; every other route answers 403. The
 older routes (`/api/delay/*`, `/api/protection/*`) are answered through the command
 catalog for it, so a credential without `sensitive` cannot go live, drop protection
-or lower the delay protection holds, whatever the request body says. **Storage:** credentials are kept (as hashes, with name, type, scopes, creation and last use) in `integrations.json` beside the settings, written atomically; they are not part of the settings, backups, exports or diagnostics. A damaged file is moved aside as `.damaged` and every credential is refused until new ones are issued. Manage them in Settings > Integrations (or `GET/POST /api/integrations`, `POST /api/integrations/{id}/rotate`, `DELETE /api/integrations/{id}`), which only the window's own token can reach; the `sensitive` scope needs `confirmSensitive` in the request. That file and the window token are given an access list with only the current user and the system. A malicious process of the same user that can read
+or lower the delay protection holds, whatever the request body says. With
+`sensitive`, only the commands that name it can: `delay.live` (and
+`/api/delay/disable`), `protection.disable`, `protection.toggle` and
+`protection.change`. **Storage:** credentials are kept (as hashes, with name, type, scopes, creation and last use) in `integrations.json` beside the settings, written atomically; they are not part of the settings, backups, exports or diagnostics. A damaged file is moved aside as `.damaged` and every credential is refused until new ones are issued. Manage them in Settings > Integrations (or `GET/POST /api/integrations`, `POST /api/integrations/{id}/rotate`, `DELETE /api/integrations/{id}`), which only the window's own token can reach; the `sensitive` scope needs `confirmSensitive` in the request. That file and the window token are given an access list with only the current user and the system. A malicious process of the same user that can read
 the window's token is not stopped by this.
 
 ## Streamer.bot connection
@@ -216,6 +219,22 @@ nothing if the screen cannot be generated.
 - `exposed`: the gameplay being sent is younger than requested (includes live).
 - `covering`: the transition screen is on air.
 - `receiving`: every enabled platform is connected.
+
+**Nothing ordinary shortens protection.** While it is on, `delay.set`,
+`delay.enable`, `delay.toggle`, `delay.decrease`, `delay.preset`,
+`protection.enable` and their routes are refused with `403` when they would hold
+less than is held, whoever sends them; a refused request changes nothing. Asking
+for more raises what is held. Lowering or ending protection is done by name:
+
+| To                          | Window token or script                                  | Integration with `sensitive` |
+|-----------------------------|---------------------------------------------------------|------------------------------|
+| end protection, keep delay  | `POST /api/protection/disable`                          | `protection.disable`         |
+| end protection and go live  | `POST /api/delay/disable` with `{"confirm": true}`      | `delay.live`                 |
+| hold a shorter delay        | `POST /api/protection/change` with `{"seconds": 60, "confirm": true}` | `protection.change` |
+
+`protected` is reported only while delayed gameplay is being sent. When the
+source has stopped and the buffer has drained, the protection stays requested and
+is reported as `arming`.
 
 These describe what this computer sends. Platforms add their own latency, and
 content sent before arming cannot be recalled. Turning protection off keeps the

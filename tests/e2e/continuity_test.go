@@ -191,7 +191,10 @@ func (h *harness) status(id string) output.Status {
 // change requests a delay and waits until the engine reports it applied.
 func (h *harness) change(d, timeout time.Duration) {
 	h.t.Helper()
-	if err := h.pipeline.Engine.SetDelay(d, time.Now()); err != nil {
+	// zero is "return to live", asked for by name: it also ends protection
+	if d == 0 {
+		h.pipeline.Engine.GoLive(time.Now())
+	} else if err := h.pipeline.Engine.SetDelay(d, time.Now()); err != nil {
 		h.t.Fatal(err)
 	}
 	want := delay.StateDelayed
