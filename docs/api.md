@@ -22,8 +22,8 @@ localhost are refused.
 | POST   | `/api/delay/set`        | `{"seconds": 45}` (0 returns to live)  |
 | POST   | `/api/delay/disable`    |                                        |
 | POST   | `/api/delay/toggle`     |                                        |
-| POST   | `/api/delay/increase`   | next preset up                         |
-| POST   | `/api/delay/decrease`   | next preset down                       |
+| POST   | `/api/delay/increase`   | the configured step, or the next preset up |
+| POST   | `/api/delay/decrease`   | the configured step, or the next preset down |
 | POST   | `/api/protection/enable`  | optional `{"seconds": 120}`          |
 | POST   | `/api/protection/disable` | keeps the delay                      |
 | POST   | `/api/protection/toggle`  |                                      |

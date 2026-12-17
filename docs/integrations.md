@@ -7,6 +7,10 @@ credential and only the permissions you grant. Manage and revoke them under
 *Settings > Integrations*. Removing protection and returning to live need the
 **Sensitive** permission, which is never ticked for you.
 
+While protection is on, no ordinary command shortens the delay, with any
+permission: a key or action that would is refused, and *Increase* also raises
+the protected minimum, which only an explicit change lowers again.
+
 ## Stream Deck plugin
 
 The `.streamDeckPlugin` file adds keys (and Stream Deck + dials) that show the
