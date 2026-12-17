@@ -71,7 +71,7 @@ func keepBackup(path string) error {
 		return err
 	}
 	c := Default()
-	if json.Unmarshal(data, &c) != nil || c.Validate() != nil {
+	if json.Unmarshal(withoutBOM(data), &c) != nil || c.Validate() != nil {
 		return nil
 	}
 	return os.WriteFile(backupPath(path), data, 0o600)

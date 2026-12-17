@@ -134,3 +134,15 @@ func TestDefaultPresetsFitTheDefaultMaximum(t *testing.T) {
 		}
 	}
 }
+
+// Windows editors and PowerShell 5 start UTF-8 files with a byte order mark.
+func TestByteOrderMarkIsAccepted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte("\xef\xbb\xbf{\"defaultDelaySeconds\": 45}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil || c.DefaultDelaySeconds != 45 {
+		t.Fatalf("%d, %v", c.DefaultDelaySeconds, err)
+	}
+}
