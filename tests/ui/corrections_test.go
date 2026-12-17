@@ -286,3 +286,34 @@ func TestRecordingAUsedCombinationWarns(t *testing.T) {
 	b.eval("document.querySelectorAll('#hotkey-rows .keys')[1].focus()", nil)
 	b.until("the warning", "!document.querySelector('#hotkey-conflict').hidden && document.querySelector('#hotkey-save').disabled")
 }
+
+// BUG-02: the configured step is what the step buttons add and subtract, as it
+// is for the commands.
+func TestStepButtonsFollowTheConfiguredStep(t *testing.T) {
+	app, b := openInterface(t, map[string]any{"adjustStepSeconds": 7})
+	if err := app.call("POST", "delay/set", map[string]int{"seconds": 40}, nil); err != nil {
+		t.Fatal(err)
+	}
+	raise := "(document.querySelector('.page:not([hidden]) [data-role=raise]') || {}).textContent"
+	b.until("the next step up", raise+" && "+raise+".includes('47')")
+	if !b.is("(document.querySelector('.page:not([hidden]) [data-role=lower]') || {}).textContent.includes('33')") {
+		t.Error("the button below does not show one step down")
+	}
+	b.click(".page:not([hidden]) [data-role=raise]")
+	b.until("47 s requested", "status && Math.round(status.delay.requestedSeconds) === 47")
+}
+
+// BUG-13: settings changed by a script or an integration reach the open window.
+func TestSettingsChangedOutsideTheWindowAppear(t *testing.T) {
+	app, b := openInterface(t, nil)
+	var settings map[string]any
+	if err := app.call("GET", "settings", nil, &settings); err != nil {
+		t.Fatal(err)
+	}
+	settings["interface"].(map[string]any)["theme"] = "light"
+	settings["interface"].(map[string]any)["language"] = "en"
+	if err := app.call("PUT", "settings", settings, nil); err != nil {
+		t.Fatal(err)
+	}
+	b.until("the new theme and language", "document.documentElement.dataset.theme === 'light' && document.documentElement.lang === 'en'")
+}

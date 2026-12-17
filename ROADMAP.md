@@ -63,7 +63,7 @@ item is done only when the validation in the last column has actually happened.
 | 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
 | 10 | Next experimental release | **v0.1.0-alpha.5 published** after its exact files were validated |
 | 11 | Alpha.6: features of `develop` | **v0.1.0-alpha.6 published** on 2026-12-16 from `7225e74` after its exact files were validated ([record](docs/releases/v0.1.0-alpha.6-validation.md)); integrations still to be tried with the real products |
-| 12 | Alpha.7: corrections from practical validation | candidate frozen at `98eb5f9`, **not published**; [validation record](docs/releases/v0.1.0-alpha.7-validation.md) |
+| 12 | Alpha.7: corrections from practical validation | **blocked, not published.** The first candidate (`98eb5f9`) was invalidated by a strict-protection defect (BUG-16); the corrections are in pull request #77 and a new candidate is frozen only after preliminary validation ([traceability](docs/alpha7-traceability.md), [first record](docs/releases/v0.1.0-alpha.7-validation.md)) |
 
 ## Waiting for something outside this project
 

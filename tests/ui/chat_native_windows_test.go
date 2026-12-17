@@ -62,3 +62,44 @@ func TestNativeChatWindow(t *testing.T) {
 		t.Error("the chat window did not survive on its own")
 	}
 }
+
+// BUG-01, 10 and 17: each instance keeps its own window. A second instance
+// opens its own, a closed window comes back with window.show, and -page is
+// honoured.
+func TestEachInstanceKeepsItsOwnWindow(t *testing.T) {
+	bin := nativeBinary(t)
+	type engine struct {
+		app *instance
+		cmd *process
+	}
+	start := func(extra ...string) engine {
+		dir := scratchDir(t)
+		a := &instance{t: t, ingest: freeAddress(t), api: freeAddress(t), dir: dir}
+		path := writeConfig(t, dir, map[string]any{"ingestAddress": a.ingest, "apiAddress": a.api,
+			"interface": map[string]any{"setupDone": true, "notifications": false}})
+		attachLog(t, dir)
+		t.Cleanup(func() { desktop.CloseWindow("Live Delay Controller", path) })
+		p := startProcess(t, nil, bin, append([]string{"-config", path, "-no-hotkeys"}, extra...)...)
+		a.waitReady()
+		return engine{a, p}
+	}
+	answered := func(e engine) bool {
+		return e.app.call("POST", "window/command", map[string]string{"action": "navigate", "page": "logs"}, nil) == nil
+	}
+
+	first, second := start(), start("-page", "chat")
+	waitUntil(t, 40*time.Second, "a window for each instance", func() bool { return answered(first) && answered(second) })
+
+	// hiding one window leaves the other, and showing it opens it again
+	if err := second.app.call("POST", "commands/window.hide", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, 20*time.Second, "the second window to close", func() bool { return !answered(second) })
+	if !answered(first) {
+		t.Error("hiding one window closed the other instance's")
+	}
+	if err := second.app.call("POST", "commands/window.show", nil, nil); err != nil {
+		t.Fatalf("window.show: %v", err)
+	}
+	waitUntil(t, 30*time.Second, "the second window again", func() bool { return answered(second) })
+}
