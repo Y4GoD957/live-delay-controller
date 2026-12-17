@@ -64,4 +64,6 @@ jobs:
           LDC_UI_NATIVE: '1'
         run: |
           $env:LDC_UI_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          # the first window of a new runner is slow to start; the full run is warm by now
+          go test -count=1 -timeout 5m -v -run 'TestNativeWindow$' ./tests/ui
           go test -count=1 -timeout 15m -v -run 'TestEachInstanceKeepsItsOwnWindow|TestNativeChatWindow|TestStepButtons|TestSettingsChangedOutside' ./tests/ui
