@@ -5,48 +5,26 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
-### Alpha.7, replacement candidate: VALIDATION PENDING (2026-12-18)
-Frozen at `80be52aa9f687945c84b99e1243626a09969ec6c`, executable
-`dc43dd55e1c040f0413ccccc8edd5665c2cfdc3c71dfba5b7f17df5caefa89d5`.
+### Alpha.7: BLOCKED (2026-12-18)
+Candidate `80be52aa` (executable `dc43dd55...`) is **invalidated** by #83 and
+must not be published. The maintainer revoked the acceptance of that limitation
+and authorized the correction and a replacement candidate. Its evidence is in the
+[record](releases/v0.1.0-alpha.7-validation.md) and `.local/alpha7-evidence/`.
 
-Passed: verification-only release (50358536206), native validation
-(50358555198), resource recheck (50367164236), package comparison
-(50382200907), soaks A, B and C (50381749821). Run 50364413910 was lost with its
-runner and has no result.
+Next: merge PR #87 (branch `fix/issue-83-stale-writes`); `develop` to `main`;
+freeze; `release.yml` verification only; native validation (`validate.yml` on a
+new `validate/**` branch); package checks; soaks on hosted runners; real OBS
+when the computer allows (4 GB free, CPU below 40%, no game, no production
+broadcast). #83 stays open until verified on the frozen executable.
 
-**Update 23:00 UTC:** soak D of run 50381749821 was lost with its runner, like run
-50364413910. Repeated as run 50405290658; heartbeats:
-`gh api repos/Y4GoD957/live-delay-controller/commits/d5165380a0d54c4b134f9680e475c1b1a859e5e6/statuses`.
-E and L still running. The auto-start decision is still open.
+Lost runners: runs 50364413910 and 50381749821 (step D), cause unknown. Run
+50405290658 repeats D on the old candidate with heartbeats on commit `d516538`;
+read them before relaunching the long soaks.
 
-Gates still open for alpha.7:
-1. Soaks D, E and L (run 50381749821). Collect with `gh run download`; keep a
-   copy under `.local/alpha7-evidence/`.
-2. Real OBS on this exact executable (4 GB free, CPU below 40%, no game, no
-   production broadcast; harness in `.local/alpha7-obs/`; the executable has to
-   be reproduced locally and its hash checked first).
-3. Final package check against the draft's files, when one is authorized.
-
-Decided 2026-12-18: the BUG-13 residual ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)) is accepted for alpha.7 only; it
-no longer blocks alpha.7 and blocks Beta. The candidate stays.
-
-Reopened the same day: the residual can turn automatic start back on, and the
-destinations then go on air after a restart without a click (reproduced; probe in
-`.local/alpha7-evidence/autostart/`). **Potential release blocker, waiting for
-the maintainer's decision.**
-
-Also established: a documentation-only update of the packaged guide is not
-practical. The guide is built from the commit being released, and another commit
-changes the executable (Go records the revision).
-
-Release stages, each needing the previous one: **A** candidate validation (soaks,
-real OBS, BUG-13 decision, documents and preflight); **B** draft and check of the
-exact files to distribute, only with explicit authorization; **C** publication of
-those files, with a further explicit authorization.
-
-Then: update the [record](releases/v0.1.0-alpha.7-validation.md), bring the
-documents to `main` before any draft (the release notes come from there).
-Nothing is published, tagged or drafted.
+Release stages, each needing the previous one and its own authorization for B and
+C: **A** candidate validation; **B** draft and check of the exact files; **C**
+publication. A proposed addition to the public alpha.6 notice is in `.local/`,
+waiting for approval.
 
 ### Previous state: alpha.7 BLOCKED on `fix/protection-bypass`
 The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
