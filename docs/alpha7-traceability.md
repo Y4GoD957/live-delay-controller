@@ -22,9 +22,20 @@ see [stage-a-results.md](stage-a-results.md).
 | BUG-10: `-page` ignored | the page was dropped when starting the window | forwarded and validated against the known pages | `TestEachInstanceKeepsItsOwnWindow` |
 | BUG-11: no audit trail | nothing logged | caller kind and credential id, outcome of each change, delay and protection changes, startup failures; no token, header, body or path | `TestAuditNamesTheCallerWithoutSecrets` |
 | BUG-12: outdated documents | | guide, API, integrations and release notes updated | review |
-| BUG-13: settings changed outside the window | the window read settings once | a settings revision in the status; unsaved edits are kept with a notice | `TestSettingsChangedOutsideTheWindowAppear` |
+| BUG-13: settings changed outside the window | the window read settings once | a settings revision in the status; a write by the window is answered with the revision before and after it, so its own saves are told from changes made elsewhere; unsaved edits are kept with a notice | `TestSettingsChangedOutsideTheWindowAppear`, `TestSavingSettingsIsNotAChangeMadeElsewhere`, `TestChangeRightAfterASaveIsStillPickedUp`, `TestUnsavedEditsSurviveACommandAndAChangeElsewhere`, `TestSettingsSavedInOneWindowAppearInAnother` |
 | BUG-15: empty reconnections after the source ended | reconnect policy ignored silence | no new session while nothing has been offered for 5 s | `TestSilenceIsOnlyTheEndOfFlowingMedia`; the soak |
 | BUG-17: window not reopened with `-config` | windows were found by title alone, so another instance's was taken | each window is marked with its settings file as it is created | `TestEachInstanceKeepsItsOwnWindow`; the exit tests |
+
+### Regressions of the BUG-13 correction, found before release
+
+| Found by | Defect | Correction |
+|---|---|---|
+| validation of the candidate frozen at `4f1db54` | saving settings was taken for a change made elsewhere: a false notice, and the page could be redrawn while being edited. That candidate is invalidated | #79 |
+| review of #79 before the next freeze, reproduced by tests | a change made elsewhere within 3 s of a save was taken for the window's own and left stale fields; a command from the top bar marked typed text as saved | #81 |
+
+Known limits: saving a form with unsaved edits writes the form's values over a
+change made elsewhere, after the notice says so; there is no field-by-field
+merge.
 
 ## The twelve usability suggestions
 
