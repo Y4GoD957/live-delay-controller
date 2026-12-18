@@ -258,9 +258,7 @@ func (c *Controller) Status() Status {
 
 	c.mu.Lock()
 	server := "rtmp://" + c.cfg.IngestAddress + "/" + c.cfg.IngestApp
-	settings, _ := json.Marshal(c.cfg) // plain values: it cannot fail
 	c.mu.Unlock()
-	revision := sha256.Sum256(settings)
 
 	is := IngestStatus{
 		Publishing: ingest.Publishing,
@@ -284,6 +282,15 @@ func (c *Controller) Status() Status {
 		Metrics:        metrics,
 		OBS:            c.obs.Status(),
 
-		SettingsRevision: hex.EncodeToString(revision[:8]),
+		SettingsRevision: c.SettingsRevision(),
 	}
+}
+
+// SettingsRevision identifies the settings as they are now.
+func (c *Controller) SettingsRevision() string {
+	c.mu.Lock()
+	settings, _ := json.Marshal(c.cfg) // plain values: it cannot fail
+	c.mu.Unlock()
+	revision := sha256.Sum256(settings)
+	return hex.EncodeToString(revision[:8])
 }
