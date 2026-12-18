@@ -14,6 +14,11 @@ Passed: verification-only release (50358536206), native validation
 (50382200907), soaks A, B and C (50381749821). Run 50364413910 was lost with its
 runner and has no result.
 
+**Update 23:00 UTC:** soak D of run 50381749821 was lost with its runner, like run
+50364413910. Repeated as run 50405290658; heartbeats:
+`gh api repos/Y4GoD957/live-delay-controller/commits/d5165380a0d54c4b134f9680e475c1b1a859e5e6/statuses`.
+E and L still running. The auto-start decision is still open.
+
 Gates still open for alpha.7:
 1. Soaks D, E and L (run 50381749821). Collect with `gh run download`; keep a
    copy under `.local/alpha7-evidence/`.
