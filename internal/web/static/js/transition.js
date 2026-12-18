@@ -15,7 +15,10 @@ const transitionBody = () => ({
   startup: $("t-startup").checked,
 });
 
+let transitionBase; // the revision the form was filled with
+
 function showTransition(screen) {
+  if (screen.revision) transitionBase = screen.revision; // defaults have none
   $("t-text").value = screen.text;
   $("t-color").value = screen.backgroundColor;
   $("t-logo").value = screen.logoPath;
@@ -66,7 +69,7 @@ $("transition-form").addEventListener("input", schedulePreview);
 $("transition-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
-    await request("PUT", "transition", transitionBody());
+    transitionBase = (await request("PUT", "transition", transitionBody(), transitionBase)).revision;
     toast(t("saved"));
     await preview();
   } catch (error) {

@@ -25,14 +25,19 @@ const PAGES = {};
 const ownRevisions = new Map();
 let writing = 0;
 
-async function request(method, path, body) {
+// What can be edited and saved back comes with a revision, kept on the object as
+// "revision". A form remembers the one it was filled with and names it when
+// saving; the engine refuses the write if the values changed since.
+async function request(method, path, body, base) {
   const write = method !== "GET";
+  const headers = { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") };
+  if (base !== undefined) headers["If-Match"] = base;
   if (write) writing++;
   let response;
   try {
     response = await fetch("/api/" + path, {
       method,
-      headers: { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const before = response.headers.get("X-Settings-Before");
@@ -41,12 +46,24 @@ async function request(method, path, body) {
   } finally {
     if (write) writing--;
   }
+  if (response.status === 412 || response.status === 428) {
+    // nothing was saved, and nothing is sent again on its own
+    $("conflict").hidden = false;
+    $("conflict").scrollIntoView({ block: "nearest" });
+    throw Object.assign(new Error(t("conflict.message")), { stale: true });
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || response.statusText);
   }
   if (response.status === 204) return null;
-  return response.headers.get("Content-Type") === "image/png" ? response.blob() : response.json();
+  if (base !== undefined) $("conflict").hidden = true;
+  if (response.headers.get("Content-Type") === "image/png") return response.blob();
+  const data = await response.json();
+  const revision = response.headers.get("ETag");
+  // not enumerable: it is not sent back as part of the values
+  if (revision && data) Object.defineProperty(data, "revision", { value: revision });
+  return data;
 }
 
 // pending holds the commands in flight, so that repeated clicks or key repeats
@@ -60,7 +77,7 @@ document.addEventListener("input", (event) => {
   if (event.target.closest("#main")) formTouched = true;
 });
 
-async function act(method, path, body) {
+async function act(method, path, body, base) {
   const command = method + " " + path;
   if (pending.has(command)) return false;
   pending.add(command);
@@ -70,7 +87,7 @@ async function act(method, path, body) {
   // typed in it
   const fromPage = document.activeElement?.closest("#main");
   try {
-    const result = await request(method, path, body);
+    const result = await request(method, path, body, base);
     actionError = "";
     if (method !== "GET" && fromPage) formTouched = false;
     return result === null ? true : result;
@@ -303,6 +320,8 @@ async function followSettings(revision) {
   if (formTouched && !own) toast(t("settings.changedElsewhere"));
   else if (!own && page && page.load) await page.load();
 }
+
+$("conflict-reload").onclick = () => location.reload();
 
 async function loadPreferences() {
   settings = await request("GET", "settings");

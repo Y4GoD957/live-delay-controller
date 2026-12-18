@@ -281,9 +281,13 @@ func (c *Controller) Transition() config.Transition {
 }
 
 // SetTransition saves and applies the transition screen settings.
-func (c *Controller) SetTransition(t config.Transition) error {
+func (c *Controller) SetTransition(t config.Transition, base ...string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if stale(base, c.cfg.Transition) {
+		return ErrStale
+	}
 
 	next := c.cfg
 	next.Transition = t
@@ -392,21 +396,25 @@ func (c *Controller) AddPlatform(in PlatformInput) (config.Platform, error) {
 	if _, err := rand.Read(raw[:]); err != nil {
 		return config.Platform{}, err
 	}
-	return c.save(hex.EncodeToString(raw[:]), in, true)
+	return c.save(hex.EncodeToString(raw[:]), in, true, nil)
 }
 
 // UpdatePlatform changes an existing platform.
-func (c *Controller) UpdatePlatform(id string, in PlatformInput) (config.Platform, error) {
-	return c.save(id, in, false)
+// base, when given, is the Revision of the platform the input was made from.
+func (c *Controller) UpdatePlatform(id string, in PlatformInput, base ...string) (config.Platform, error) {
+	return c.save(id, in, false, base)
 }
 
-func (c *Controller) save(id string, in PlatformInput, create bool) (config.Platform, error) {
+func (c *Controller) save(id string, in PlatformInput, create bool, base []string) (config.Platform, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	i := slices.IndexFunc(c.cfg.Platforms, func(p config.Platform) bool { return p.ID == id })
 	if !create && i < 0 {
 		return config.Platform{}, output.ErrNotFound
+	}
+	if !create && stale(base, c.cfg.Platforms[i]) {
+		return config.Platform{}, ErrStale
 	}
 
 	p := config.Platform{ID: id, Name: strings.TrimSpace(in.Name), URL: strings.TrimSpace(in.URL), Enabled: in.Enabled}

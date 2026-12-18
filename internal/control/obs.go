@@ -31,11 +31,17 @@ func (c *Controller) RunOBS(ctx context.Context) {
 	c.obs.Run(ctx)
 }
 
+// listed copies the settings with their list never nil: the form clients get,
+// and so the one revisions are computed from.
+func listed(o config.OBS) config.OBS {
+	o.SceneRules = append([]config.SceneRule{}, o.SceneRules...)
+	return o
+}
+
 // OBS returns the settings, without the password, and the connection status.
 func (c *Controller) OBS() OBSSettings {
 	c.mu.Lock()
-	settings := c.cfg.OBS
-	settings.SceneRules = append([]config.SceneRule{}, settings.SceneRules...)
+	settings := listed(c.cfg.OBS)
 	c.mu.Unlock()
 
 	password, err := c.secrets.Get(obsSecret)
@@ -43,9 +49,13 @@ func (c *Controller) OBS() OBSSettings {
 }
 
 // SetOBS saves the settings and reconnects.
-func (c *Controller) SetOBS(s OBSSettings) error {
+func (c *Controller) SetOBS(s OBSSettings, base ...string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if stale(base, listed(c.cfg.OBS)) {
+		return ErrStale
+	}
 
 	next := c.cfg
 	next.OBS = s.OBS

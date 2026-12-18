@@ -18,8 +18,11 @@ function ruleRow(rule) {
   return row;
 }
 
+let obsBase; // the revision the form was filled with
+
 async function loadOBS() {
   const obs = await request("GET", "obs");
+  obsBase = obs.revision;
   $("obs-enabled").checked = obs.enabled;
   $("obs-address").value = obs.address;
   $("obs-password").value = "";
@@ -43,7 +46,7 @@ async function saveOBS() {
     sceneAutomation: $("obs-automation").checked,
     sceneRules: [...$("obs-rules").children].map((row) => row.read()),
   };
-  if (!(await act("PUT", "obs", body))) return false;
+  if (!(await act("PUT", "obs", body, obsBase))) return false;
   await loadOBS();
   return true;
 }

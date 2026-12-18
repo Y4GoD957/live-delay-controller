@@ -62,14 +62,17 @@ function setDirty(dirty) {
 }
 
 let autostartEnabled = false;
+let settingsBase; // the revision the form was filled with
 
 async function loadSettings() {
   await loadPreferences();
+  const loaded = settings;
   const autostart = await request("GET", "autostart");
   autostartEnabled = autostart.enabled;
   $("s-autostart-row").hidden = !autostart.supported;
   $("s-autostart").checked = autostart.enabled;
-  showSettings(settings);
+  showSettings(loaded);
+  settingsBase = loaded.revision;
   $("s-error").hidden = true;
   setDirty(false);
 }
@@ -79,7 +82,7 @@ $("settings-form").addEventListener("input", () => setDirty(true));
 $("settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
-    await request("PUT", "settings", settingsBody());
+    await request("PUT", "settings", settingsBody(), settingsBase);
     const autostart = $("s-autostart").checked;
     if (!$("s-autostart-row").hidden && autostart !== autostartEnabled) {
       await request("PUT", "autostart", { enabled: autostart });

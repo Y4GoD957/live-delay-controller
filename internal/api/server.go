@@ -126,13 +126,13 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 		w.WriteHeader(http.StatusAccepted)
 	})
 	api.HandleFunc("GET /api/defaults", s.get(func() any { return control.DefaultPreferences() }))
-	api.HandleFunc("GET /api/transition", s.get(func() any { return c.Transition() }))
+	api.HandleFunc("GET /api/transition", s.editable(func() (any, any) { t := c.Transition(); return t, t }))
 	api.HandleFunc("PUT /api/transition", s.setTransition)
 	api.HandleFunc("POST /api/transition/preview", s.previewTransition)
 	// the shared commands, so the configured step means the same everywhere
 	api.HandleFunc("POST /api/delay/increase", s.delayAction(func() error { return c.Execute("delay.increase", nil) }))
 	api.HandleFunc("POST /api/delay/decrease", s.delayAction(func() error { return c.Execute("delay.decrease", nil) }))
-	api.HandleFunc("GET /api/settings", s.get(func() any { return c.Settings() }))
+	api.HandleFunc("GET /api/settings", s.editable(func() (any, any) { v := c.Settings(); return v, v }))
 	api.HandleFunc("PUT /api/settings", s.setSettings)
 	api.HandleFunc("GET /api/hotkeys/problems", s.get(func() any { return c.HotkeyProblems() }))
 	api.HandleFunc("GET /api/hotkeys/test", s.get(func() any { return c.HotkeyTest() }))
@@ -156,9 +156,9 @@ func Handler(c *control.Controller, token string, ui fs.FS, extras Extras) http.
 	api.HandleFunc("POST /api/platforms/{id}/test", s.testPlatform)
 	api.HandleFunc("GET /api/streamdeck", s.streamDeck)
 	api.HandleFunc("POST /api/streamdeck/install", s.installStreamDeck)
-	api.HandleFunc("GET /api/streamerbot", s.get(func() any { return c.Streamerbot() }))
+	api.HandleFunc("GET /api/streamerbot", s.editable(func() (any, any) { v := c.Streamerbot(); return v, v.Streamerbot }))
 	api.HandleFunc("PUT /api/streamerbot", s.setStreamerbot)
-	api.HandleFunc("GET /api/obs", s.get(func() any { return c.OBS() }))
+	api.HandleFunc("GET /api/obs", s.editable(func() (any, any) { v := c.OBS(); return v, v.OBS }))
 	api.HandleFunc("PUT /api/obs", s.setOBS)
 	api.HandleFunc("GET /api/obs/install", s.get(func() any {
 		path := ""
@@ -257,6 +257,8 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusGatewayTimeout, err.Error())
 	case errors.Is(err, control.ErrShuttingDown):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, control.ErrStale):
+		writeError(w, http.StatusPreconditionFailed, err.Error())
 	case errors.Is(err, control.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, output.ErrNotFound):
@@ -381,15 +383,19 @@ func (s *server) protect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) setTransition(w http.ResponseWriter, r *http.Request) {
+	base, ok := precondition(w, r)
+	if !ok {
+		return
+	}
 	t := s.control.Transition()
 	if !decode(w, r, &t) {
 		return
 	}
-	if err := s.control.SetTransition(t); err != nil {
+	if err := s.control.SetTransition(t, base); err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, t)
+	writeEditable(w, t, t)
 }
 
 func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
@@ -408,6 +414,10 @@ func (s *server) previewTransition(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
+	base, ok := precondition(w, r)
+	if !ok {
+		return
+	}
 	settings := s.control.Settings() // omitted fields keep their value
 	// decoding into the current lists would leave fields of their elements, such
 	// as a confirmation, behind in the new ones
@@ -431,11 +441,12 @@ func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
 	if settings.Chat.Colors == nil {
 		settings.Chat.Colors = current.Chat.Colors
 	}
-	if err := s.control.SetSettings(settings); err != nil {
+	if err := s.control.SetSettings(settings, base); err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.control.Settings())
+	saved := s.control.Settings()
+	writeEditable(w, saved, saved)
 }
 
 func (s *server) streamDeck(w http.ResponseWriter, _ *http.Request) {
@@ -458,6 +469,10 @@ func (s *server) installStreamDeck(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *server) setStreamerbot(w http.ResponseWriter, r *http.Request) {
+	base, ok := precondition(w, r)
+	if !ok {
+		return
+	}
 	settings := s.control.Streamerbot() // omitted fields keep their value
 	scopes := settings.Scopes
 	settings.Scopes = nil // decoding must not write into the stored slice
@@ -467,23 +482,29 @@ func (s *server) setStreamerbot(w http.ResponseWriter, r *http.Request) {
 	if settings.Scopes == nil {
 		settings.Scopes = scopes
 	}
-	if err := s.control.SetStreamerbot(settings); err != nil {
+	if err := s.control.SetStreamerbot(settings, base); err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.control.Streamerbot())
+	saved := s.control.Streamerbot()
+	writeEditable(w, saved, saved.Streamerbot)
 }
 
 func (s *server) setOBS(w http.ResponseWriter, r *http.Request) {
+	base, ok := precondition(w, r)
+	if !ok {
+		return
+	}
 	settings := s.control.OBS() // omitted fields keep their value
 	if !decode(w, r, &settings) {
 		return
 	}
-	if err := s.control.SetOBS(settings); err != nil {
+	if err := s.control.SetOBS(settings, base); err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.control.OBS())
+	saved := s.control.OBS()
+	writeEditable(w, saved, saved.OBS)
 }
 
 type autostartBody struct {
@@ -567,11 +588,15 @@ func (s *server) createPlatform(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) updatePlatform(w http.ResponseWriter, r *http.Request) {
+	base, ok := precondition(w, r)
+	if !ok {
+		return
+	}
 	var in control.PlatformInput
 	if !decode(w, r, &in) {
 		return
 	}
-	p, err := s.control.UpdatePlatform(r.PathValue("id"), in)
+	p, err := s.control.UpdatePlatform(r.PathValue("id"), in, base)
 	s.platformResult(w, http.StatusOK, p, err)
 }
 

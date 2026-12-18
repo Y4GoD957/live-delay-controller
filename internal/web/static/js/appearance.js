@@ -103,7 +103,10 @@ function showColorFields() {
   showContrast();
 }
 
+let appearanceBase; // the revision the page was filled with
+
 function showAppearance() {
+  appearanceBase = settings.revision;
   const builtin = ["system", "light", "dark"].map((v) => element("option", { value: "builtin:" + v, textContent: t("theme." + v) }));
   $("theme-select").replaceChildren(...builtin, ...settings.themes.map((x) => element("option", { value: x.id, textContent: x.name })));
   const custom = activeTheme();
@@ -124,7 +127,7 @@ function themeError(message) {
 }
 
 async function saveThemes(themes, active, theme = settings.interface.theme) {
-  if (!(await act("PUT", "settings", { themes, activeTheme: active, interface: { ...settings.interface, theme } }))) {
+  if (!(await act("PUT", "settings", { themes, activeTheme: active, interface: { ...settings.interface, theme } }, appearanceBase ?? settings.revision))) {
     themeError(actionError);
     return false;
   }

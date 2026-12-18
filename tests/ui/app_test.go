@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bluenviron/gortmplib"
+	gortmpmessage "github.com/bluenviron/gortmplib/pkg/message"
 )
 
 const fakeKey = "ui-test-fake-key"
@@ -110,7 +111,47 @@ func (a *instance) waitReady() {
 
 func (a *instance) url() string { return "http://" + a.api + "/#token=" + a.token }
 
+// call does what a correct client does: a change to something that can be read
+// back names the revision it was made from.
 func (a *instance) call(method, path string, body, result any) error {
+	base := ""
+	if method == "PUT" {
+		var err error
+		if base, err = a.revision(path); err != nil {
+			return err
+		}
+	}
+	return a.callFrom(method, path, base, body, result)
+}
+
+// revision is "" for what has none, as in versions before revisions.
+func (a *instance) revision(path string) (string, error) {
+	if id, ok := strings.CutPrefix(path, "platforms/"); ok {
+		var list []struct{ ID, Revision string }
+		if err := a.callFrom("GET", "platforms", "", nil, &list); err != nil {
+			return "", err
+		}
+		for _, p := range list {
+			if p.ID == id {
+				return p.Revision, nil
+			}
+		}
+		return "", nil
+	}
+	req, err := http.NewRequest("GET", "http://"+a.api+"/api/"+path, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+a.token)
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return "", err
+	}
+	res.Body.Close()
+	return res.Header.Get("ETag"), nil
+}
+
+func (a *instance) callFrom(method, path, base string, body, result any) error {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -124,6 +165,9 @@ func (a *instance) call(method, path string, body, result any) error {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+a.token)
+	if base != "" {
+		req.Header.Set("If-Match", base)
+	}
 	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
 		return err
@@ -169,6 +213,7 @@ type sink struct {
 
 	mu       sync.Mutex
 	sessions int
+	bytes    int // media received
 }
 
 func startSink(t *testing.T) *sink {
@@ -195,9 +240,20 @@ func startSink(t *testing.T) *sink {
 				s.sessions++
 				s.mu.Unlock()
 				for {
-					if _, err := sc.Read(); err != nil {
+					message, err := sc.Read()
+					if err != nil {
 						return
 					}
+					var n int
+					switch m := message.(type) {
+					case *gortmpmessage.Video:
+						n = len(m.AU)
+					case *gortmpmessage.Audio:
+						n = len(m.AU)
+					}
+					s.mu.Lock()
+					s.bytes += n
+					s.mu.Unlock()
 				}
 			}()
 		}
@@ -209,6 +265,39 @@ func (s *sink) count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sessions
+}
+
+// media is how many bytes of audio and video arrived.
+func (s *sink) media() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.bytes
+}
+
+// restart closes the application and opens it again with the same settings file,
+// as the user does.
+func (a *instance) restart() {
+	a.t.Helper()
+	a.kill()
+	cmd := exec.Command(executable(a.t), "-config", filepath.Join(a.dir, "config.json"), "-no-tray", "-no-hotkeys")
+	if err := cmd.Start(); err != nil {
+		a.t.Fatal(err)
+	}
+	var once sync.Once
+	a.kill = func() {
+		once.Do(func() {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		})
+	}
+	a.t.Cleanup(func() {
+		// this runs before the cleanup that closed the first process
+		for _, id := range a.platformIDs() {
+			a.call("DELETE", "platforms/"+id, nil, nil)
+		}
+		a.kill()
+	})
+	a.waitReady()
 }
 
 // publish streams a generated picture into the application until the test ends
