@@ -317,3 +317,20 @@ func TestSettingsChangedOutsideTheWindowAppear(t *testing.T) {
 	}
 	b.until("the new theme and language", "document.documentElement.dataset.theme === 'light' && document.documentElement.lang === 'en'")
 }
+
+// BUG-13 must not mistake the window's own save for a change made elsewhere: the
+// notice would appear after every save and the page could be redrawn under the
+// person editing it.
+func TestSavingSettingsIsNotAChangeMadeElsewhere(t *testing.T) {
+	_, b := openInterface(t, nil)
+	b.click("#nav [data-page=settings]")
+	b.eval("loadSettings()", nil)
+	b.fill("#s-language", "en")
+	b.click("#settings-form button[type=submit]")
+	b.until("the language", "document.documentElement.lang === 'en' && document.querySelector('#s-dirty').hidden")
+	// a few polls of the status loop pass
+	time.Sleep(2500 * time.Millisecond)
+	if b.is("!document.querySelector('#toast').hidden && (document.querySelector('#toast').textContent.includes('outside this window') || document.querySelector('#toast').textContent.includes('fora desta janela'))") {
+		t.Error("the window reported its own save as a change made elsewhere")
+	}
+}

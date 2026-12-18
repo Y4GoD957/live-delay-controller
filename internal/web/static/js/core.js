@@ -20,7 +20,12 @@ const PAGES = {};
 
 // ---- API ----
 
+// when this window last wrote anything: a change of settings that follows is its
+// own, not one made elsewhere
+let lastWrite = -Infinity;
+
 async function request(method, path, body) {
+  if (method !== "GET") lastWrite = performance.now();
   const response = await fetch("/api/" + path, {
     method,
     headers: { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") },
@@ -30,6 +35,7 @@ async function request(method, path, body) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || response.statusText);
   }
+  if (method !== "GET") lastWrite = performance.now();
   if (response.status === 204) return null;
   return response.headers.get("Content-Type") === "image/png" ? response.blob() : response.json();
 }
@@ -40,14 +46,12 @@ const pending = new Set();
 
 // act runs a command and refreshes. It returns false when the command failed or
 // was already running.
-let ownChange = false; // the next change of settings is this window's
 let formTouched = false; // the page holds edits that were not saved
 document.addEventListener("input", (event) => {
   if (event.target.closest("#main")) formTouched = true;
 });
 
 async function act(method, path, body) {
-  if (method !== "GET") ownChange = true;
   const command = method + " " + path;
   if (pending.has(command)) return false;
   pending.add(command);
@@ -274,8 +278,7 @@ async function followSettings(revision) {
   const first = shownRevision === undefined;
   shownRevision = revision;
   if (first) return;
-  const own = ownChange;
-  ownChange = false;
+  const own = performance.now() - lastWrite < 3000;
   await loadPreferences();
   const page = PAGES[currentPage];
   if (formTouched && !own) toast(t("settings.changedElsewhere"));
