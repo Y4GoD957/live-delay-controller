@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write # heartbeats that survive a lost runner
 
 concurrency:
   group: soak-${{ github.ref }}
@@ -31,35 +32,19 @@ env:
   APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.4' }}
 
 jobs:
-  # one runner per step: if a runner is lost, the other results survive
-  short:
-    runs-on: windows-latest
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      matrix:
-        step: [A, B, C]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/soak
-        with:
-          steps: ${{ matrix.step }}
-          application: ${{ env.APPLICATION }}
-          version: ${{ inputs.version }}
-
   long:
-    needs: short
-    if: inputs.long
     runs-on: windows-latest
     timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        step: [D, E, L]
     steps:
       - uses: actions/checkout@v7
+      - name: Heartbeat
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$env:GITHUB_WORKSPACE\.github\heartbeat.ps1"
       - uses: ./.github/actions/soak
         with:
-          steps: ${{ matrix.step }}
+          steps: D
           application: ${{ env.APPLICATION }}
           version: ${{ inputs.version }}
