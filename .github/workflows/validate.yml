@@ -1,0 +1,165 @@
+name: Release validation
+
+# Validation of the frozen alpha.7 candidate. One build, used by every step: window and tray,
+# packaged broadcast, installer, removal of data, upgrades from every published
+# release, repeated exits (#24) and resource use. On a throwaway runner; nothing
+# is uploaded or published.
+on:
+  push:
+    branches: ['validate/**']
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: 0.1.0-alpha.7
+  # the frozen candidate
+  COMMIT: 80be52aa9f687945c84b99e1243626a09969ec6c
+  LDC_UI_WEBVIEW_POLICY: '1'
+
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install FFmpeg and Inno Setup
+        run: choco install ffmpeg innosetup --no-progress -y
+      - name: Use the real FFmpeg, not the launcher that survives when killed
+        shell: pwsh
+        run: |
+          $bin = 'C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin'
+          if (-not (Test-Path "$bin\ffmpeg.exe")) { throw "ffmpeg not found in $bin" }
+          $bin >> $env:GITHUB_PATH
+      - name: Build the candidate once
+        shell: pwsh
+        run: |
+          $commit = if ($env:COMMIT) { $env:COMMIT } else { $env:GITHUB_SHA }
+          git worktree add "$env:RUNNER_TEMP/application" $commit
+          Set-Location "$env:RUNNER_TEMP/application"
+          # a release is built from its tag, which Go records in the executable;
+          # the tag stays on this runner
+          git tag "v$env:CANDIDATE"
+          ./scripts/package.ps1 -Version $env:CANDIDATE -RequireInstaller
+          go version -m build/app/LiveDelayController.exe | Select-String 'go1|vcs'
+          $files = @(Get-Item build/app/LiveDelayController.exe) + @(Get-ChildItem dist -File)
+          "candidate $commit" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($f in $files) {
+            "$((Get-FileHash $f).Hash.ToLower())  $($f.Name)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+          "APP=$env:RUNNER_TEMP\application" >> $env:GITHUB_ENV
+      - name: Vulnerability scan of the candidate
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary "$APP/build/app/LiveDelayController.exe"
+        shell: bash
+      - name: Browser, window and tray tests
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+          LDC_UI_EXIT_ATTEMPTS: '100'
+        run: |
+          $env:LDC_UI_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 30m -v ./tests/ui
+      - name: BUG-16 control, the published alpha.6 must fail the decoded test
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/control"
+          gh release download v0.1.0-alpha.6 --dir $dir --pattern '*-portable.zip' --clobber
+          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
+          $env:LDC_PACKAGED_BIN = "$dir\app\LiveDelayController.exe"
+          $out = go test -count=1 -timeout 12m -v -run TestPackagedProtectionCannotBeWeakened ./tests/e2e | Out-String
+          $code = $LASTEXITCODE
+          $out
+          if ($code -eq 0) { throw "the control passed on alpha.6" }
+          if ($out -notmatch 'was delivered while') { throw "the control failed for another reason" }
+          exit 0
+      - name: BUG-16, protection of the built executable judged by decoded video
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $env:LDC_PACKAGED_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 12m -v -run TestPackagedProtectionCannotBeWeakened ./tests/e2e
+      - name: Packaged broadcast
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+        run: |
+          $env:LDC_PACKAGED_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 10m -v -run TestPackagedBroadcast ./tests/e2e
+      - name: Installer, removal of data and upgrades from every published release
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LDC_UI_NATIVE: '1'
+          LDC_SETUP_VERSION: 0.1.0-alpha.7
+        run: |
+          $env:LDC_SETUP = "$env:APP\dist\LiveDelayController-$env:CANDIDATE-setup.exe"
+          $setups = @{}
+          foreach ($n in 1..6) {
+            $old = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/alpha.$n"
+            gh release download "v0.1.0-alpha.$n" --dir $old --pattern '*-setup.exe' --pattern SHA256SUMS.txt --clobber
+            $setup = Get-Item "$old/*-setup.exe"
+            $hash = (Get-FileHash $setup).Hash.ToLower()
+            if (-not (Select-String -Path "$old/SHA256SUMS.txt" -SimpleMatch "$hash  $($setup.Name)")) { throw "checksum mismatch for alpha.$n" }
+            $setups[$n] = $setup.FullName
+          }
+          $failed = @()
+          go test -count=1 -timeout 9m -v -run 'TestInstalledApplication|TestInstallerWaits' ./tests/ui
+          if ($LASTEXITCODE) { $failed += 'installation' }
+          $env:LDC_SETUP_PUBLISHED = $setups[6]
+          go test -count=1 -timeout 15m -v -run TestUninstallAndReinstall ./tests/ui
+          if ($LASTEXITCODE) { $failed += 'removal of data' }
+          foreach ($n in 1..6) {
+            $env:LDC_SETUP_OLD = $setups[$n]
+            go test -count=1 -timeout 9m -v -run TestUpgradeKeeps ./tests/ui
+            if ($LASTEXITCODE) { $failed += "upgrade from alpha.$n" }
+          }
+          if ($failed) { throw "failed: $($failed -join ', ')" }
+      - name: Cost of the window beside the published alpha.6
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LDC_UI_NATIVE: '1'
+          LDC_UI_PERF: '1'
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/published-ui"
+          gh release download v0.1.0-alpha.6 --dir $dir --pattern '*-portable.zip' --clobber
+          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
+          foreach ($bin in "$dir/app/LiveDelayController.exe", "$env:APP/build/app/LiveDelayController.exe") {
+            "=== $bin" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            $env:LDC_UI_BIN = $bin
+            go test -count=1 -timeout 15m -v -run TestInterfaceCost ./tests/ui | Select-String 'RESULT|RENDER|PASS|FAIL' | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Resource use beside the published alpha.6
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/published"
+          gh release download v0.1.0-alpha.6 --dir $dir --pattern '*-portable.zip' --clobber
+          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
+          $old = "$dir/app/LiveDelayController.exe"; $new = "$env:APP/build/app/LiveDelayController.exe"
+          "| round | run | Mcycles/s | working set MB | peak MB | buffer MB | dropped | reconnects |`n|---|---|---|---|---|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($round in 1..3) {
+            foreach ($run in @{n='alpha.6'; bin=$old}, @{n='alpha.7'; bin=$new}) {
+              $r = ./scripts/benchmark.ps1 -Binary $run.bin -Cases '1920x1080,60,8,3' -PassThru
+              if (-not $r) { throw "no result for $($run.n)" }
+              "| $round | $($run.n) | $($r.McyclesPerSec) | $($r.WorkingSetMB) | $($r.PeakMB) | $($r.BufferMB) | $($r.Dropped) | $($r.Reconnects) |" |
+                Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            }
+          }
