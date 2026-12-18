@@ -20,9 +20,10 @@ Gates still open for alpha.7:
 2. Real OBS on this exact executable (4 GB free, CPU below 40%, no game, no
    production broadcast; harness in `.local/alpha7-obs/`; the executable has to
    be reproduced locally and its hash checked first).
-3. Maintainer's decision on the open settings limit
-   ([traceability](alpha7-traceability.md)): recommended to document and fix
-   after alpha.7.
+3. Final package check against the draft's files, when one is authorized.
+
+Decided 2026-12-18: the BUG-13 residual ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)) is accepted for alpha.7 only; it
+no longer blocks alpha.7 and blocks Beta. The candidate stays.
 
 Then: update the [record](releases/v0.1.0-alpha.7-validation.md), bring the
 documents to `main` before any draft (the release notes come from there).

@@ -240,6 +240,22 @@ senha do OBS nem caminhos de arquivos. Destinos novos ou com outro endereço
 entram desativados e pedem a chave. Se o arquivo de configuração se corromper, o
 aplicativo restaura a última cópia boa, guarda o arquivo danificado e avisa.
 
+### Editar as configurações em um lugar de cada vez
+
+Nesta versão há um defeito conhecido ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)). Em *Configurações* e *Controle de
+delay*, uma alteração que você deixou sem salvar continua na tela quando você sai
+e volta. Se nesse intervalo outra janela, outra aba do navegador ou um script
+mudar as configurações, não aparece aviso, e *Salvar* grava os valores antigos por
+cima.
+
+Para evitar:
+
+- não edite as configurações em dois lugares ao mesmo tempo;
+- se algo pode ter mudado, clique em **Descartar** para recarregar os valores
+  atuais e só então edite e salve;
+- se aparecer o aviso *As configurações mudaram fora desta janela*, use
+  **Descartar** (nessas duas páginas, reabrir a página não recarrega).
+
 ## 15. Problemas comuns
 
 O botão de avisos no topo e a página *Registros* explicam o que aconteceu e o que
