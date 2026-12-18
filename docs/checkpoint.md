@@ -5,7 +5,30 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
-### Alpha.7: BLOCKED, being corrected on `fix/protection-bypass`
+### Alpha.7, replacement candidate: VALIDATION PENDING (2026-12-18)
+Frozen at `80be52aa9f687945c84b99e1243626a09969ec6c`, executable
+`dc43dd55e1c040f0413ccccc8edd5665c2cfdc3c71dfba5b7f17df5caefa89d5`.
+
+Passed: verification-only release (50358536206), native validation
+(50358555198), resource recheck (50367164236), package comparison
+(50382200907), soaks A, B and C (50381749821). Run 50364413910 was lost with its
+runner and has no result.
+
+Gates still open for alpha.7:
+1. Soaks D, E and L (run 50381749821). Collect with `gh run download`; keep a
+   copy under `.local/alpha7-evidence/`.
+2. Real OBS on this exact executable (4 GB free, CPU below 40%, no game, no
+   production broadcast; harness in `.local/alpha7-obs/`; the executable has to
+   be reproduced locally and its hash checked first).
+3. Maintainer's decision on the open settings limit
+   ([traceability](alpha7-traceability.md)): recommended to document and fix
+   after alpha.7.
+
+Then: update the [record](releases/v0.1.0-alpha.7-validation.md), bring the
+documents to `main` before any draft (the release notes come from there).
+Nothing is published, tagged or drafted.
+
+### Previous state: alpha.7 BLOCKED on `fix/protection-bypass`
 The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
 weakened by ordinary commands (reproduced on the published alpha.6 and on the
 candidate, with decoded video). The correction and the other findings of the
