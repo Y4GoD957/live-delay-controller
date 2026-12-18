@@ -33,9 +33,25 @@ see [stage-a-results.md](stage-a-results.md).
 | validation of the candidate frozen at `4f1db54` | saving settings was taken for a change made elsewhere: a false notice, and the page could be redrawn while being edited. That candidate is invalidated | #79 |
 | review of #79 before the next freeze, reproduced by tests | a change made elsewhere within 3 s of a save was taken for the window's own and left stale fields; a command from the top bar marked typed text as saved | #81 |
 
-Known limits: saving a form with unsaved edits writes the form's values over a
-change made elsewhere, after the notice says so; there is no field-by-field
-merge.
+### Known limits of the BUG-13 correction (open in the candidate)
+
+Both need an edit left unsaved in a form and, meanwhile, a change to the same
+settings by something holding the window's credential (another window or browser
+tab, or a script using it). Integration credentials cannot write settings.
+
+| Case | What the user sees | Severity |
+|---|---|---|
+| The change arrives while the page with the edit is open | a notice for 5 s, *Settings were changed outside this window. Reopen the page before saving.* Saving then writes the form's values, with no further confirmation. *Discard* reloads and drops the edit. In *Settings* and *Delay control* reopening the page keeps the edit, so the notice's advice works only through *Discard* | informed overwrite; the notice is short and its wording inaccurate on those two pages |
+| *Settings* or *Delay control*: the edit is left, the user visits another page and returns, then the change arrives (or it arrives while away) | **nothing**: the form keeps the old values and saving silently undoes the change | silent loss of the other change; low |
+
+Reproduced on 2026-12-18 with a temporary browser test on the candidate's code:
+theme changed elsewhere to *light*, no notice, the form still showed *dark*, and
+after *Save* the stored theme was *dark*. No field-by-field merge exists. It
+cannot weaken a protection already active (the engine holds the minimum), but a
+stale save can restore an older default protection delay used by the next
+activation. Credentials and destinations are not affected. 0.1.0-alpha.6 never
+refreshed the window at all, so it overwrote in every such case: this is not a
+regression.
 
 ## The twelve usability suggestions
 
