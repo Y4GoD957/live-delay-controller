@@ -219,7 +219,8 @@ func (s *server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if ok && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 {
-			s.audit(w, r, []any{"by", "window"}, next) // the interface's own credential
+			// the interface's own credential
+			s.audit(w, r, []any{"by", "window"}, reportRevision(s.control.SettingsRevision, next))
 			return
 		}
 		if ok {

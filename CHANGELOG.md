@@ -56,6 +56,9 @@ All notable changes are recorded here, following
   no tokens, keys or request contents.
 - Settings changed by a script or an integration appear in the open window. A
   form with unsaved edits is left as it is, with a notice.
+  The window tells its own saves apart by the revision each one produced, so a
+  change made elsewhere right after a save is not missed, and a command from the
+  top bar does not let a later change redraw over typed text.
 - Saving *Settings* merged repeated delay presets and sorted them. The presets
   are now edited only in *Delay control*, which *Settings* links to.
 - Named delay buttons overlapped each other in compact mode.
