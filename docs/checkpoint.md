@@ -17,9 +17,9 @@ new `validate/**` branch); package checks; soaks on hosted runners; real OBS
 when the computer allows (4 GB free, CPU below 40%, no game, no production
 broadcast). #83 stays open until verified on the frozen executable.
 
-Lost runners: runs 50364413910 and 50381749821 (step D), cause unknown. Run
-50405290658 repeats D on the old candidate with heartbeats on commit `d516538`;
-read them before relaunching the long soaks.
+Lost runners: runs 50364413910 and 50381749821 (step D), cause unknown. The
+repeat of D with heartbeats (50405290658) passed. Run the new candidate's soaks
+with heartbeats too (as on `validate/soak-d-rc3`).
 
 Release stages, each needing the previous one and its own authorization for B and
 C: **A** candidate validation; **B** draft and check of the exact files; **C**

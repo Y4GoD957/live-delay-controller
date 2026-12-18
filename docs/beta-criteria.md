@@ -32,7 +32,7 @@ Two rules apply to every row:
 
 | # | Area | Criterion | State of the 0.1.0-alpha.7 candidate |
 |---|---|---|---|
-| 1 | Media correctness | Unit, race and end-to-end tests pass; soaks of 5 min to 5 h 30 min pass under [stability.md](stability.md) with no limit changed | no frozen candidate; **no soak over 30 min has passed since the delay engine changed for BUG-16** |
+| 1 | Media correctness | Unit, race and end-to-end tests pass; soaks of 5 min to 5 h 30 min pass under [stability.md](stability.md) with no limit changed | no frozen candidate; no soak over 30 min has passed on a current candidate (one hour passed on the invalidated `80be52aa`) |
 | 2 | Strict protection | No test sends a frame younger than requested; a shortcut, tray entry or integration without permission cannot weaken it; on each named platform, the watched playback never shows anything younger than the protection delay | automated part passed; **platforms not tested** |
 | 3 | Real platforms | Stage D passes on **Twitch and YouTube**, alone and together: at least one hour each, with delay changes, protection and a 15 s publisher loss, and no reconnection or end of broadcast caused by the application. Kick and Facebook are named as verified only if they pass the same | **not met** |
 | 4 | Real OBS | Current OBS with x264 and at least one hardware encoder, landscape and portrait | x264 and AMD AMF passed on an earlier build; **real OBS on the current candidate not run** |
