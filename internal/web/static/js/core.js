@@ -20,22 +20,31 @@ const PAGES = {};
 
 // ---- API ----
 
-// when this window last wrote anything: a change of settings that follows is its
-// own, not one made elsewhere
-let lastWrite = -Infinity;
+// The revisions of the settings this window itself produced, each keyed by the
+// one before it, and the writes still waiting for their answer.
+const ownRevisions = new Map();
+let writing = 0;
 
 async function request(method, path, body) {
-  if (method !== "GET") lastWrite = performance.now();
-  const response = await fetch("/api/" + path, {
-    method,
-    headers: { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const write = method !== "GET";
+  if (write) writing++;
+  let response;
+  try {
+    response = await fetch("/api/" + path, {
+      method,
+      headers: { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const before = response.headers.get("X-Settings-Before");
+    const after = response.headers.get("X-Settings-After");
+    if (before !== after) ownRevisions.set(before, after);
+  } finally {
+    if (write) writing--;
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || response.statusText);
   }
-  if (method !== "GET") lastWrite = performance.now();
   if (response.status === 204) return null;
   return response.headers.get("Content-Type") === "image/png" ? response.blob() : response.json();
 }
@@ -57,10 +66,13 @@ async function act(method, path, body) {
   pending.add(command);
   const source = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
   if (source) source.dataset.busy = "";
+  // a command from outside the page, such as from the top bar, saves nothing
+  // typed in it
+  const fromPage = document.activeElement?.closest("#main");
   try {
     const result = await request(method, path, body);
     actionError = "";
-    if (method !== "GET") formTouched = false;
+    if (method !== "GET" && fromPage) formTouched = false;
     return result === null ? true : result;
   } catch (error) {
     actionError = error.message;
@@ -274,11 +286,18 @@ async function loop() {
 // followSettings picks up settings changed elsewhere, such as by a script or an
 // integration. A form the user has edited is left as it is, and they are told.
 async function followSettings(revision) {
-  if (revision === shownRevision) return;
+  // while a write is unanswered its revision is not known to be this window's
+  if (revision === shownRevision || writing) return;
   const first = shownRevision === undefined;
+  let reached = shownRevision;
+  while (reached !== revision && ownRevisions.has(reached)) {
+    const next = ownRevisions.get(reached);
+    ownRevisions.delete(reached);
+    reached = next;
+  }
+  const own = reached === revision;
   shownRevision = revision;
   if (first) return;
-  const own = performance.now() - lastWrite < 3000;
   await loadPreferences();
   const page = PAGES[currentPage];
   if (formTouched && !own) toast(t("settings.changedElsewhere"));

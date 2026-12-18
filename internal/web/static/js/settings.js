@@ -58,6 +58,7 @@ function settingsBody() {
 function setDirty(dirty) {
   $("s-dirty").hidden = !dirty;
   $("s-discard").disabled = !dirty;
+  if (!dirty) formTouched = false;
 }
 
 let autostartEnabled = false;

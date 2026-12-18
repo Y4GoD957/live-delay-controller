@@ -334,3 +334,74 @@ func TestSavingSettingsIsNotAChangeMadeElsewhere(t *testing.T) {
 		t.Error("the window reported its own save as a change made elsewhere")
 	}
 }
+
+const changedElsewhere = "!document.querySelector('#toast').hidden && (document.querySelector('#toast').textContent.includes('outside this window') || document.querySelector('#toast').textContent.includes('fora desta janela'))"
+
+func setTheme(t *testing.T, app *instance, theme string) {
+	t.Helper()
+	var settings map[string]any
+	if err := app.call("GET", "settings", nil, &settings); err != nil {
+		t.Fatal(err)
+	}
+	settings["interface"].(map[string]any)["theme"] = theme
+	if err := app.call("PUT", "settings", settings, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A change made elsewhere just after the window saved is still a change made
+// elsewhere.
+func TestChangeRightAfterASaveIsStillPickedUp(t *testing.T) {
+	app, b := openInterface(t, nil)
+	b.click("#nav [data-page=settings]")
+	b.eval("loadSettings()", nil)
+	b.fill("#s-language", "en")
+	b.click("#settings-form button[type=submit]")
+	b.until("the language", "document.documentElement.lang === 'en' && document.querySelector('#s-dirty').hidden")
+	// a field that only redrawing the page updates
+	var settings map[string]any
+	if err := app.call("GET", "settings", nil, &settings); err != nil {
+		t.Fatal(err)
+	}
+	settings["vertical"].(map[string]any)["address"] = "127.0.0.1:19999"
+	if err := app.call("PUT", "settings", settings, nil); err != nil {
+		t.Fatal(err)
+	}
+	b.until("the address set elsewhere", "document.querySelector('#s-vertical-address').value === '127.0.0.1:19999'")
+}
+
+// A command unrelated to the form, such as one from the top bar, must not let a
+// later change made elsewhere redraw over what was typed and not saved.
+func TestUnsavedEditsSurviveACommandAndAChangeElsewhere(t *testing.T) {
+	app, b := openInterface(t, nil)
+	b.click("#nav [data-page=settings]")
+	b.eval("loadSettings()", nil)
+	b.fill("#s-language", "en")
+	b.eval(`(async () => { document.activeElement.blur(); await act("POST", "outputs/stop"); })()`, nil)
+	setTheme(t, app, "light")
+	b.until("the theme set elsewhere", "document.documentElement.dataset.theme === 'light'")
+	time.Sleep(1500 * time.Millisecond)
+	if !b.is("document.querySelector('#s-language').value === 'en'") {
+		t.Error("an unsaved edit was lost")
+	}
+	if !b.is(changedElsewhere) {
+		t.Error("the change made elsewhere was not reported")
+	}
+}
+
+// What one window saves shows in another window of the same application.
+func TestSettingsSavedInOneWindowAppearInAnother(t *testing.T) {
+	app, first := openInterface(t, nil)
+	second := startBrowser(t)
+	second.open(app.url())
+	second.until("the second window", "document.querySelector('#page-title').textContent")
+	second.click("#nav [data-page=settings]")
+	second.eval("loadSettings()", nil)
+
+	first.click("#nav [data-page=settings]")
+	first.eval("loadSettings()", nil)
+	first.fill("#s-vertical-address", "127.0.0.1:19998")
+	first.fill("#s-theme", "light")
+	first.click("#settings-form button[type=submit]")
+	second.until("the other window's save", "document.querySelector('#s-vertical-address').value === '127.0.0.1:19998' && document.documentElement.dataset.theme === 'light'")
+}
