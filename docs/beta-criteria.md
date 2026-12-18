@@ -46,7 +46,7 @@ Two rules apply to every row:
 | 12 | Extended stability | One uninterrupted run of 6 hours under stability.md, on top of criterion 1 | **not met** |
 | 13 | Documentation | Guide, install, OBS setup, troubleshooting and release notes match the interface; limitations stated | guide updated with the corrections; not re-read by a new user |
 | 14 | Ordinary users | A person who has not seen the application installs it and, with only the guide, streams to one platform, turns protection on and stops, without a terminal or a file to edit | **not done** |
-| 15 | Open problems | No open defect that can end a broadcast, lose settings or weaken protection. [#24](https://github.com/Y4GoD957/live-delay-controller/issues/24) is judged by the maintainer: not reproduced in the exit tests | A-4 fixed; #24 not blocking; 17 external findings on alpha.6 corrected; BUG-16 not closed until real OBS and platform passes |
+| 15 | Open problems | No open defect that can end a broadcast, lose settings or weaken protection; **[#83](https://github.com/Y4GoD957/live-delay-controller/issues/83) (BUG-13 residual, silent settings overwrite) must be completely resolved**. [#24](https://github.com/Y4GoD957/live-delay-controller/issues/24) is judged by the maintainer: not reproduced in the exit tests | **not met: #83 open**, accepted for alpha.7 only; 17 external findings on alpha.6 addressed; BUG-16 not closed until real OBS and platform passes |
 
 ## Not required for Beta
 
