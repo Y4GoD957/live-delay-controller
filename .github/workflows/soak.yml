@@ -31,14 +31,19 @@ env:
   APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.4' }}
 
 jobs:
+  # one runner per step: if a runner is lost, the other results survive
   short:
     runs-on: windows-latest
     timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [A, B, C]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/soak
         with:
-          steps: ABC
+          steps: ${{ matrix.step }}
           application: ${{ env.APPLICATION }}
           version: ${{ inputs.version }}
 
