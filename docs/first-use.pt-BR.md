@@ -248,6 +248,11 @@ e volta. Se nesse intervalo outra janela, outra aba do navegador ou um script
 mudar as configurações, não aparece aviso, e *Salvar* grava os valores antigos por
 cima.
 
+**Atenção:** uma das opções que podem voltar ao valor antigo é o início
+automático das transmissões. Se ela voltar ligada, depois de reiniciar o
+aplicativo basta o OBS começar a transmitir para os destinos ativados receberem o
+vídeo, sem nenhum clique e sem proteção.
+
 Para evitar:
 
 - não edite as configurações em dois lugares ao mesmo tempo;

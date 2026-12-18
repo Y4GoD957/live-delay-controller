@@ -40,6 +40,15 @@ alpha.7 only. Its complete resolution is mandatory for Beta. The frozen candidat
 is not changed for it; new evidence against the assessment below reopens the
 decision.
 
+**Reopened the same day.** Tested on the candidate executable (rebuilt locally,
+same SHA-256), local destination, fake key: automatic start turned off elsewhere
+was turned back on by the stale *Save*; nothing started then; after a restart,
+publishing to the application alone put the destination on air, protection off.
+Without the stale save the destination received nothing. It takes, in order: an
+unsaved edit left and revisited, automatic start (on by default) turned off
+elsewhere meanwhile, the save, a restart, an enabled destination and a stream
+from OBS. Potential release blocker; the maintainer's decision is pending.
+
 Both need an edit left unsaved in a form and, meanwhile, a change to the same
 settings by something holding the window's credential (another window or browser
 tab, or a script using it). Integration credentials cannot write settings.
