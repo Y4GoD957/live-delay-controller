@@ -25,6 +25,20 @@ Gates still open for alpha.7:
 Decided 2026-12-18: the BUG-13 residual ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)) is accepted for alpha.7 only; it
 no longer blocks alpha.7 and blocks Beta. The candidate stays.
 
+Reopened the same day: the residual can turn automatic start back on, and the
+destinations then go on air after a restart without a click (reproduced; probe in
+`.local/alpha7-evidence/autostart/`). **Potential release blocker, waiting for
+the maintainer's decision.**
+
+Also established: a documentation-only update of the packaged guide is not
+practical. The guide is built from the commit being released, and another commit
+changes the executable (Go records the revision).
+
+Release stages, each needing the previous one: **A** candidate validation (soaks,
+real OBS, BUG-13 decision, documents and preflight); **B** draft and check of the
+exact files to distribute, only with explicit authorization; **C** publication of
+those files, with a further explicit authorization.
+
 Then: update the [record](releases/v0.1.0-alpha.7-validation.md), bring the
 documents to `main` before any draft (the release notes come from there).
 Nothing is published, tagged or drafted.
