@@ -128,6 +128,21 @@ alpha.6 and 69.8, 66.3, 68.8 for alpha.7. The builds change sides between runs, 
 no difference is claimed. Absolute figures differ from the section above because
 the runner does.
 
+## Alpha.7 replacement candidate beside the published alpha.6
+
+Executable `dc43dd55...` (commit `80be52aa`), run 50367164236: one hosted runner,
+1080p60, 8 Mbit/s, three destinations, eight rounds, which build ran first
+alternating.
+
+| Build   | Mcycles/s (8 rounds)                               | Mean  | Working set | Dropped, reconnects |
+|---------|----------------------------------------------------|-------|-------------|---------------------|
+| alpha.6 | 106.4, 92, 102.5, 102.9, 100, 101.2, 103.5, 100.4  | 101.1 | 121-123 MB  | 0, 0                |
+| alpha.7 | 103.6, 100.7, 102.9, 103, 102.6, 97.9, 103.1, 101.8 | 102.0 | 120-123 MB  | 0, 0                |
+
+No difference is visible. Three rounds in validation run 50358555198 had favoured
+alpha.6 in two (63.4/65.4, 67.3/75, 72.7/80.5); absolute figures depend on the
+runner, so only builds of the same run are compared.
+
 ## Limits of these numbers
 
 - The 30 s cases buffered only about 76 s. Memory grows with the buffered
