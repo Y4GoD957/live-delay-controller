@@ -8,15 +8,25 @@ Written so a later session can resume without rebuilding the history. Last updat
 ### Alpha.7, replacement candidate: VALIDATION PENDING (2026-12-18)
 Frozen at `80be52aa9f687945c84b99e1243626a09969ec6c`, executable
 `dc43dd55e1c040f0413ccccc8edd5665c2cfdc3c71dfba5b7f17df5caefa89d5`.
-Verification-only release (50358536206), native validation (50358555198) and
-resource recheck (50367164236) passed; same hash on all three.
 
-Next: results of soak run 50364413910; real OBS on this exact executable (needs
-4 GB free, CPU below 40%, no game, no production broadcast; harness in
-`.local/alpha7-obs/`); then update the
-[record](releases/v0.1.0-alpha.7-validation.md) and merge `docs/alpha7-final`.
-The candidates `4f1db54` and `98eb5f9` are invalidated. Nothing is published,
-tagged or drafted.
+Passed: verification-only release (50358536206), native validation
+(50358555198), resource recheck (50367164236), package comparison
+(50382200907), soaks A, B and C (50381749821). Run 50364413910 was lost with its
+runner and has no result.
+
+Gates still open for alpha.7:
+1. Soaks D, E and L (run 50381749821). Collect with `gh run download`; keep a
+   copy under `.local/alpha7-evidence/`.
+2. Real OBS on this exact executable (4 GB free, CPU below 40%, no game, no
+   production broadcast; harness in `.local/alpha7-obs/`; the executable has to
+   be reproduced locally and its hash checked first).
+3. Maintainer's decision on the open settings limit
+   ([traceability](alpha7-traceability.md)): recommended to document and fix
+   after alpha.7.
+
+Then: update the [record](releases/v0.1.0-alpha.7-validation.md), bring the
+documents to `main` before any draft (the release notes come from there).
+Nothing is published, tagged or drafted.
 
 ### Previous state: alpha.7 BLOCKED on `fix/protection-bypass`
 The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
