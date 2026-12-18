@@ -1,0 +1,114 @@
+name: Package comparison
+
+# Builds the frozen commit twice and finds why the archives differ. Nothing is
+# uploaded or published.
+on:
+  push:
+    branches: ['validate/package-*']
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: 0.1.0-alpha.7
+  COMMIT: 80be52aa9f687945c84b99e1243626a09969ec6c
+
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build the same commit twice
+        shell: pwsh
+        run: |
+          foreach ($n in 'A', 'B') {
+            git worktree add "$env:RUNNER_TEMP/$n" $env:COMMIT
+            git -C "$env:RUNNER_TEMP/$n" tag -f "v$env:CANDIDATE"
+            & "$env:RUNNER_TEMP/$n/scripts/package.ps1" -Version $env:CANDIDATE -RequireInstaller
+          }
+      - name: Verify both sets of files
+        shell: pwsh
+        run: |
+          foreach ($n in 'A', 'B') {
+            ./scripts/verify-package.ps1 -Dist "$env:RUNNER_TEMP/$n/dist" -Version $env:CANDIDATE -Install `
+              -ExecutableSha256 dc43dd55e1c040f0413ccccc8edd5665c2cfdc3c71dfba5b7f17df5caefa89d5
+          }
+      - name: Compare contents
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $a = "$env:RUNNER_TEMP/A"; $b = "$env:RUNNER_TEMP/B"
+          function Hash($p) { (Get-FileHash $p).Hash.ToLower() }
+          function Get-Entries($path) {
+            $zip = [IO.Compression.ZipFile]::OpenRead($path)
+            try {
+              $i = 0
+              foreach ($e in $zip.Entries) {
+                $stream = $e.Open(); $sha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)); $stream.Dispose()
+                [pscustomobject]@{ Order = $i++; Name = $e.FullName; Sha = $sha; Time = $e.LastWriteTime.ToString('s'); Packed = $e.CompressedLength }
+              }
+            } finally { $zip.Dispose() }
+          }
+          function Compare-Zip($label, $x, $y) {
+            $l = @(Get-Entries $x); $r = @{}; Get-Entries $y | ForEach-Object { $r[$_.Name] = $_ }
+            $content = @($l | Where-Object { $r[$_.Name].Sha -ne $_.Sha } | ForEach-Object Name)
+            $time = @($l | Where-Object { $r[$_.Name].Time -ne $_.Time }).Count
+            $order = @($l | Where-Object { $r[$_.Name].Order -ne $_.Order }).Count
+            $packed = @($l | Where-Object { $r[$_.Name].Packed -ne $_.Packed }).Count
+            "${label}: files $($l.Count)/$($r.Count); content differs in $($content.Count) [$($content -join ', ')]; time differs in $time; order in $order; packed size in $packed; archive $(if ((Hash $x) -eq (Hash $y)) {'identical'} else {'differs'})"
+          }
+          "== payload (build/app)"
+          $files = Get-ChildItem "$a/build/app" -Recurse -File
+          $diff = foreach ($f in $files) {
+            $rel = $f.FullName.Substring((Resolve-Path "$a/build/app").Path.Length + 1)
+            if ((Hash $f.FullName) -ne (Hash "$b/build/app/$rel")) { $rel }
+          }
+          "files $($files.Count) and $(@(Get-ChildItem "$b/build/app" -Recurse -File).Count); content differs: $(@($diff) -join ', ')"
+          Compare-Zip 'portable ZIP' "$a/dist/LiveDelayController-$env:CANDIDATE-portable.zip" "$b/dist/LiveDelayController-$env:CANDIDATE-portable.zip"
+          $plugin = "dist/LiveDelayController-$env:CANDIDATE.streamDeckPlugin"
+          Compare-Zip 'Stream Deck plugin' "$a/$plugin" "$b/$plugin"
+          "manifest in plugin:"
+          $zip = [IO.Compression.ZipFile]::OpenRead("$a/$plugin")
+          ([IO.StreamReader]::new(($zip.Entries | Where-Object Name -EQ 'manifest.json').Open())).ReadToEnd() | ConvertFrom-Json | Select-Object Name, Version, UUID | Format-List | Out-String
+          $zip.Dispose()
+      - name: Does fixing the file times make the archives identical
+        shell: pwsh
+        run: |
+          $iscc = @((Get-Command iscc -ErrorAction SilentlyContinue).Source, "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          function Hash($p) { (Get-FileHash $p).Hash.ToLower() }
+          function New-Setup($from, $to) {
+            & $iscc /Qp "/DVersion=$env:CANDIDATE" "/DSourceDir=$from/build/app" "/DOutputDir=$to" "/DIconFile=$from/build/icon.ico" "$from/packaging/installer.iss"
+            Hash (Get-Item "$to/*-setup.exe")
+          }
+          $a = "$env:RUNNER_TEMP\A"; $b = "$env:RUNNER_TEMP\B"; $t = "$env:RUNNER_TEMP\t"
+          "installer, same inputs compiled twice: $(New-Setup $a "$t\1") $(New-Setup $a "$t\2")"
+          # B's copy of the plugin, so that only times can differ between A and B
+          Copy-Item "$a\build\app\streamdeck\*" "$b\build\app\streamdeck\" -Force
+          $fixed = [datetime]'2026-01-01T00:00:00Z'
+          foreach ($root in $a, $b) {
+            Get-ChildItem "$root\build\app", "$root\build\icon.ico" -Recurse | ForEach-Object { $_.LastWriteTimeUtc = $fixed; $_.CreationTimeUtc = $fixed; $_.LastAccessTimeUtc = $fixed }
+          }
+          "installer, times fixed, A and B: $(New-Setup $a "$t\3") $(New-Setup $b "$t\4")"
+          foreach ($n in 'A', 'B') { Compress-Archive "$env:RUNNER_TEMP\$n\build\app\*" "$t\$n.zip" }
+          "portable ZIP, times fixed, A and B: $(Hash "$t\A.zip") $(Hash "$t\B.zip")"
+          # the plugin is packed by Elgato's tool from its own folder
+          $packed = foreach ($n in 'A', 'B') {
+            Push-Location "$env:RUNNER_TEMP\$n\plugins\streamdeck"
+            Get-ChildItem com.y4god957.livedelaycontroller.sdPlugin -Recurse | ForEach-Object { $_.LastWriteTimeUtc = $fixed }
+            npx streamdeck pack com.y4god957.livedelaycontroller.sdPlugin --force --output "$t\plugin$n" | Out-Null
+            Pop-Location
+            Hash (Get-Item "$t\plugin$n\*.streamDeckPlugin")
+          }
+          "plugin, times fixed, A and B: $($packed -join ' ')"
