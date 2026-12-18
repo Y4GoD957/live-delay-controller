@@ -17,6 +17,15 @@ since `0.1.0-alpha.4`, GitHub when checking for updates: only on request, or
 daily if turned on. See [ADR 0005](docs/adr/0005-graphical-updates.md) for how
 downloads are verified and what that does not protect against.
 
+## Changes to settings
+
+A change to stored settings or destinations must name the values it was made
+from, so that an old form or script cannot silently turn a safety choice, such as
+automatic start, back on
+([API](docs/api.md#changing-what-was-read); [#83](https://github.com/Y4GoD957/live-delay-controller/issues/83),
+present in 0.1.0-alpha.6 and earlier). This is not an access control: whoever
+holds the window's credential may still change anything by reading first.
+
 ## Supported versions
 
 Only the newest pre-release receives fixes. No version is stable yet.

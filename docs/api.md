@@ -91,6 +91,30 @@ contains one.
 
 Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 
+## Changing what was read
+
+A change to `/api/settings`, `/api/transition`, `/api/obs`, `/api/streamerbot`
+or `/api/platforms/{id}` names the values it was made from, so that it cannot
+silently undo a newer change:
+
+1. read the resource: `GET` answers with its revision in the `ETag` header (for
+   a platform, the `revision` field of `GET /api/platforms`);
+2. send it back as `If-Match` with the `PUT`.
+
+| Answer | Meaning |
+|--------|---------|
+| 200    | saved; the new revision is in `ETag` (platforms: read the list again) |
+| 412    | the values changed since they were read; nothing was saved |
+| 428    | no `If-Match`; nothing was saved |
+
+After a 412, read again, look at the current values and decide whether the
+change still applies. Do not resend it unchanged. Scripts written for earlier
+versions that `PUT` without `If-Match` now receive 428.
+
+Commands (`POST` routes) and `DELETE` are not affected: they say what to do, not
+what every value should be. Importing a settings file replaces the settings on
+request.
+
 ## Command catalog
 
 `GET /api/commands` returns `{version, commands}`; each command has a stable `id`, a

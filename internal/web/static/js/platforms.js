@@ -126,7 +126,7 @@ async function togglePlatform(id) {
       !(await confirmAction(fill("confirm.disable", { name: p.name }), t("platform.disable")))) return;
   if (!p.enabled && status.outputsRunning &&
       !(await confirmAction(fill("confirm.startNow", { name: p.name }), t("platform.enable")))) return;
-  await act("PUT", "platforms/" + id, { name: p.name, url: p.url, enabled: !p.enabled });
+  await act("PUT", "platforms/" + id, { name: p.name, url: p.url, enabled: !p.enabled }, p.revision);
 }
 
 async function testPlatform(id) {
@@ -210,12 +210,12 @@ $("platform-form").addEventListener("submit", async (event) => {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
-    await request(editing ? "PUT" : "POST", editing ? "platforms/" + editing.id : "platforms", body);
+    await request(editing ? "PUT" : "POST", editing ? "platforms/" + editing.id : "platforms", body, editing ? editing.revision : undefined);
     $("p-key").value = "";
     $("platform-dialog").close();
     await refresh();
   } catch (error) {
-    $("p-error").textContent = t("error.command") + " " + error.message;
+    $("p-error").textContent = error.stale ? t("conflict.platform") : t("error.command") + " " + error.message;
     $("p-error").hidden = false;
   } finally {
     submit.disabled = false;

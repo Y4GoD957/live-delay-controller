@@ -54,18 +54,52 @@ func newFixture(t *testing.T) *fixture {
 
 func (f *fixture) do(method, path, body, auth string) (int, string) {
 	f.t.Helper()
+	code, response, _ := f.send(method, path, body, auth, "")
+	return code, response
+}
+
+// send is do with the revision a write is made from, and returns the headers.
+func (f *fixture) send(method, path, body, auth, base string) (int, string, http.Header) {
+	f.t.Helper()
 	r := httptest.NewRequest(method, "http://127.0.0.1:8750"+path, strings.NewReader(body))
 	if auth != "" {
 		r.Header.Set("Authorization", "Bearer "+auth)
 	}
+	if base != "" {
+		r.Header.Set("If-Match", base)
+	}
 	w := httptest.NewRecorder()
 	f.handler.ServeHTTP(w, r)
-	return w.Code, w.Body.String()
+	return w.Code, w.Body.String(), w.Header()
+}
+
+// revision reads what a write to path would be made from, as a client does.
+func (f *fixture) revision(path string) string {
+	f.t.Helper()
+	if id, ok := strings.CutPrefix(path, "/api/platforms/"); ok {
+		var list []struct{ ID, Revision string }
+		_, response := f.do("GET", "/api/platforms", "", token)
+		if err := json.Unmarshal([]byte(response), &list); err != nil {
+			f.t.Fatal(err)
+		}
+		for _, p := range list {
+			if p.ID == id {
+				return p.Revision
+			}
+		}
+		return "unknown"
+	}
+	_, _, header := f.send("GET", path, "", token, "")
+	return header.Get("ETag")
 }
 
 func (f *fixture) expect(want int, method, path, body string) string {
 	f.t.Helper()
-	code, response := f.do(method, path, body, token)
+	base := ""
+	if method == "PUT" && path != "/api/autostart" {
+		base = f.revision(path)
+	}
+	code, response, _ := f.send(method, path, body, token, base)
 	if code != want {
 		f.t.Fatalf("%s %s = %d %s, want %d", method, path, code, response, want)
 	}

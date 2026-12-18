@@ -68,7 +68,7 @@ async function updateAction(path) {
 async function saveUpdatePreferences() {
   const updates = { channel: $("update-channel").value, automatic: $("update-automatic").checked };
   try {
-    settings = await request("PUT", "settings", { updates });
+    settings = await request("PUT", "settings", { updates }, updatesBase);
     toast(t("saved"));
   } catch (error) {
     toast(error.message);
@@ -76,7 +76,10 @@ async function saveUpdatePreferences() {
   showUpdatePreferences();
 }
 
+let updatesBase; // the revision the controls were filled with
+
 function showUpdatePreferences() {
+  updatesBase = settings.revision;
   $("update-channel").value = settings.updates.channel;
   $("update-automatic").checked = settings.updates.automatic;
   $("update-experimental").hidden = settings.updates.channel === "stable";

@@ -60,7 +60,10 @@ function redrawChat() {
   return pollChat();
 }
 
+let chatBase; // the revision the controls were filled with
+
 function showChatSettings() {
+  chatBase = settings.revision;
   const chat = settings.chat;
   $("chat-enabled").checked = chat.enabled;
   $("chat-font").value = chat.fontSize;
@@ -86,7 +89,7 @@ function showChatSettings() {
 }
 
 async function saveChat(change) {
-  if (!(await act("PUT", "settings", { chat: { ...settings.chat, ...change } }))) toast(actionError);
+  if (!(await act("PUT", "settings", { chat: { ...settings.chat, ...change } }, chatBase ?? settings.revision))) toast(actionError);
   await loadPreferences();
   showChatSettings();
   await redrawChat();

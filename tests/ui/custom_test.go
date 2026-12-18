@@ -13,6 +13,10 @@ import (
 )
 
 type uiSettings struct {
+	AutoStartOutputs    bool
+	DefaultDelaySeconds int
+	AdjustStepSeconds   int
+	Chat                struct{ FontSize int }
 	PresetList          []uiPreset
 	HotkeyProfiles      []struct{ ID, Name string }
 	ActiveHotkeyProfile string

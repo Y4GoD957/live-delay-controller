@@ -22,7 +22,7 @@ see [stage-a-results.md](stage-a-results.md).
 | BUG-10: `-page` ignored | the page was dropped when starting the window | forwarded and validated against the known pages | `TestEachInstanceKeepsItsOwnWindow` |
 | BUG-11: no audit trail | nothing logged | caller kind and credential id, outcome of each change, delay and protection changes, startup failures; no token, header, body or path | `TestAuditNamesTheCallerWithoutSecrets` |
 | BUG-12: outdated documents | | guide, API, integrations and release notes updated | review |
-| BUG-13: settings changed outside the window, **partially resolved** (see below, [#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)) | the window read settings once | a settings revision in the status; a write by the window is answered with the revision before and after it, so its own saves are told from changes made elsewhere; unsaved edits are kept with a notice | `TestSettingsChangedOutsideTheWindowAppear`, `TestSavingSettingsIsNotAChangeMadeElsewhere`, `TestChangeRightAfterASaveIsStillPickedUp`, `TestUnsavedEditsSurviveACommandAndAChangeElsewhere`, `TestSettingsSavedInOneWindowAppearInAnother` |
+| BUG-13: settings changed outside the window, and stale saves (see below, [#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)) | the window read settings once | a settings revision in the status; a write by the window is answered with the revision before and after it, so its own saves are told from changes made elsewhere; unsaved edits are kept with a notice | `TestSettingsChangedOutsideTheWindowAppear`, `TestSavingSettingsIsNotAChangeMadeElsewhere`, `TestChangeRightAfterASaveIsStillPickedUp`, `TestUnsavedEditsSurviveACommandAndAChangeElsewhere`, `TestSettingsSavedInOneWindowAppearInAnother` |
 | BUG-15: empty reconnections after the source ended | reconnect policy ignored silence | no new session while nothing has been offered for 5 s | `TestSilenceIsOnlyTheEndOfFlowingMedia`; the soak |
 | BUG-17: window not reopened with `-config` | windows were found by title alone, so another instance's was taken | each window is marked with its settings file as it is created | `TestEachInstanceKeepsItsOwnWindow`; the exit tests |
 
@@ -33,41 +33,23 @@ see [stage-a-results.md](stage-a-results.md).
 | validation of the candidate frozen at `4f1db54` | saving settings was taken for a change made elsewhere: a false notice, and the page could be redrawn while being edited. That candidate is invalidated | #79 |
 | review of #79 before the next freeze, reproduced by tests | a change made elsewhere within 3 s of a save was taken for the window's own and left stale fields; a command from the top bar marked typed text as saved | #81 |
 
-### BUG-13 residual defect: partially resolved ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83))
+### Stale saves ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)): corrected, verification pending
 
-**Decision, 2026-12-18:** the maintainer explicitly accepted this limitation for
-alpha.7 only. Its complete resolution is mandatory for Beta. The frozen candidate
-is not changed for it; new evidence against the assessment below reopens the
-decision.
+The first correction of BUG-13 refreshed clean forms only. A form with an unsaved
+edit, left and revisited, kept old values and saving it undid newer ones, without
+a notice. Accepted for alpha.7 on 2026-12-18, then **revoked** the same day when
+it was shown to turn automatic start back on and put destinations on air after a
+restart without a click. Candidate `80be52aa` is invalidated.
 
-**Reopened the same day.** Tested on the candidate executable (rebuilt locally,
-same SHA-256), local destination, fake key: automatic start turned off elsewhere
-was turned back on by the stale *Save*; nothing started then; after a restart,
-publishing to the application alone put the destination on air, protection off.
-Without the stale save the destination received nothing. It takes, in order: an
-unsaved edit left and revisited, automatic start (on by default) turned off
-elsewhere meanwhile, the save, a restart, an enabled destination and a stream
-from OBS. Potential release blocker; the maintainer's decision is pending.
-
-Both need an edit left unsaved in a form and, meanwhile, a change to the same
-settings by something holding the window's credential (another window or browser
-tab, or a script using it). Integration credentials cannot write settings.
-
-| Case | What the user sees | Severity |
+| Cause | Correction | Tests |
 |---|---|---|
-| The change arrives while the page with the edit is open | a notice for 5 s, *Settings were changed outside this window. Reopen the page before saving.* Saving then writes the form's values, with no further confirmation. *Discard* reloads and drops the edit. In *Settings* and *Delay control* reopening the page keeps the edit, so the notice's advice works only through *Discard* | informed overwrite; the notice is short and its wording inaccurate on those two pages |
-| *Settings* or *Delay control*: the edit is left, the user visits another page and returns, then the change arrives (or it arrives while away) | **nothing**: the form keeps the old values and saving silently undoes the change | silent loss of the other change; low |
+| writes carried no statement of what they were made from, and several handlers read, merged and saved in separate steps | `If-Match` with the revision read, compared under the lock that saves; 412 stale, 428 missing; the window keeps the edit and offers a reload | `TestStaleWritesAreRefused`, `TestSimultaneousWritesFromOneRevision`, `TestSuccessiveWritesFollowTheAnsweredRevision`, `TestWhatMakesSettingsStale`, `tests/ui/conflict_test.go` |
 
-Reproduced on 2026-12-18 with a temporary browser test on the candidate's code:
-theme changed elsewhere to *light*, no notice, the form still showed *dark*, and
-after *Save* the stored theme was *dark*. No field-by-field merge exists. It
-cannot weaken a protection already active (the engine holds the minimum), but a
-stale save can restore any field of the form to an older value: the default and
-protection delays used by a later activation, the maximum delay and memory limit
-(from the next start), the reconnection policy, automatic start of the
-destinations and vertical ingest. Credentials and destinations are not affected. 0.1.0-alpha.6 never
-refreshed the window at all, so it overwrote in every such case: this is not a
-regression.
+Writers reviewed: settings, transition, OBS, Streamer.bot and destinations require
+the revision. Commands (including shortcut profiles) and deletions say what to do
+and replace no earlier reading. Importing a settings file replaces settings on
+explicit request and is unchanged: a file can turn automatic start on. No
+integration can write any of these, as before.
 
 ## The twelve usability suggestions
 

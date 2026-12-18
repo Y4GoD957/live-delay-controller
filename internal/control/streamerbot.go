@@ -36,11 +36,16 @@ type StreamerbotSettings struct {
 	Status           streamerbot.Status `json:"status"`
 }
 
+// scoped copies the settings with their list never nil, as clients get them.
+func scoped(b config.Streamerbot) config.Streamerbot {
+	b.Scopes = append([]string{}, b.Scopes...)
+	return b
+}
+
 // Streamerbot returns the settings, without the password, and the status.
 func (c *Controller) Streamerbot() StreamerbotSettings {
 	c.mu.Lock()
-	settings := c.cfg.Streamerbot
-	settings.Scopes = append([]string{}, settings.Scopes...)
+	settings := scoped(c.cfg.Streamerbot)
 	c.mu.Unlock()
 	password, err := c.secrets.Get(streamerbotSecret)
 	return StreamerbotSettings{Streamerbot: settings, HasPassword: err == nil && password != "", Status: c.bot.Status()}
@@ -48,9 +53,13 @@ func (c *Controller) Streamerbot() StreamerbotSettings {
 
 // SetStreamerbot saves the settings and reconnects. Letting Streamer.bot remove
 // protection needs its own confirmation.
-func (c *Controller) SetStreamerbot(s StreamerbotSettings) error {
+func (c *Controller) SetStreamerbot(s StreamerbotSettings, base ...string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if stale(base, scoped(c.cfg.Streamerbot)) {
+		return ErrStale
+	}
 
 	next := c.cfg
 	next.Streamerbot = s.Streamerbot

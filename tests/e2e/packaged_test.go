@@ -38,6 +38,9 @@ func (p *packaged) call(method, path, body string, result any) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+p.token)
 	req.Header.Set("Content-Type", "application/json")
+	if method == "PUT" {
+		req.Header.Set("If-Match", p.revision(path))
+	}
 	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
 		return err
@@ -51,6 +54,21 @@ func (p *packaged) call(method, path, body string, result any) error {
 		return nil
 	}
 	return json.NewDecoder(res.Body).Decode(result)
+}
+
+// revision is what a change to path is made from.
+func (p *packaged) revision(path string) string {
+	req, err := http.NewRequest("GET", "http://"+p.api+"/api/"+path, nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("Authorization", "Bearer "+p.token)
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return ""
+	}
+	res.Body.Close()
+	return res.Header.Get("ETag")
 }
 
 func (p *packaged) post(path, body string) {
