@@ -182,6 +182,8 @@ setInterval(async () => {
   }
 }, 1000);
 
+let hotkeysBase; // the revision the rows were filled with
+
 async function loadHotkeys() {
   showHotkeyTest(await request("GET", "hotkeys/test"));
   await loadPreferences();
@@ -197,6 +199,7 @@ async function loadHotkeys() {
   $("hotkey-catalog-error").hidden = !failed;
   for (const id of ["hotkey-add", "hotkey-defaults"]) $(id).disabled = failed;
   showProfiles();
+  hotkeysBase = settings.revision;
   showHotkeys(settings.hotkeys);
   $("hotkey-save").disabled = failed || $("hotkey-save").disabled;
   await showHotkeyProblems();
@@ -216,7 +219,7 @@ $("hotkey-form").addEventListener("submit", async (event) => {
   if (!hotkeyCatalog) return;
   const hotkeys = [...$("hotkey-rows").children].map((row) => row.read());
   if (hotkeys.some((h) => h.keys === "")) return toast(t("hotkey.missing"));
-  if (await act("PUT", "settings", { hotkeys })) {
+  if (await act("PUT", "settings", { hotkeys }, hotkeysBase)) {
     toast(t("saved"));
     await loadHotkeys();
   }

@@ -36,7 +36,7 @@ $("bot-form").addEventListener("submit", async (event) => {
   const saved = await act("PUT", "streamerbot", {
     enabled: $("bot-enabled").checked, address: $("bot-address").value.trim(), scopes,
     password: $("bot-password").value, confirmSensitive: sensitive,
-  });
+  }, botShown.revision);
   $("bot-password").value = "";
   if (!saved) return toast(actionError);
   await loadStreamerbot();

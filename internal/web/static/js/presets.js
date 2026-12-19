@@ -20,7 +20,11 @@ function presetRow(preset) {
     tool("presets.down", "arrow-down", () => movePreset(row, 1)),
     tool("presets.default", "check", async () => {
       const value = Number(time.value);
-      if (await act("PUT", "settings", { defaultDelaySeconds: value })) {
+      const before = settings.revision;
+      const saved = await act("PUT", "settings", { defaultDelaySeconds: value }, before);
+      if (saved) {
+        // the list does not hold the default delay: it is as current as before
+        if (presetsBase === before) presetsBase = saved.revision;
         await loadPreferences();
         toast(fill("presets.defaultSet", { delay: seconds(value) }));
       } else toast(actionError);
@@ -75,8 +79,11 @@ function showPresets(list, step) {
   $("preset-step").value = step;
 }
 
+let presetsBase; // the revision the list was filled with
+
 async function loadPresets() {
   await loadPreferences();
+  presetsBase = settings.revision;
   showPresets(settings.presetList, settings.adjustStepSeconds);
   presetsDirty(false);
 }
@@ -98,7 +105,7 @@ $("presets-form").addEventListener("submit", async (event) => {
     return;
   }
   const presets = [...new Set(presetList.map((p) => p.seconds))].sort((a, b) => a - b);
-  if (await act("PUT", "settings", { presetList, presets, adjustStepSeconds: Number($("preset-step").value) })) {
+  if (await act("PUT", "settings", { presetList, presets, adjustStepSeconds: Number($("preset-step").value) }, presetsBase)) {
     await loadPresets();
     toast(t("saved"));
   } else {

@@ -89,9 +89,15 @@ func (c *Controller) Settings() Settings {
 }
 
 // SetSettings validates and saves preferences. Shortcuts take effect at once.
-func (c *Controller) SetSettings(s Settings) error {
+// base is the Revision of the Settings the new ones were made from; every write
+// that comes from a client gives it.
+func (c *Controller) SetSettings(s Settings, base ...string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if stale(base, settingsOf(c.cfg)) {
+		return ErrStale
+	}
 
 	if s.PresetList != nil && len(s.PresetList) == 0 {
 		return fmt.Errorf("%w: keep at least one preset", ErrInvalid)

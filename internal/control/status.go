@@ -56,12 +56,14 @@ type IngestStatus struct {
 
 // PlatformStatus is a platform and its output. It never includes the key.
 type PlatformStatus struct {
-	ID            string  `json:"id"`
-	Name          string  `json:"name"`
-	URL           string  `json:"url"`
-	Enabled       bool    `json:"enabled"`
-	Vertical      bool    `json:"vertical,omitempty"`
-	HasStreamKey  bool    `json:"hasStreamKey"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	Enabled      bool   `json:"enabled"`
+	Vertical     bool   `json:"vertical,omitempty"`
+	HasStreamKey bool   `json:"hasStreamKey"`
+	// Revision is what a change to this destination is made from (see Revision).
+	Revision      string  `json:"revision"`
 	State         string  `json:"state"`
 	UptimeSeconds float64 `json:"uptimeSeconds"`
 	Connections   int     `json:"connections"`
@@ -201,6 +203,7 @@ func (c *Controller) PlatformStatuses() []PlatformStatus {
 			ID: p.ID, Name: p.Name, URL: p.URL, Enabled: p.Enabled,
 			HasStreamKey: c.HasStreamKey(p.ID),
 			Vertical:     p.Vertical,
+			Revision:     Revision(p),
 			State:        "stopped",
 		}
 		if i, ok := outputs[p.ID]; ok {

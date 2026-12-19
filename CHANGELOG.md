@@ -25,6 +25,18 @@ All notable changes are recorded here, following
 
 ### Fixed
 
+- Saving a form that had been filled before a change made elsewhere silently
+  restored the old values ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)).
+  This could turn automatic start back on, so that after a restart publishing
+  from OBS sent to the enabled destinations without a click. The application now
+  refuses such a save, keeps what was typed and asks for a reload. Present in
+  0.1.0-alpha.6 and earlier.
+- **API change:** `PUT` on settings, transition, OBS, Streamer.bot and a
+  destination requires `If-Match` with the revision that was read; without it
+  the answer is 428, and 412 when the values changed
+  ([API](docs/api.md#changing-what-was-read)). Scripts that changed settings
+  with `PUT` must be updated. `ldc-control.ps1` and the integration plugins are
+  not affected.
 - The same removal left `window.json` behind.
 - `window.show`, `window.hide` and `window.toggle` were missing from the command
   catalog when shortcuts were off (`-no-hotkeys`). Hiding closes the window to

@@ -22,13 +22,18 @@ async function openWizard() {
   showStep();
 }
 
+// the revisions the assistant's fields were filled with
+let wizardBase, wizardScreen;
+
 async function fillWizard() {
   await loadPreferences();
+  wizardBase = settings.revision;
   $("w-language").value = settings.interface.language;
   $("w-theme").value = settings.interface.theme;
   $("w-default").value = settings.defaultDelaySeconds;
   $("w-protection").value = settings.protectionDelaySeconds;
-  $("w-text").value = (await request("GET", "transition")).text;
+  wizardScreen = await request("GET", "transition");
+  $("w-text").value = wizardScreen.text;
   const install = await request("GET", "obs/install");
   text("w-install", t(install.found ? "wizard.obsFound" : "wizard.obsNotFound"));
   const problems = await request("GET", "hotkeys/problems");
@@ -81,22 +86,28 @@ async function saveDelayStep() {
   const form = $("w-delay-form");
   if (!form.reportValidity()) return false;
   try {
-    await request("PUT", "settings", {
+    wizardBase = (await request("PUT", "settings", {
       defaultDelaySeconds: Number($("w-default").value),
       protectionDelaySeconds: Number($("w-protection").value),
-    });
-    const screen = await request("GET", "transition");
-    await request("PUT", "transition", { ...screen, text: $("w-text").value });
+    }, wizardBase)).revision;
+    wizardScreen = await request("PUT", "transition", { ...wizardScreen, text: $("w-text").value }, wizardScreen.revision);
     await loadPreferences();
     return true;
   } catch (error) {
     toast(error.message);
+    // show the current values; applying them is for the user to ask again
+    if (error.stale) await fillWizard();
     return false;
   }
 }
 
+// savePreference changes one choice made here, from values just read.
 async function savePreference(change) {
-  await request("PUT", "settings", { interface: { ...settings.interface, ...change } });
+  await loadPreferences();
+  const before = settings.revision;
+  const saved = await request("PUT", "settings", { interface: { ...settings.interface, ...change } }, before);
+  // the delays are not part of it: their fields are as current as before
+  if (wizardBase === before) wizardBase = saved.revision;
   await loadPreferences();
   showStep();
 }
