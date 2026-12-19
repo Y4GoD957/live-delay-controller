@@ -93,27 +93,51 @@ Errors are `{"error": "..."}` with status 400, 401, 403, 404 or 500.
 
 ## Changing what was read
 
-A change to `/api/settings`, `/api/transition`, `/api/obs`, `/api/streamerbot`
-or `/api/platforms/{id}` names the values it was made from, so that it cannot
-silently undo a newer change:
+Since 0.1.0-alpha.7 a `PUT` that replaces stored values names the values it was
+made from, so that it cannot silently undo a newer change. This is an
+intentional incompatibility with scripts written for earlier versions. Only the
+window's token can use these routes, as before.
 
-1. read the resource: `GET` answers with its revision in the `ETag` header (for
-   a platform, the `revision` field of `GET /api/platforms`);
-2. send it back as `If-Match` with the `PUT`.
+| `PUT` route | Read first | Revision to send |
+|---|---|---|
+| `/api/settings` | `GET /api/settings` | the `ETag` header |
+| `/api/transition` | `GET /api/transition` | the `ETag` header |
+| `/api/obs` | `GET /api/obs` | the `ETag` header |
+| `/api/streamerbot` | `GET /api/streamerbot` | the `ETag` header |
+| `/api/platforms/{id}` | `GET /api/platforms` | the `revision` field of that destination |
 
-| Answer | Meaning |
-|--------|---------|
-| 200    | saved; the new revision is in `ETag` (platforms: read the list again) |
-| 412    | the values changed since they were read; nothing was saved |
-| 428    | no `If-Match`; nothing was saved |
+Send it as `If-Match`, exactly as received:
 
-After a 412, read again, look at the current values and decide whether the
-change still applies. Do not resend it unchanged. Scripts written for earlier
-versions that `PUT` without `If-Match` now receive 428.
+```powershell
+$read = Invoke-WebRequest "$base/api/settings" -Headers $headers
+$write = $headers + @{ 'If-Match' = "$($read.Headers.ETag)" }
+Invoke-RestMethod -Method Put "$base/api/settings" -Headers $write -Body '{"logLevel":"debug"}'
+```
 
-Commands (`POST` routes) and `DELETE` are not affected: they say what to do, not
-what every value should be. Importing a settings file replaces the settings on
-request.
+| Answer | Meaning | What the client does |
+|---|---|---|
+| 200 | saved | use the new `ETag` for a further change (destinations: read the list again) |
+| 428 | no `If-Match`; nothing was saved | read first, then send the revision of that reading |
+| 412 | the values changed since they were read; nothing was saved | read again, look at what changed, and decide whether the change is still wanted |
+
+**Do not answer a 412 by fetching the new revision and resending the same body.**
+That overwrites the newer change, which is what the check exists to stop. A
+program with a person in front of it shows the current values and asks; one
+without stops and reports the conflict.
+
+A body may hold only the fields to change. The revision covers the stored values,
+not secrets: a stream key or password sent in a `PUT` replaces the stored one.
+
+Commands (`POST`) and `DELETE` need no revision: they say what to do, not what
+every value should be. `ldc-control.ps1`, the Stream Deck plugin and the
+Streamer.bot scripts use only reads and commands. Integration credentials cannot
+use any `PUT` above.
+
+**Importing a settings file** (`POST /api/backup`, or *Restore* in the window)
+needs no revision: it is a request to replace the settings with the file's. That
+includes `autoStartOutputs`, so an old file can turn automatic start back on, and
+it can enable again a destination that has the same address. New destinations and
+ones with another address arrive disabled and without a key.
 
 ## Command catalog
 
