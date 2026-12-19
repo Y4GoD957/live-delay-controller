@@ -33,7 +33,7 @@ see [stage-a-results.md](stage-a-results.md).
 | validation of the candidate frozen at `4f1db54` | saving settings was taken for a change made elsewhere: a false notice, and the page could be redrawn while being edited. That candidate is invalidated | #79 |
 | review of #79 before the next freeze, reproduced by tests | a change made elsewhere within 3 s of a save was taken for the window's own and left stale fields; a command from the top bar marked typed text as saved | #81 |
 
-### Stale saves ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)): corrected, verification pending
+### Stale saves ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)): corrected; verified natively on the frozen candidate, final validation pending
 
 The first correction of BUG-13 refreshed clean forms only. A form with an unsaved
 edit, left and revisited, kept old values and saving it undid newer ones, without
