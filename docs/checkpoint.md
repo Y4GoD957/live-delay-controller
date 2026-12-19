@@ -10,25 +10,27 @@ Frozen at `2563f8b8ea7ea883907d6b9d50641ce6b75862c4`, executable
 `ef3ef8402bb72c5f3a484aca030a47255b68eee2a41c93eabe775724e9432dee`.
 
 Passed: verification-only release (50416772599), native validation
-(50416786911), package comparison (50422914340), soak A.
+(50416786911), package comparison (50422914340), soaks A to D.
 
 Gates still open:
-1. Soaks B, C, D, E, L (run 50422819806, branch `soak/alpha.7-rc4`). Heartbeats:
+1. Soaks E and L (run 50422819806, branch `soak/alpha.7-rc4`). Heartbeats:
    `gh api repos/Y4GoD957/live-delay-controller/commits/c2962002136c1448d9c44ea75b736430950970a5/statuses`.
    Collect with `gh run download` into `.local/alpha7-evidence/`.
 2. Real OBS on this executable, including protection across a publisher loss,
    horizontal with vertical, and the unintended-transmission check (4 GB free,
    CPU below 40%, no game, no production broadcast; harness in
    `.local/alpha7-obs/`).
-3. Bring these records to `main` before any draft: the release notes come from
-   there.
+3. Record the results of E, L and real OBS and bring them to `main` before any
+   draft: the release notes come from there.
 
 #83 stays open until the maintainer accepts the verification. Candidate
 `80be52aa` is invalidated by it; see the
 [record](releases/v0.1.0-alpha.7-validation.md). Release stages: **A** candidate
 validation; **B** draft and check of the exact files, only with authorization;
-**C** publication, with a further one. A proposed addition to the public alpha.6
-notice is in `.local/`, waiting for approval.
+**C** publication, with a further one. An additional warning about stale
+settings forms was authorized and added to the public alpha.6 notes on
+2026-12-19 (binaries, checksums, tag and earlier text unchanged, checked without
+credentials).
 
 ### Previous state: alpha.7 BLOCKED on `fix/protection-bypass`
 The candidate below (`98eb5f9`) is **invalidated**: strict protection could be
