@@ -16,7 +16,9 @@ Gates still open:
 1. Soaks E and L (run 50422819806, branch `soak/alpha.7-rc4`). Heartbeats:
    `gh api repos/Y4GoD957/live-delay-controller/commits/c2962002136c1448d9c44ea75b736430950970a5/statuses`.
    Collect with `gh run download` into `.local/alpha7-evidence/`.
-2. Real OBS on this executable, including protection across a publisher loss,
+2. Real OBS: one command, `.local/alpha7-obs/rc4/run.ps1` (checks the hash and
+   the safeguards before each test, keeps passed ones). Last attempt
+   2026-12-19 02:36 UTC: not started, 2.6 GB free. It covers, including protection across a publisher loss,
    horizontal with vertical, and the unintended-transmission check (4 GB free,
    CPU below 40%, no game, no production broadcast; harness in
    `.local/alpha7-obs/`).
