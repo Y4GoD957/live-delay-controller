@@ -5,6 +5,19 @@ Statuses: `NOT TESTED`, `LOCALLY VALIDATED` (FFmpeg and local servers),
 
 A local RTMP test never validates a platform.
 
+## Transition screen size
+
+Streaming resolution and the transition screen are separate limits. The
+application relays any resolution the encoder produces, but the transition screen
+(shown while protection arms or the delay is raised) is generated only for
+pictures with the longer side up to 2560 pixels and an area up to 2560x1440, in
+either orientation (1920x1080, 1080x1920 and 1440x2560 work; 4K does not).
+For a larger picture nothing is sent while the screen is needed, which can
+interrupt the media long enough for a platform to end the stream. Content younger
+than the delay is never sent. Checked with decoded output at 1280x720,
+1920x1080, 720x1280 and 1080x1920 (FFmpeg publisher; real OBS where the validation
+record says so).
+
 ## OBS Studio 32.0.4, Windows 11
 
 AAC 160 kbps stereo, keyframe interval 2 s, CBR, Radeon RX 7600, 2026-12-10. Run
