@@ -5,13 +5,18 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
-### Alpha.7: replacement candidate in preparation (2026-12-21)
-Candidate `2563f8b8` is **invalidated**: real OBS showed no transition screen on
-1080x1920 (fail-closed; availability only; root cause and evidence in the
-validation record). The correction and its tests are merged to `develop` (PR #91).
-Next: this documentation to `main`, the merge commit is the replacement candidate;
-record its identity; release verification; native validation; six soaks and real
-OBS on that executable. Real OBS on `2563f8b8`: 6 of 7 checks passed (history).
+### Alpha.7: VALIDATION PENDING, replacement candidate (2026-12-21)
+Frozen at `06862ce6e162ec3cc25704d71e027b1487170d9d`, executable
+`14c6973a9f1624a8a371dedca5099094b8848bbafbaa2f0ce0ef647ea439a2cc`.
+Candidate `2563f8b8` (`ef3ef840`) is **invalidated**: real OBS showed no transition
+screen on 1080x1920 (fail-closed; availability only; see the validation record).
+
+Passed on the replacement: verification-only release 50837774982, native
+validation 50841718810, package comparison 50841857670.
+Open: soaks (run 50852394327, branch `soak/alpha.7-rc5`, from 16:59 UTC; heartbeats
+are commit statuses of the branch head), and real OBS:
+`pwsh -NoProfile -File .local/alpha7-obs/rc5/run.ps1` (needs 4 GB free, CPU under
+40%, no game, no OBS open). Issue #83 stays open until real OBS passes.
 The rest of this entry describes the invalidated candidate.
 Frozen at `2563f8b8ea7ea883907d6b9d50641ce6b75862c4`, executable
 `ef3ef8402bb72c5f3a484aca030a47255b68eee2a41c93eabe775724e9432dee`.
