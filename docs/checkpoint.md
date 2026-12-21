@@ -5,13 +5,14 @@ Written so a later session can resume without rebuilding the history. Last updat
 
 ## State on 2026-12-16
 
-### Alpha.7: BLOCKED (2026-12-19), maintainer's decision pending
-Real OBS ran on the frozen executable: six checks passed, horizontal with vertical
-**failed** (no transition screen on 1080x1920; record). Correction ready, not
-merged: branch `fix/vertical-transition-screen`. Merging it means a new candidate:
-freeze, release verification, native validation, six soaks and real OBS again.
-Not merging it means shipping the limitation in the release notes and accepting
-that the vertical requirement did not pass. The rest of this entry is from before.
+### Alpha.7: replacement candidate in preparation (2026-12-21)
+Candidate `2563f8b8` is **invalidated**: real OBS showed no transition screen on
+1080x1920 (fail-closed; availability only; root cause and evidence in the
+validation record). The correction and its tests are merged to `develop` (PR #91).
+Next: this documentation to `main`, the merge commit is the replacement candidate;
+record its identity; release verification; native validation; six soaks and real
+OBS on that executable. Real OBS on `2563f8b8`: 6 of 7 checks passed (history).
+The rest of this entry describes the invalidated candidate.
 Frozen at `2563f8b8ea7ea883907d6b9d50641ce6b75862c4`, executable
 `ef3ef8402bb72c5f3a484aca030a47255b68eee2a41c93eabe775724e9432dee`.
 
