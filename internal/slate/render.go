@@ -88,14 +88,17 @@ func Render(width, height int, style Style, countdown time.Duration) (*image.RGB
 	if scale <= 0 {
 		scale = 1
 	}
-	main, err := face(float64(height) / 18 * scale)
+	// sizes follow the shorter side, so that a vertical picture does not get
+	// text too large for its width
+	short := min(width, height)
+	main, err := face(float64(short) / 18 * scale)
 	if err != nil {
 		return nil, fmt.Errorf("load font: %w", err)
 	}
 	defer main.Close()
 
 	lines := wrap(main, style.Text, width*8/10)
-	lineHeight := int(float64(height) / 13 * scale)
+	lineHeight := int(float64(short) / 13 * scale)
 	top := height/2 - len(lines)*lineHeight/2
 
 	if style.Logo != nil {
@@ -119,13 +122,13 @@ func Render(width, height int, style Style, countdown time.Duration) (*image.RGB
 	}
 
 	if countdown > 0 {
-		big, err := face(float64(height) / 10 * scale)
+		big, err := face(float64(short) / 10 * scale)
 		if err != nil {
 			return nil, fmt.Errorf("load font: %w", err)
 		}
 		defer big.Close()
 		s := int((countdown + time.Second - 1) / time.Second)
-		text(big, fmt.Sprintf("%d:%02d", s/60, s%60), top+len(lines)*lineHeight+height/8)
+		text(big, fmt.Sprintf("%d:%02d", s/60, s%60), top+len(lines)*lineHeight+short/8)
 	}
 
 	return img, nil

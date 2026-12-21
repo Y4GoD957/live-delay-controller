@@ -21,8 +21,9 @@ import (
 const (
 	keyframeEvery   = 2 * time.Second
 	samplesPerFrame = 1024 // AAC
-	maxWidth        = 2560
-	maxHeight       = 1440
+	// the largest picture, in either orientation: 2560x1440 or 1440x2560
+	maxSide = 2560
+	maxArea = 2560 * 1440
 )
 
 // Style is what the slate looks like.
@@ -85,7 +86,7 @@ func New(style Style, source *media.Config, frame time.Duration) (*Slate, error)
 		return nil, fmt.Errorf("slate: read source SPS: %w", err)
 	}
 	width, height := sps.Width(), sps.Height()
-	if width < 128 || height < 96 || width > maxWidth || height > maxHeight || width%2 != 0 || height%2 != 0 {
+	if width < 128 || height < 96 || max(width, height) > maxSide || width*height > maxArea || width%2 != 0 || height%2 != 0 {
 		return nil, fmt.Errorf("slate: unsupported source resolution %dx%d", width, height)
 	}
 	frame = frameInterval(sps.FPS(), frame)
