@@ -25,6 +25,9 @@ All notable changes are recorded here, following
 
 ### Fixed
 
+- A vertical video taller than 1440 pixels, such as 1080x1920, got no transition
+  screen: while protection was arming, its destinations received nothing. Nothing
+  younger than the protection delay was ever sent. Present in 0.1.0-alpha.6.
 - Saving a form that had been filled before a change made elsewhere silently
   restored the old values ([#83](https://github.com/Y4GoD957/live-delay-controller/issues/83)).
   This could turn automatic start back on, so that after a restart publishing

@@ -542,3 +542,53 @@ func TestProtectedAgeThroughOverflowAndPublisherRecovery(t *testing.T) {
 		})
 	}
 }
+
+// A transition screen that cannot be built (a picture size it does not support)
+// costs availability, never privacy: nothing younger than the protection delay
+// goes out, whether protection arms from nothing or the delay is raised on air.
+func TestProtectionFailsClosedWithoutTransitionScreen(t *testing.T) {
+	broken := func() *sim {
+		s := defaultSim(t)
+		s.config = &media.Config{}
+		s.engine.SetCover(func(*media.Config, time.Duration) (Cover, error) {
+			return nil, errors.New("unsupported source resolution")
+		}, true)
+		return s
+	}
+
+	t.Run("arming without history", func(t *testing.T) {
+		s := broken()
+		s.run(10 * time.Second)
+		armed := len(s.sent)
+		s.protect(30 * time.Second)
+		s.run(8 * time.Second)
+		if st := s.status(); st.Protection == ProtectionProtected || st.Exposed {
+			t.Fatalf("status = %+v", st)
+		}
+		if gameplay, _ := s.since(armed); len(gameplay) != 0 {
+			t.Fatalf("%d gameplay packets sent while accumulating", len(gameplay))
+		}
+		if st := s.status(); st.Warning == "" || st.Protection != ProtectionError {
+			t.Errorf("the missing screen is not reported: %+v", st)
+		}
+		s.run(40 * time.Second)
+		s.assertAge(armed, 30*time.Second)
+		if st := s.status(); st.Protection != ProtectionProtected {
+			t.Errorf("protection never held once the history was there: %+v", st)
+		}
+	})
+
+	t.Run("raising the delay on air", func(t *testing.T) {
+		s := broken()
+		s.run(40 * time.Second)
+		s.protect(10 * time.Second)
+		s.run(15 * time.Second)
+		raised := len(s.sent)
+		s.protect(30 * time.Second)
+		s.run(60 * time.Second)
+		s.assertAge(raised, 10*time.Second) // never younger than what was held
+		if st := s.status(); st.Exposed {
+			t.Errorf("exposed: %+v", st)
+		}
+	})
+}

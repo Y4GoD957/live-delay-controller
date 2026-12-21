@@ -72,6 +72,9 @@ func TestDecodesExactly(t *testing.T) {
 		{"1080p high", 1920, 1080, profileHigh},
 		{"720p main", 1280, 720, profileMain},
 		{"odd macroblock size baseline", 854, 480, profileBaseline},
+		// vertical canvases are taller than any landscape picture accepted
+		{"vertical 1080p", 1080, 1920, profileHigh},
+		{"vertical 1440p", 1440, 2560, profileHigh},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			style := DefaultStyle()
@@ -173,6 +176,9 @@ func TestRejectsUnsupportedSources(t *testing.T) {
 	}
 	if _, err := New(DefaultStyle(), source(3840, 2160, profileHigh, 2), time.Second/60); err == nil {
 		t.Error("accepted 4K")
+	}
+	if _, err := New(DefaultStyle(), source(2160, 3840, profileHigh, 2), time.Second/60); err == nil {
+		t.Error("accepted vertical 4K")
 	}
 	if _, err := New(DefaultStyle(), source(1280, 720, profileHigh, 6), time.Second/60); err == nil {
 		t.Error("accepted 5.1 audio")
