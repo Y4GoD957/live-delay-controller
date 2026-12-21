@@ -240,6 +240,12 @@ senha do OBS nem caminhos de arquivos. Destinos novos ou com outro endereço
 entram desativados e pedem a chave. Se o arquivo de configuração se corromper, o
 aplicativo restaura a última cópia boa, guarda o arquivo danificado e avisa.
 
+**Importar substitui os valores atuais pelos do arquivo, e isso inclui o início
+automático da transmissão e destinos ativados.** Um arquivo antigo pode religar o
+início automático e reativar um destino de mesmo endereço, e então a transmissão
+começa sozinha quando o OBS publicar. Depois de importar, confira *Início
+automático*, os destinos ativados e a proteção antes de transmitir.
+
 ### Alterações feitas em outro lugar
 
 Se as configurações mudarem em outra janela, outra aba ou por um script enquanto
