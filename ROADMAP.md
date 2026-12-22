@@ -63,7 +63,7 @@ item is done only when the validation in the last column has actually happened.
 | 9 | Fuzzing and more protection regression tests | **fuzz tests and regression tests added**; fuzzing runs locally, not in CI |
 | 10 | Next experimental release | **v0.1.0-alpha.5 published** after its exact files were validated |
 | 11 | Alpha.6: features of `develop` | **v0.1.0-alpha.6 published** on 2026-12-16 from `7225e74` after its exact files were validated ([record](docs/releases/v0.1.0-alpha.6-validation.md)); integrations still to be tried with the real products |
-| 12 | Alpha.7: corrections from practical validation | **validation pending, not published.** Replacement candidate `06862ce` (`2563f8b` invalidated) with [#83](https://github.com/Y4GoD957/live-delay-controller/issues/83) corrected: release verification, native validation and package comparison passed; soaks running, real OBS pending (the invalidated `2563f8b` had no transition screen on vertical 1080x1920) ([traceability](docs/alpha7-traceability.md), [record](docs/releases/v0.1.0-alpha.7-validation.md)) |
+| 12 | Alpha.7: corrections from practical validation | **Stage A complete, not published; waiting for the maintainer's draft authorization.** Replacement candidate `06862ce` (`2563f8b` invalidated) with [#83](https://github.com/Y4GoD957/live-delay-controller/issues/83) corrected: release verification, native validation and package comparison passed; six soaks and real OBS passed (the invalidated `2563f8b` had no transition screen on vertical 1080x1920) ([traceability](docs/alpha7-traceability.md), [record](docs/releases/v0.1.0-alpha.7-validation.md)) |
 
 ## Waiting for something outside this project
 
