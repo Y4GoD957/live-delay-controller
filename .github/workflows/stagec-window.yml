@@ -1,0 +1,27 @@
+name: Stage C native window check
+
+# Throwaway runner. The uploaded alpha.7 installer, the Start menu entry, and the window
+# judged without the DevTools page target: Win32, UI Automation, screenshots.
+on:
+  push:
+    branches: ['validate/stagec-window']
+
+permissions:
+  contents: write
+
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Window check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/stagec-window.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-evidence
+          path: ${{ runner.temp }}/evidence
