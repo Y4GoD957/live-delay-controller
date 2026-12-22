@@ -30,7 +30,9 @@ $beforeList = (Invoke-RestMethod "http://$api/api/platforms" -Headers $h)
 $beforeCount = @($beforeList.platforms ?? $beforeList).Count
 
 # the window: skip the assistant, open About
-(UiaFind $win 'Pular' ([Windows.Automation.ControlType]::Button)).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
+$skip = UiaFind $win 'Pular' ([Windows.Automation.ControlType]::Button)
+if ($skip) { $skip.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2 }
+Shot 'a6-start'
 $about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::Button)
 $about.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
 Shot 'a6-about'
