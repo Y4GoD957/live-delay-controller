@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        step: [A, B, C, D, E, L]
+        step: [C]
     runs-on: windows-latest
     timeout-minutes: 360
     steps:

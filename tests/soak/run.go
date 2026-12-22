@@ -256,10 +256,21 @@ func (r *run) startEngine() error {
 			}
 		}
 		if time.Now().After(deadline) {
+			r.event("application log after the failed start: %s", r.logTail())
 			return fmt.Errorf("the application did not start: %w", err)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// logTail is the end of the application's own log, for a start that failed.
+func (r *run) logTail() string {
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(r.file("config.json")), "logs", "ldc.log"))
+	if err != nil {
+		return "no log: " + err.Error()
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	return strings.Join(lines[max(len(lines)-12, 0):], " | ")
 }
 
 func (r *run) startPublisher() error {
