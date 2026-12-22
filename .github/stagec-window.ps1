@@ -26,11 +26,14 @@ function Shot($name) {
   $bmp.Save("$ev/$name.png"); $bmp.Dispose()
 }
 function AppWindow { [W]::All() | Where-Object { $_.Title -eq 'Live Delay Controller' -and $_.Visible } | Select-Object -First 1 }
-function UiaTexts($win, $limit = 120) {
+function UiaAll($win) {
   $root = [Windows.Automation.AutomationElement]::FromHandle($win.H)
-  $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-  $names = foreach ($e in $all) { $n = $e.Current.Name; if ($n) { "$($e.Current.ControlType.ProgrammaticName.Replace('ControlType.',''))|$n" } }
-  ,@($all.Count, ($names | Select-Object -First $limit))
+  $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+}
+function UiaFind($win, $name, $type) {
+  $root = [Windows.Automation.AutomationElement]::FromHandle($win.H)
+  $c = New-Object Windows.Automation.AndCondition((New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $name)), (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, $type)))
+  $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $c)
 }
 
 # 1. the uploaded installer, exactly the approved bytes
@@ -73,13 +76,43 @@ Say "msedgewebview2 processes: $($procs.Count); with the application's data fold
 $ping = [W]::Ping($win.H); Say "window answers a message in $ping ms"
 
 # 5. the rendered interface, read through UI Automation and not the DevTools target
-$count, $names = UiaTexts $win 150
-Say "UI Automation elements in the window: $count"
+$all = UiaAll $win
+Say "UI Automation elements in the window: $($all.Count)"
+$names = foreach ($e in $all) { $n = $e.Current.Name; if ($n) { "$($e.Current.ControlType.ProgrammaticName.Replace('ControlType.',''))|$n" } }
 $names | Out-File "$ev/uia-names.txt"
-$names | Select-Object -First 40 | ForEach-Object { Say "  $_" }
-if ($count -lt 20) { throw 'the window has no rendered interface' }
+$names | Select-Object -First 30 | ForEach-Object { Say "  $_" }
+if ($all.Count -lt 20 -or -not ($names -match 'Visão geral')) { throw 'the window has no rendered interface' }
+if (-not ($names -match '0\.1\.0-alpha\.7')) { throw 'the window does not show the version' }
+Say "the window shows the version 0.1.0-alpha.7 and the page Visao geral"
 
-# 6. interaction: invoke the first button that is not a destructive one, check the tree changes
-$root = [Windows.Automation.AutomationElement]::FromHandle($win.H)
-$buttons = $root.FindAll([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
-Say "buttons: $($buttons.Count): $((@($buttons | ForEach-Object { $_.Current.Name }) | Select-Object -First 15) -join ' | ')"
+# 6. interaction: skip the assistant, open About, read the version there
+$t0 = Get-Date
+$skip = UiaFind $win 'Pular' ([Windows.Automation.ControlType]::Button)
+if (-not $skip) { throw 'no Skip button' }
+$skip.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+Start-Sleep -Seconds 2
+$about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::Button)
+if (-not $about) { $about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::Hyperlink) }
+if (-not $about) { $about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::ListItem) }
+if (-not $about) { Shot 'no-about'; throw 'no About entry' }
+$about.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+Start-Sleep -Seconds 2
+Shot 'about'
+$after = (UiaAll $win | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n"
+$after | Out-File "$ev/uia-about.txt"
+if ($after -notmatch '0\.1\.0-alpha\.7') { throw 'About does not show the version' }
+Say "assistant skipped and About opened by UI Automation in $([int]((Get-Date)-$t0).TotalSeconds) s; About shows 0.1.0-alpha.7; ping $([W]::Ping($win.H)) ms"
+
+# 7. closing the window leaves the tray program running
+$enginePid = $win.Pid
+[void][W]::PostMessage($win.H, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE
+Start-Sleep -Seconds 4
+$still = AppWindow
+Shot 'after-close'
+$alive = Get-Process -Id $enginePid -ErrorAction SilentlyContinue
+$engines = @(Get-Process LiveDelayController -ErrorAction SilentlyContinue)
+Say "after closing: visible window $(if ($still) { 'yes' } else { 'no' }); window process alive: $(if ($alive) { 'yes' } else { 'no' }); LiveDelayController processes: $($engines.Count)"
+if ($engines.Count -lt 1) { throw 'nothing keeps running in the tray after closing the window' }
+if ($still) { throw 'the window is still visible after closing' }
+Say 'PASSED: the installed window rendered, answered, showed the version and went to the tray'
+$engines | Stop-Process -Force
