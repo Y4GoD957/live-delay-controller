@@ -82,11 +82,11 @@ if ($experimental -notmatch 'alpha\.7') { throw 'the experimental channel does n
 Say 'experimental channel: offers 0.1.0-alpha.7'
 if (-not (ClickByName 'Baixar')) { throw 'no download button' }
 $deadline = (Get-Date).AddSeconds(90); $ready = $false
-while ((Get-Date) -lt $deadline -and -not $ready) { Start-Sleep 2; $ready = [bool](UiaFind $win 'Instalar' ([Windows.Automation.ControlType]::Button)) }
+while ((Get-Date) -lt $deadline -and -not $ready) { Start-Sleep 2; $ready = [bool](UiaFind $win 'Instalar e fechar' ([Windows.Automation.ControlType]::Button)) }
 Shot 'downloaded'
 if (-not $ready) { throw 'the download did not finish' }
 Say 'downloaded and checked against the published SHA-256 by the application'
-[void](ClickByName 'Instalar')
+[void](ClickByName 'Instalar e fechar')
 $deadline = (Get-Date).AddSeconds(180); $v = ''
 while ((Get-Date) -lt $deadline -and $v -ne '0.1.0-alpha.7') { Start-Sleep 3; try { $v = (& $exe -version | Out-String).Trim() } catch { $v = '' } }
 Say "version after the update: $v"
