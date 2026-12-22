@@ -92,12 +92,19 @@ Start-Sleep 2
 $dlg = UiaAll $win | Where-Object { $_.Current.Name -eq 'Instalar e fechar' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled } | Select-Object -Last 1
 if ($dlg) { $dlg.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function DriveInstaller {
-  foreach ($w in [W]::All() | Where-Object { $_.Visible -and $_.Title -match 'Setup|Instala' -and $_.Title -ne 'Live Delay Controller' }) {
+  foreach ($w in @([W]::All() | Where-Object { $_.Visible -and $_.Title -match 'Setup' })) {
     $root = [Windows.Automation.AutomationElement]::FromHandle($w.H)
-    foreach ($label in 'Finish', 'Install', 'Next', 'OK', 'Concluir', 'Instalar', 'Avançar') {
-      $btn = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, "&$label")))
-      if (-not $btn) { $btn = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $label))) }
-      if ($btn -and $btn.Current.IsEnabled) { try { $btn.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Say "installer window '$($w.Title)': pressed $label"; break } catch {} }
+    $buttons = $root.FindAll([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
+    $names = @($buttons | ForEach-Object { "$($_.Current.Name)/enabled=$($_.Current.IsEnabled)" })
+    Say "installer window '$($w.Title)' buttons: $($names -join ', ')"
+    foreach ($label in 'Finish', 'Install', 'Next', 'OK') {
+      $btn = $buttons | Where-Object { $_.Current.IsEnabled -and ($_.Current.Name -replace '[&<> ]', '') -eq $label } | Select-Object -First 1
+      if ($btn) {
+        $h = [IntPtr]$btn.Current.NativeWindowHandle
+        [void][W]::PostMessage($h, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) # BM_CLICK
+        Say "pressed $label"
+        break
+      }
     }
   }
 }
