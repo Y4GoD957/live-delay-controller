@@ -1,36 +1,42 @@
-name: Stage B window test environment
+name: Stage B installer contents
 
-# Is the window test failing because of the runner? The published alpha.6 is the control.
 on:
   push:
     branches: ['validate/stageb-env']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  env:
+  contents:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: WebView2 runtime and Edge versions
-        shell: pwsh
-        run: |
-          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv
-          Get-ChildItem 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application' -Directory -ErrorAction SilentlyContinue | Select-Object Name
-          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
-      - name: Window test with the published alpha.6
+      - name: Install the downloaded installer into a folder, list and inspect it, remove it
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          LDC_UI_NATIVE: '1'
+          GH_REPO: ${{ github.repository }}
         run: |
-          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/a6"
-          gh release download v0.1.0-alpha.6 --dir $dir --pattern '*-portable.zip' --clobber
-          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
-          $env:LDC_UI_BIN = "$dir\app\LiveDelayController.exe"
-          go test -count=1 -timeout 10m -v -run 'TestNativeWindow$' ./tests/ui 2>&1 | Select-String '^---|page target|^ok|^FAIL'
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/draft"
+          gh release download v0.1.0-alpha.7 --dir $dir --pattern '*-setup.exe' --clobber
+          $target = "$env:RUNNER_TEMP\installed"
+          $run = Start-Process (Get-Item "$dir/*-setup.exe").FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$target" -Wait -PassThru
+          if ($run.ExitCode) { throw "installer exit $($run.ExitCode)" }
+          try {
+            Get-ChildItem $target -Recurse -File | ForEach-Object { "{0,10}  {1}" -f $_.Length, $_.FullName.Substring($target.Length+1) }
+            $guide = Get-ChildItem $target -Recurse -Filter 'Guia-de-uso.html' | Select-Object -First 1
+            if (-not $guide) { throw 'no guide in the installer' }
+            $text = Get-Content $guide.FullName -Raw
+            foreach ($needle in 'Importar substitui os valores atuais', 'Alterações feitas em outro lugar') {
+              if (-not $text.Contains($needle)) { throw "guide lacks: $needle" }
+              "guide has: $needle"
+            }
+            $bad = Get-ChildItem $target -Recurse -File | Where-Object { $_.Name -match 'advisory|\.env$|credentials|\.pem$|\.key$' -or $_.FullName -match '\\\.local\\' }
+            if ($bad) { throw "unexpected files: $($bad.Name -join ', ')" }
+            "no private or development files"
+            (& "$target\LiveDelayController.exe" -version | Out-String).Trim()
+            (Get-FileHash "$target\LiveDelayController.exe").Hash.ToLower()
+          } finally {
+            Start-Process "$target\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          }
