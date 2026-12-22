@@ -18,9 +18,10 @@ Soaks: five passed first time; step C failed once at the restart after the run
 and passed on repeat 50963957370. Details in the validation record.
 Real OBS (2026-12-22): all seven checks passed on the frozen executable, including
 horizontal 1920x1080 with vertical 1080x1920. Issue #83 closed. Stage A complete.
-Stage B done 2026-12-22: draft pre-release v0.1.0-alpha.7 (unpublished, no tag yet),
-files verified (validation record). Next: the maintainer's authorization to
-publish (Stage C). Issue #95 stays open.
+Stage B done 2026-12-22. Stage C done 2026-12-22 19:21 UTC: v0.1.0-alpha.7 is
+published as a pre-release, tag at 06862ce, files and updater verified publicly
+(validation record). Next: nothing authorized; Beta work needs the maintainer.
+Issues #24 and #95 stay open.
 The rest of this entry describes the invalidated candidate.
 Frozen at `2563f8b8ea7ea883907d6b9d50641ce6b75862c4`, executable
 `ef3ef8402bb72c5f3a484aca030a47255b68eee2a41c93eabe775724e9432dee`.
