@@ -91,10 +91,25 @@ Start-Sleep 2
 # the confirmation dialog has its own button with the same name: invoke the one inside the dialog
 $dlg = UiaAll $win | Where-Object { $_.Current.Name -eq 'Instalar e fechar' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled } | Select-Object -Last 1
 if ($dlg) { $dlg.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function DriveInstaller {
+  foreach ($w in [W]::All() | Where-Object { $_.Visible -and $_.Title -match 'Setup|Instala' -and $_.Title -ne 'Live Delay Controller' }) {
+    $root = [Windows.Automation.AutomationElement]::FromHandle($w.H)
+    foreach ($label in 'Finish', 'Install', 'Next', 'OK', 'Concluir', 'Instalar', 'Avançar') {
+      $btn = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, "&$label")))
+      if (-not $btn) { $btn = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $label))) }
+      if ($btn -and $btn.Current.IsEnabled) { try { $btn.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Say "installer window '$($w.Title)': pressed $label"; break } catch {} }
+    }
+  }
+}
 $deadline = (Get-Date).AddSeconds(180); $v = ''
-while ((Get-Date) -lt $deadline -and $v -ne '0.1.0-alpha.7') { Start-Sleep 3; try { $v = (& $exe -version | Out-String).Trim() } catch { $v = '' } }
+while ((Get-Date) -lt $deadline -and $v -ne '0.1.0-alpha.7') { Start-Sleep 3; DriveInstaller; try { $v = (& $exe -version | Out-String).Trim() } catch { $v = '' } }
 Say "version after the update: $v"
-if ($v -ne '0.1.0-alpha.7') { Shot 'not-updated'; throw 'not updated' }
+if ($v -ne '0.1.0-alpha.7') {
+  Shot 'not-updated'
+  Say ('processes: ' + ((Get-Process | Where-Object { $_.ProcessName -match 'setup|LiveDelay|unins|is-' } | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', '))
+  [W]::All() | Where-Object Visible | ForEach-Object { Say "visible window: '$($_.Title)' pid $($_.Pid)" }
+  throw 'not updated'
+}
 $sha = (Get-FileHash $exe).Hash.ToLower(); Say "executable after the update: $sha"
 if ($sha -ne '14c6973a9f1624a8a371dedca5099094b8848bbafbaa2f0ce0ef647ea439a2cc') { throw 'wrong executable after the update' }
 
