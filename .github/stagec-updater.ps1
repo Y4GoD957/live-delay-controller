@@ -87,6 +87,10 @@ Shot 'downloaded'
 if (-not $ready) { throw 'the download did not finish' }
 Say 'downloaded and checked against the published SHA-256 by the application'
 [void](ClickByName 'Instalar e fechar')
+Start-Sleep 2
+# the confirmation dialog has its own button with the same name: invoke the one inside the dialog
+$dlg = UiaAll $win | Where-Object { $_.Current.Name -eq 'Instalar e fechar' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled } | Select-Object -Last 1
+if ($dlg) { $dlg.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 $deadline = (Get-Date).AddSeconds(180); $v = ''
 while ((Get-Date) -lt $deadline -and $v -ne '0.1.0-alpha.7') { Start-Sleep 3; try { $v = (& $exe -version | Out-String).Trim() } catch { $v = '' } }
 Say "version after the update: $v"
