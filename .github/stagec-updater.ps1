@@ -54,15 +54,26 @@ $stable | Out-File "$ev/stable-page.txt"
 Say "stable channel: offers alpha.7? $(if ($stable -match 'alpha\.7') { 'YES' } else { 'no' })"
 if ($stable -match 'alpha\.7') { throw 'the stable channel offers alpha.7' }
 
-# experimental channel
-$combo = UiaFind $win 'Quais versões avisar' ([Windows.Automation.ControlType]::ComboBox)
-if (-not $combo) { throw 'no channel selector' }
-$combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep 1
-$items = $combo.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-Say "channel options: $((@($items | ForEach-Object { $_.Current.Name }) | Where-Object { $_ }) -join ' | ')"
-$exp = $items | Where-Object { $_.Current.Name -match 'experiment' } | Select-Object -First 1
-if (-not $exp) { Shot 'no-experimental'; throw 'no experimental option' }
-$exp.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
+# the other channels
+function ChooseChannel($label) {
+  $combo = UiaFind $win 'Quais versões avisar' ([Windows.Automation.ControlType]::ComboBox)
+  if (-not $combo) { throw 'no channel selector' }
+  $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep 1
+  $items = $combo.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+  Say "channel options: $((@($items | ForEach-Object { $_.Current.Name }) | Where-Object { $_ }) -join ' | ')"
+  $it = $items | Where-Object { $_.Current.Name -eq $label } | Select-Object -First 1
+  if (-not $it) { Shot 'no-option'; throw "no option $label" }
+  $it.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
+}
+ChooseChannel 'Estáveis e beta'
+if (-not (ClickByName 'Verificar atualizações')) { throw 'no check button (beta)' }
+Start-Sleep -Seconds 8
+$beta = PageText; Shot 'beta-check'
+Say "beta channel: offers alpha.7? $(if ($beta -match 'alpha\.7') { 'YES' } else { 'no' })"
+if ($beta -match 'alpha\.7') { throw 'the beta channel offers alpha.7' }
+
+# experimental channel (alpha)
+ChooseChannel 'Todas, incluindo alpha'
 if (-not (ClickByName 'Verificar atualizações')) { throw 'no check button (experimental)' }
 Start-Sleep -Seconds 8
 $experimental = PageText; Shot 'experimental-check'
