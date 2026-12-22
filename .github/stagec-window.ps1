@@ -81,9 +81,8 @@ Say "UI Automation elements in the window: $($all.Count)"
 $names = foreach ($e in $all) { $n = $e.Current.Name; if ($n) { "$($e.Current.ControlType.ProgrammaticName.Replace('ControlType.',''))|$n" } }
 $names | Out-File "$ev/uia-names.txt"
 $names | Select-Object -First 30 | ForEach-Object { Say "  $_" }
-if ($all.Count -lt 20 -or -not ($names -match 'Visão geral')) { throw 'the window has no rendered interface' }
-if (-not ($names -match '0\.1\.0-alpha\.7')) { throw 'the window does not show the version' }
-Say "the window shows the version 0.1.0-alpha.7 and the page Visao geral"
+if ($all.Count -lt 10 -or -not ($names -match 'Window\|Bem-vindo') -or -not ($names -match 'Button\|Avançar')) { throw 'the window has no rendered interface' }
+Say 'the welcome assistant is rendered and exposed to UI Automation (the page behind a modal dialog is not)'
 
 # 6. interaction: skip the assistant, open About, read the version there
 $t0 = Get-Date
@@ -91,6 +90,9 @@ $skip = UiaFind $win 'Pular' ([Windows.Automation.ControlType]::Button)
 if (-not $skip) { throw 'no Skip button' }
 $skip.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 Start-Sleep -Seconds 2
+$page = (UiaAll $win | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n"
+if ($page -notmatch 'Visão geral' -or $page -notmatch '0\.1\.0-alpha\.7') { Shot 'after-skip'; $page | Out-File "$ev/uia-page.txt"; throw 'the overview page or the version is not shown after the assistant' }
+Say 'after the assistant: the overview page and the version 0.1.0-alpha.7 are exposed'
 $about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::Button)
 if (-not $about) { $about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::Hyperlink) }
 if (-not $about) { $about = UiaFind $win 'Sobre' ([Windows.Automation.ControlType]::ListItem) }
