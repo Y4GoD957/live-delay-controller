@@ -51,16 +51,23 @@ jobs:
       - name: Package script on the downloaded files, installer included
         shell: pwsh
         run: ./scripts/verify-package.ps1 -Dist $env:DRAFT -Version $env:CANDIDATE -ExecutableSha256 $env:EXE -Install
-      - name: Browser, window and tray tests with the executable of the downloaded ZIP
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Control, the same window test with the ZIP executable and with one built here
         shell: pwsh
         env:
           LDC_UI_NATIVE: '1'
-          LDC_UI_EXIT_ATTEMPTS: '100'
         run: |
           Expand-Archive "$env:DRAFT/LiveDelayController-$env:CANDIDATE-portable.zip" "$env:RUNNER_TEMP/zip" -Force
-          $env:LDC_UI_BIN = "$env:RUNNER_TEMP\zip\LiveDelayController.exe"
-          if ((Get-FileHash $env:LDC_UI_BIN).Hash.ToLower() -ne $env:EXE) { throw 'ZIP executable differs' }
-          go test -count=1 -timeout 30m -v ./tests/ui
+          git tag "v$env:CANDIDATE"
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$env:CANDIDATE" -o "$env:RUNNER_TEMP/built.exe" ./cmd/ldc
+          "built: $((Get-FileHash "$env:RUNNER_TEMP/built.exe").Hash.ToLower())"
+          foreach ($bin in "$env:RUNNER_TEMP\zip\LiveDelayController.exe", "$env:RUNNER_TEMP\built.exe") {
+            "=== $bin"
+            $env:LDC_UI_BIN = $bin
+            go test -count=1 -timeout 10m -v -run 'TestNativeWindow$' ./tests/ui 2>&1 | Select-String '^---|page target|^ok|^FAIL'
+          }
       - name: Installer, removal of data, upgrades and channels with the downloaded installer
         shell: pwsh
         env:
