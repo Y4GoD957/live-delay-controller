@@ -13,8 +13,10 @@ screen on 1080x1920 (fail-closed; availability only; see the validation record).
 
 Passed on the replacement: verification-only release 50837774982, native
 validation 50841718810, package comparison 50841857670.
-Open: soaks (run 50852394327, branch `soak/alpha.7-rc5`, from 16:59 UTC; heartbeats
-are commit statuses of the branch head), and real OBS:
+Soaks: five passed first time; step C failed once at the restart after the run
+(cause unknown, issue #95, accepted as non-blocking by the maintainer 2026-12-22)
+and passed on repeat 50963957370. Details in the validation record.
+Open: real OBS:
 `pwsh -NoProfile -File .local/alpha7-obs/rc5/run.ps1` (needs 4 GB free, CPU under
 40%, no game, no OBS open). Issue #83 stays open until real OBS passes.
 The rest of this entry describes the invalidated candidate.
