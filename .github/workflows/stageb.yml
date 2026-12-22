@@ -51,6 +51,16 @@ jobs:
       - name: Package script on the downloaded files, installer included
         shell: pwsh
         run: ./scripts/verify-package.ps1 -Dist $env:DRAFT -Version $env:CANDIDATE -ExecutableSha256 $env:EXE -Install
+      - name: Browser, window and tray tests with the executable of the downloaded ZIP
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+          LDC_UI_EXIT_ATTEMPTS: '100'
+        run: |
+          Expand-Archive "$env:DRAFT/LiveDelayController-$env:CANDIDATE-portable.zip" "$env:RUNNER_TEMP/zip" -Force
+          $env:LDC_UI_BIN = "$env:RUNNER_TEMP\zip\LiveDelayController.exe"
+          if ((Get-FileHash $env:LDC_UI_BIN).Hash.ToLower() -ne $env:EXE) { throw 'ZIP executable differs' }
+          go test -count=1 -timeout 30m -v ./tests/ui
       - name: Installer, removal of data, upgrades and channels with the downloaded installer
         shell: pwsh
         env:
