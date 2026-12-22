@@ -15,6 +15,10 @@ public static class W {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   public class Win { public IntPtr H; public string Title; public uint Pid; public bool Visible; }
   public static List<Win> All() { var l = new List<Win>(); EnumWindows((h, _) => { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); uint pid; GetWindowThreadProcessId(h, out pid); if (sb.Length > 0) l.Add(new Win { H = h, Title = sb.ToString(), Pid = pid, Visible = IsWindowVisible(h) }); return true; }, IntPtr.Zero); return l; }
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+  public static List<string> Buttons(IntPtr parent) { var l = new List<string>(); EnumChildWindows(parent, (h, _) => { var c = new StringBuilder(64); GetClassName(h, c, 64); if (c.ToString() == "TNewButton" || c.ToString() == "Button") { var t = new StringBuilder(128); GetWindowText(h, t, 128); l.Add(h.ToInt64() + "|" + t + "|" + IsWindowEnabled(h)); } return true; }, IntPtr.Zero); return l; }
   public static long Ping(IntPtr h) { var sw = System.Diagnostics.Stopwatch.StartNew(); IntPtr r; var ok = SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 5000, out r); return ok == IntPtr.Zero ? -1 : sw.ElapsedMilliseconds; }
 }
 '@

@@ -93,18 +93,11 @@ $dlg = UiaAll $win | Where-Object { $_.Current.Name -eq 'Instalar e fechar' -and
 if ($dlg) { $dlg.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function DriveInstaller {
   foreach ($w in @([W]::All() | Where-Object { $_.Visible -and $_.Title -match 'Setup' })) {
-    $root = [Windows.Automation.AutomationElement]::FromHandle($w.H)
-    $buttons = $root.FindAll([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
-    $names = @($buttons | ForEach-Object { "$($_.Current.Name)/enabled=$($_.Current.IsEnabled)" })
-    Say "installer window '$($w.Title)' buttons: $($names -join ', ')"
+    $btns = @([W]::Buttons($w.H) | ForEach-Object { $p = $_ -split '\|'; [pscustomobject]@{ H = [int64]$p[0]; Text = ($p[1] -replace '[&<> ]', ''); On = $p[2] -eq 'True' } })
+    Say "installer window '$($w.Title)' buttons: $((@($btns | ForEach-Object { "$($_.Text)/$($_.On)" })) -join ', ')"
     foreach ($label in 'Finish', 'Install', 'Next', 'OK') {
-      $btn = $buttons | Where-Object { $_.Current.IsEnabled -and ($_.Current.Name -replace '[&<> ]', '') -eq $label } | Select-Object -First 1
-      if ($btn) {
-        $h = [IntPtr]$btn.Current.NativeWindowHandle
-        [void][W]::PostMessage($h, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) # BM_CLICK
-        Say "pressed $label"
-        break
-      }
+      $b = $btns | Where-Object { $_.On -and $_.Text -eq $label } | Select-Object -First 1
+      if ($b) { [void][W]::PostMessage([IntPtr]$b.H, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero); Say "pressed $label"; break }
     }
   }
 }
