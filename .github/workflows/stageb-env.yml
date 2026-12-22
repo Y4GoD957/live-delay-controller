@@ -1,0 +1,36 @@
+name: Stage B window test environment
+
+# Is the window test failing because of the runner? The published alpha.6 is the control.
+on:
+  push:
+    branches: ['validate/stageb-env']
+
+permissions:
+  contents: read
+
+jobs:
+  env:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: WebView2 runtime and Edge versions
+        shell: pwsh
+        run: |
+          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv
+          Get-ChildItem 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application' -Directory -ErrorAction SilentlyContinue | Select-Object Name
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+      - name: Window test with the published alpha.6
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LDC_UI_NATIVE: '1'
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/a6"
+          gh release download v0.1.0-alpha.6 --dir $dir --pattern '*-portable.zip' --clobber
+          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
+          $env:LDC_UI_BIN = "$dir\app\LiveDelayController.exe"
+          go test -count=1 -timeout 10m -v -run 'TestNativeWindow$' ./tests/ui 2>&1 | Select-String '^---|page target|^ok|^FAIL'
