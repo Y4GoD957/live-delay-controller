@@ -48,7 +48,7 @@ if (Test-Path $key) { throw 'already installed here' }
 # 2. install on the clean runner, default folder and entries
 $run = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
 if ($run.ExitCode) { throw "installer exit $($run.ExitCode)" }
-$lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter '*Live Delay Controller*.lnk' | Select-Object -First 1
+$lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Live Delay Controller.lnk' | Select-Object -First 1
 if (-not $lnk) { throw 'no Start menu entry' }
 Say "Start menu entry: $($lnk.Name)"
 $exe = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk.FullName).TargetPath
