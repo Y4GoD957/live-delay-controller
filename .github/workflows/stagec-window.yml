@@ -1,27 +1,25 @@
-name: Stage C native window check
+name: Stage C public updater check
 
-# Throwaway runner. The uploaded alpha.7 installer, the Start menu entry, and the window
-# judged without the DevTools page target: Win32, UI Automation, screenshots.
+# Throwaway runner: alpha.6 from the public release, updated to the public alpha.7
+# through the application's own updater, judged through UI Automation.
 on:
   push:
     branches: ['validate/stagec-window']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  window:
+  updater:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - name: Window check
+      - name: Public updater from alpha.6
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./.github/stagec-window.ps1
+        run: ./.github/stagec-updater.ps1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: window-evidence
+          name: updater-evidence
           path: ${{ runner.temp }}/evidence
