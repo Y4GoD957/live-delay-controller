@@ -16,9 +16,9 @@ validation 50841718810, package comparison 50841857670.
 Soaks: five passed first time; step C failed once at the restart after the run
 (cause unknown, issue #95, accepted as non-blocking by the maintainer 2026-12-22)
 and passed on repeat 50963957370. Details in the validation record.
-Open: real OBS:
-`pwsh -NoProfile -File .local/alpha7-obs/rc5/run.ps1` (needs 4 GB free, CPU under
-40%, no game, no OBS open). Issue #83 stays open until real OBS passes.
+Real OBS (2026-12-22): all seven checks passed on the frozen executable, including
+horizontal 1920x1080 with vertical 1080x1920. Issue #83 closed. Stage A complete;
+next is the maintainer's authorization for the draft (Stage B). Issue #95 stays open.
 The rest of this entry describes the invalidated candidate.
 Frozen at `2563f8b8ea7ea883907d6b9d50641ce6b75862c4`, executable
 `ef3ef8402bb72c5f3a484aca030a47255b68eee2a41c93eabe775724e9432dee`.
