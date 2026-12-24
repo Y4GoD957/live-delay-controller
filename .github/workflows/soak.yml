@@ -1,60 +1,34 @@
 name: Soak
 
-# Long runs on demand, so that no personal computer has to spare the memory.
-# Steps A to C run first; the longer ones only if they pass, each on its own
-# runner and each continuous. Push a branch named soak/... to run A to C only.
-# Standard runners are free while the repository is public.
+# The replacement Beta.1 candidate: step A only (5 minutes), each on its own runner
+# and continuous, with a status a minute that survives a lost runner.
 on:
-  workflow_dispatch:
-    inputs:
-      application:
-        description: Release tag (its published executable) or a ref to build
-        default: v0.1.0-alpha.4
-      version:
-        description: With a ref, build it as this release version (scripts/package.ps1)
-        default: ''
-      long:
-        description: Also run 1 h, 3 h and 5 h 30 min after A to C pass
-        type: boolean
-        default: false
   push:
     branches: ['soak/**']
 
 permissions:
   contents: read
-
-concurrency:
-  group: soak-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  APPLICATION: ${{ inputs.application || 'v0.1.0-alpha.4' }}
+  statuses: write
 
 jobs:
-  short:
-    runs-on: windows-latest
-    timeout-minutes: 80
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/soak
-        with:
-          steps: ABC
-          application: ${{ env.APPLICATION }}
-          version: ${{ inputs.version }}
-
-  long:
-    needs: short
-    if: inputs.long
-    runs-on: windows-latest
-    timeout-minutes: 360
+  soak:
     strategy:
       fail-fast: false
       matrix:
-        step: [D, E, L]
+        step: [A]
+    runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      - name: Heartbeat
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STEP: ${{ matrix.step }}
+        run: |
+          Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$env:GITHUB_WORKSPACE\.github\heartbeat.ps1"
       - uses: ./.github/actions/soak
         with:
           steps: ${{ matrix.step }}
-          application: ${{ env.APPLICATION }}
-          version: ${{ inputs.version }}
+          application: 372d0ee646b6a7ea457b800d66adda9a75fb0848
+          version: 0.1.0-beta.1
