@@ -6,6 +6,7 @@ package ui
 // runs where the application has never been installed, and removes it after.
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -143,6 +144,7 @@ func TestInstalledApplication(t *testing.T) {
 		time.Sleep(time.Second)
 	}
 	t.Cleanup(func() {
+		saveEvidence(t, data)
 		stopAll()
 		if _, err := os.Stat(exe); err == nil {
 			if out, err := exec.Command(exe, "-remove-data", "-no-tray").CombinedOutput(); err != nil {
@@ -308,4 +310,27 @@ func TestInstalledApplication(t *testing.T) {
 
 	// 10: exit while on air asks first
 	exitFromTray(true)
+}
+
+// saveEvidence keeps what a failed run leaves behind before the cleanup removes
+// it: the application's own log (it never holds keys or tokens) and which
+// processes were still running. It does nothing unless LDC_UI_EVIDENCE names a
+// folder, and changes no assertion.
+func saveEvidence(t *testing.T, data string) {
+	dir := os.Getenv("LDC_UI_EVIDENCE")
+	if dir == "" || !t.Failed() {
+		return
+	}
+	dir = filepath.Join(dir, fmt.Sprintf("%s-%d", t.Name(), time.Now().UnixNano()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Logf("evidence: %v", err)
+		return
+	}
+	if b, err := os.ReadFile(filepath.Join(data, "logs", "ldc.log")); err == nil {
+		_ = os.WriteFile(filepath.Join(dir, "ldc.log"), b, 0o644)
+	} else {
+		t.Logf("evidence: no application log: %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "running.txt"), []byte(fmt.Sprint("processes still running: ", running(), "\n")), 0o644)
+	t.Logf("evidence saved in %s (running: %v)", dir, running())
 }
