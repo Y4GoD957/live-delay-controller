@@ -1,6 +1,6 @@
 # Beta.1 readiness matrix
 
-State on 2026-12-24, from the repository as it is (`main` = `develop` at
+State on 2026-12-24 (candidate results added the same day), from the repository as it is (`main` = `develop` at
 `bfe41da`, public release `v0.1.0-alpha.7`, commit `06862ce`, executable
 `14c6973a…a2cc`). Criteria are those of [beta-criteria.md](beta-criteria.md),
 unchanged. Target: `0.1.0-beta.1`.
@@ -50,3 +50,12 @@ Mandatory and not satisfiable by me: rows 3 (and the platform half of 2), 12, 14
 and the Windows 10 / clean Windows 11 / physical shortcut / Narrator parts of 5
 and 10. Everything else is either passed or automatable once the executable is
 frozen. The current status is therefore **BETA.1 PENDING HUMAN VALIDATION**.
+
+## Candidate frozen
+
+`372d0ee…` / executable `24b5c121…a57b`; checks run on it are in
+[v0.1.0-beta.1-validation.md](releases/v0.1.0-beta.1-validation.md): rows 7 and 8
+and the automatable part of rows 1, 5 and 9 passed on it, with one unexplained
+intermittent failure of the installed-application test
+([#104](https://github.com/Y4GoD957/live-delay-controller/issues/104)) that
+passed 4 of 4 on the repeat. No criterion is marked passed that was not.

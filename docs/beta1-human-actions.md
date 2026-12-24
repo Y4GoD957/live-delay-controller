@@ -57,3 +57,18 @@ anything unnamed, unreadable or unreachable.
 On each machine (a virtual machine you already own is fine), install, open from
 the Start menu, finish the wizard, check one with WebView2 missing, uninstall.
 Evidence: the Windows build number and what happened.
+
+## Recommended order
+
+1. **Real platforms (action 2)**, the largest unknown and the only one that can
+   change the code. Twitch alone, YouTube alone, then both.
+2. **Physical shortcuts, Narrator and scaling (actions 4 and 5)** in one sitting.
+3. **Windows 10 and clean Windows 11 (action 6)** and the **novice user (action 3)**
+   at the same time; they are independent.
+4. **Six-hour run (action 1)** last, on the executable that is finally frozen: a
+   fix found in steps 1 to 3 would make it start over. Unattended.
+
+The candidate to test: `LiveDelayController.exe` SHA-256
+`24b5c121c243a190f5943d1a6e049764d18fffd69c8e7d414e2fccfb3248a57b`
+([record](releases/v0.1.0-beta.1-validation.md)). The installer for people to test
+is produced only at Stage B, which needs your authorization.
