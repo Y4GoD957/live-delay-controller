@@ -1,0 +1,52 @@
+name: Beta.1 candidate window check
+
+# Builds the frozen Beta.1 candidate once, checks the executable hash, installs it
+# on a clean throwaway runner and opens it from the Start menu. No file is kept.
+on:
+  push:
+    branches: ['validate/beta.1-window']
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: 0.1.0-beta.1
+  COMMIT: 372d0ee646b6a7ea457b800d66adda9a75fb0848
+  EXPECTED_EXE: 24b5c121c243a190f5943d1a6e049764d18fffd69c8e7d414e2fccfb3248a57b
+
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build the candidate once
+        shell: pwsh
+        run: |
+          git worktree add "$env:RUNNER_TEMP/application" $env:COMMIT
+          Set-Location "$env:RUNNER_TEMP/application"
+          git tag "v$env:CANDIDATE"   # as a release is built; stays on this runner
+          ./scripts/package.ps1 -Version $env:CANDIDATE -RequireInstaller
+          $exe = (Get-FileHash build/app/LiveDelayController.exe).Hash.ToLower()
+          if ($exe -ne $env:EXPECTED_EXE) { throw "the executable is $exe, expected $env:EXPECTED_EXE" }
+          "executable matches the frozen candidate: $exe" >> $env:GITHUB_STEP_SUMMARY
+          "APP=$env:RUNNER_TEMP\application" >> $env:GITHUB_ENV
+      - name: The installed application, opened from the Start menu
+        shell: pwsh
+        run: ./.github/stagec-window.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-evidence
+          path: ${{ runner.temp }}/evidence
