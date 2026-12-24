@@ -1,0 +1,133 @@
+name: Release validation
+
+# Validation of the frozen Beta.1 candidate. One build, used by every step: window and tray,
+# packaged broadcast, installer, removal of data, upgrades from every published
+# release, repeated exits (#24) and resource use. On a throwaway runner; nothing
+# is uploaded or published.
+on:
+  push:
+    branches: ['validate/**']
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: 0.1.0-beta.1
+  # the frozen candidate
+  COMMIT: 372d0ee646b6a7ea457b800d66adda9a75fb0848
+  EXPECTED_EXE: 24b5c121c243a190f5943d1a6e049764d18fffd69c8e7d414e2fccfb3248a57b
+  LDC_UI_WEBVIEW_POLICY: '1'
+
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install FFmpeg and Inno Setup
+        run: choco install ffmpeg innosetup --no-progress -y
+      - name: Use the real FFmpeg, not the launcher that survives when killed
+        shell: pwsh
+        run: |
+          $bin = 'C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin'
+          if (-not (Test-Path "$bin\ffmpeg.exe")) { throw "ffmpeg not found in $bin" }
+          $bin >> $env:GITHUB_PATH
+      - name: Build the candidate once
+        shell: pwsh
+        run: |
+          $commit = if ($env:COMMIT) { $env:COMMIT } else { $env:GITHUB_SHA }
+          git worktree add "$env:RUNNER_TEMP/application" $commit
+          Set-Location "$env:RUNNER_TEMP/application"
+          # a release is built from its tag, which Go records in the executable;
+          # the tag stays on this runner
+          git tag "v$env:CANDIDATE"
+          ./scripts/package.ps1 -Version $env:CANDIDATE -RequireInstaller
+          go version -m build/app/LiveDelayController.exe | Select-String 'go1|vcs'
+          $files = @(Get-Item build/app/LiveDelayController.exe) + @(Get-ChildItem dist -File)
+          "candidate $commit" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($f in $files) {
+            "$((Get-FileHash $f).Hash.ToLower())  $($f.Name)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+          $exe = (Get-FileHash build/app/LiveDelayController.exe).Hash.ToLower()
+          if ($exe -ne $env:EXPECTED_EXE) { throw "the executable is $exe, expected $env:EXPECTED_EXE" }
+          "executable matches the frozen candidate" >> $env:GITHUB_STEP_SUMMARY
+          "APP=$env:RUNNER_TEMP\application" >> $env:GITHUB_ENV
+      - name: Vulnerability scan of the candidate
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest -mode=binary "$APP/build/app/LiveDelayController.exe"
+        shell: bash
+      - name: Browser, window and tray tests
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+        run: |
+          $env:LDC_UI_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 30m -v ./tests/ui
+      - name: BUG-16 control, the published alpha.6 must fail the decoded test
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/control"
+          gh release download v0.1.0-alpha.6 --dir $dir --pattern '*-portable.zip' --clobber
+          Expand-Archive "$dir/*-portable.zip" "$dir/app" -Force
+          $env:LDC_PACKAGED_BIN = "$dir\app\LiveDelayController.exe"
+          $out = go test -count=1 -timeout 12m -v -run TestPackagedProtectionCannotBeWeakened ./tests/e2e | Out-String
+          $code = $LASTEXITCODE
+          $out
+          if ($code -eq 0) { throw "the control passed on alpha.6" }
+          if ($out -notmatch 'was delivered while') { throw "the control failed for another reason" }
+          exit 0
+      - name: BUG-16, protection of the built executable judged by decoded video
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $env:LDC_PACKAGED_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 12m -v -run TestPackagedProtectionCannotBeWeakened ./tests/e2e
+      - name: Packaged broadcast
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+        run: |
+          $env:LDC_PACKAGED_BIN = "$env:APP\build\app\LiveDelayController.exe"
+          go test -count=1 -timeout 10m -v -run TestPackagedBroadcast ./tests/e2e
+      - name: Installer, removal of data and upgrades from every published release
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LDC_UI_NATIVE: '1'
+          LDC_SETUP_VERSION: 0.1.0-beta.1
+        run: |
+          $env:LDC_SETUP = "$env:APP\dist\LiveDelayController-$env:CANDIDATE-setup.exe"
+          $setups = @{}
+          foreach ($n in 1..7) {
+            $old = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/alpha.$n"
+            gh release download "v0.1.0-alpha.$n" --dir $old --pattern '*-setup.exe' --pattern SHA256SUMS.txt --clobber
+            $setup = Get-Item "$old/*-setup.exe"
+            $hash = (Get-FileHash $setup).Hash.ToLower()
+            if (-not (Select-String -Path "$old/SHA256SUMS.txt" -SimpleMatch "$hash  $($setup.Name)")) { throw "checksum mismatch for alpha.$n" }
+            $setups[$n] = $setup.FullName
+          }
+          $failed = @()
+          go test -count=1 -timeout 9m -v -run 'TestInstalledApplication|TestInstallerWaits' ./tests/ui
+          if ($LASTEXITCODE) { $failed += 'installation' }
+          $env:LDC_SETUP_PUBLISHED = $setups[7]
+          go test -count=1 -timeout 15m -v -run TestUninstallAndReinstall ./tests/ui
+          if ($LASTEXITCODE) { $failed += 'removal of data' }
+          foreach ($n in 1..7) {
+            $env:LDC_SETUP_OLD = $setups[$n]
+            go test -count=1 -timeout 9m -v -run TestUpgradeKeeps ./tests/ui
+            if ($LASTEXITCODE) { $failed += "upgrade from alpha.$n" }
+          }
+          if ($failed) { throw "failed: $($failed -join ', ')" }
