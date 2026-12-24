@@ -1,0 +1,85 @@
+name: Release validation
+
+# Validation of the frozen Beta.1 candidate. One build, used by every step: window and tray,
+# packaged broadcast, installer, removal of data, upgrades from every published
+# release, repeated exits (#24) and resource use. On a throwaway runner; nothing
+# is uploaded or published.
+on:
+  push:
+    branches: ['validate/**']
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: 0.1.0-beta.1
+  # the frozen candidate
+  COMMIT: 372d0ee646b6a7ea457b800d66adda9a75fb0848
+  EXPECTED_EXE: 24b5c121c243a190f5943d1a6e049764d18fffd69c8e7d414e2fccfb3248a57b
+  LDC_UI_WEBVIEW_POLICY: '1'
+
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install FFmpeg and Inno Setup
+        run: choco install ffmpeg innosetup --no-progress -y
+      - name: Use the real FFmpeg, not the launcher that survives when killed
+        shell: pwsh
+        run: |
+          $bin = 'C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin'
+          if (-not (Test-Path "$bin\ffmpeg.exe")) { throw "ffmpeg not found in $bin" }
+          $bin >> $env:GITHUB_PATH
+      - name: Build the candidate once
+        shell: pwsh
+        run: |
+          $commit = if ($env:COMMIT) { $env:COMMIT } else { $env:GITHUB_SHA }
+          git worktree add "$env:RUNNER_TEMP/application" $commit
+          Set-Location "$env:RUNNER_TEMP/application"
+          # a release is built from its tag, which Go records in the executable;
+          # the tag stays on this runner
+          git tag "v$env:CANDIDATE"
+          ./scripts/package.ps1 -Version $env:CANDIDATE -RequireInstaller
+          go version -m build/app/LiveDelayController.exe | Select-String 'go1|vcs'
+          $files = @(Get-Item build/app/LiveDelayController.exe) + @(Get-ChildItem dist -File)
+          "candidate $commit" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($f in $files) {
+            "$((Get-FileHash $f).Hash.ToLower())  $($f.Name)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+          $exe = (Get-FileHash build/app/LiveDelayController.exe).Hash.ToLower()
+          if ($exe -ne $env:EXPECTED_EXE) { throw "the executable is $exe, expected $env:EXPECTED_EXE" }
+          "executable matches the frozen candidate" >> $env:GITHUB_STEP_SUMMARY
+          "APP=$env:RUNNER_TEMP\application" >> $env:GITHUB_ENV
+      - name: The installed application, four times on the exact executable
+        shell: pwsh
+        env:
+          LDC_UI_NATIVE: '1'
+          LDC_SETUP_VERSION: 0.1.0-beta.1
+          LDC_UI_EVIDENCE: ${{ runner.temp }}\evidence
+        run: |
+          $env:LDC_SETUP = "$env:APP\dist\LiveDelayController-$env:CANDIDATE-setup.exe"
+          $fails = 0
+          foreach ($n in 1..4) {
+            go test -count=1 -timeout 9m -v -run TestInstalledApplication ./tests/ui
+            "attempt ${n}: exit $LASTEXITCODE" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            if ($LASTEXITCODE) { $fails++ }
+          }
+          if ($fails) { throw "$fails of 4 attempts failed" }
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-evidence
+          path: ${{ runner.temp }}\evidence
+          if-no-files-found: ignore
