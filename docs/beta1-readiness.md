@@ -51,6 +51,10 @@ and the Windows 10 / clean Windows 11 / physical shortcut / Narrator parts of 5
 and 10. Everything else is either passed or automatable once the executable is
 frozen. The current status is therefore **BETA.1 PENDING HUMAN VALIDATION**.
 
+## Update 2026-12-25
+
+Frozen candidate verified again (source diff against alpha.7: documentation files only; `main` = `develop`). Exact-binary inspection done and clean; installed window check passed on the candidate. Decisions: #24 non-blocking, #95 non-blocking, #104 provisionally non-blocking. Mandatory still open: rows 3 (and the platform part of 2), 5 (Windows 10, clean Windows 11, physical shortcuts), 10 (Narrator, real scaling), 12, 14. Package in [beta1-human-actions.md](beta1-human-actions.md). Status: **BETA.1 PENDING HUMAN VALIDATION**.
+
 ## Candidate frozen
 
 `372d0ee…` / executable `24b5c121…a57b`; checks run on it are in
